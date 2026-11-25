@@ -11,6 +11,8 @@ Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem com
 - **Rápido e Idempotente**: Runtimes estáticos pré-compilados permitem provisionar o ambiente em minutos.
 - **Sem Docker e sem systemd**: Processos leves com supervisão de portas (`port_owner`) e encerramento gracioso (`take_over_ports`).
 - **HTTPS Local Automático**: Certificados SSL locais confiados no navegador via autoridade raiz própria gerada localmente.
+- **Testes e Portão de Qualidade**: As suítes oficiais de cada aplicação (`dev test`), os linters do projeto (`dev lint`) e um portão por tarefa, fase e feature (`dev gate`), com saída curta.
+- **Pronto para o Claude Code**: Skill do dev, permissões dos comandos, método spec-driven TLC com um subagente e um modelo por fase (`dev agent add`).
 
 ---
 
@@ -126,32 +128,59 @@ dev gate feature public/local/meuplugin  # Moodle: só o plugin; a suíte inteir
 
 A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas. O relatório completo fica em `~/.dev/gate/<projeto>/`. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão. Sem linter configurado, o dev avisa como instalar e segue.
 
+O lint e o gate usam funções novas das receitas. Quem instalou o plugin da aplicação antes delas roda `dev plugin update <app>`; até lá, os dois comandos param com esse aviso.
+
 ### Claude Code
 
-`dev agent add` gera só a skill do dev em `.claude/skills/dev/SKILL.md`: ela ensina o Claude Code a rodar tudo pelo `dev`, a usar o `dev test` e a testar com o usuário temporário. Cada ferramenta é opcional e entra por uma flag com o nome dela:
+`dev agent add` gera a skill do dev em `.claude/skills/dev/SKILL.md`. Ela ensina o Claude Code a rodar tudo pelo `dev`, a usar o `dev test` e o `dev gate` e a testar no navegador com o usuário temporário. O comando também grava no `.claude/settings.json` as permissões dos comandos do dev: libera os que só leem e testam (`dev gate`, `dev lint`, `dev test`, `dev logs`, `dev status`, `dev snapshot`…) e nega os destrutivos (`dev destroy`, `dev db import`, `dev passwd`, `dev uninstall`) e as chamadas diretas a `php`, `composer`, `mysql` e `wp`. O `dev exec` e o `dev db query` continuam pedindo aprovação, porque liberá-los liberaria qualquer comando ou SQL.
+
+Cada ferramenta é opcional e entra por uma flag com o nome dela:
 
 | Flag | O que entra no projeto |
 |---|---|
 | `--playwright` | servidor `dev-playwright` no `.mcp.json`: Playwright MCP em versão fixada, com o Chrome do dev, headless, sem perfil em disco e restrito ao site, ao endereço de teste e ao Mailpit |
 | `--context7` | servidor `dev-context7`: Context7 MCP em versão fixada; a chave (opcional) fica em `~/.dev/config`, gravada com `dev agent key context7` |
-| `--figma` | servidor remoto `figma` (`https://mcp.figma.com/mcp`); autentique no Claude Code em `/mcp` |
-| `--penpot` | servidor remoto `penpot`, alternativa ao Figma; o `.mcp.json` guarda só `${PENPOT_MCP_KEY}` (e `${PENPOT_URL}`, para um Penpot próprio), a chave é gravada com `dev agent key penpot`, e o plugin MCP fica conectado numa aba do Penpot |
-| `--github` | servidor `github`, iniciado pelo dev (`dev agent mcp github`), que leva ao servidor remoto do GitHub o token gravado com `dev agent key github` |
-| `--impeccable` | skill de direção de UI, pelo instalador oficial na versão fixada em `versions.sh` (`IMPECCABLE_VERSION`), sem os hooks do detector de design; quando a versão fixada muda, o `dev agent update` troca a skill do projeto e o `dev up` avisa |
-| `--tlc` | método spec-driven TLC, pelo instalador oficial (versão atual), e um bloco marcado no `CLAUDE.md` que liga as fases do método à skill do dev; a skill diz que modelo usar em cada fase (Opus na sessão principal, no desenho, nos lotes de regra de negócio e no verificador; Sonnet nos subagentes de contexto, rascunho de tarefas, lotes mecânicos e entrega) |
-| `--all` | todas as ferramentas, com o Figma e o TLC como padrões; `--all --penpot` troca o Figma pelo Penpot |
+| `--impeccable` | skill de direção de UI, pelo instalador oficial, na versão fixada em `versions.sh` (`IMPECCABLE_VERSION`), sem os hooks do detector de design |
+| `--tlc` | método spec-driven TLC na versão fixada em `versions.sh` (o pacote `@tech-leads-club/skills-catalog`, conferido pelo sha256), um subagente por fase em `.claude/agents/` e um bloco marcado no `CLAUDE.md` |
+| `--all` | todas as ferramentas e o TLC |
 
 ```bash
-dev agent add                    # só a skill do dev
-dev agent add --figma --github   # a skill e essas duas ferramentas
-dev agent add --all              # tudo, com o Figma e o TLC como padrões
-dev agent add --all --penpot     # tudo, com o Penpot no lugar do Figma
-dev agent list                   # o que está instalado neste projeto
+dev agent add                        # a skill do dev e as permissões
+dev agent add --playwright --tlc     # e essas duas ferramentas
+dev agent add --all                  # tudo
+dev agent list                       # o que está instalado neste projeto
 ```
 
-A skill descreve só as ferramentas presentes no projeto, cada uma com as fases em que entra (contexto, especificar, desenhar, tarefas, executar, verificar, entregar), e traz as notas de UI da aplicação que o Figma e o impeccable seguem. Rode `dev agent update` depois de mudar o `dev.conf`, atualizar a aplicação ou instalar e tirar ferramentas. O `dev agent remove` tira a skill, os servidores e o bloco do `CLAUDE.md` gerados pelo dev; o TLC e o impeccable ficam, porque vieram dos instaladores oficiais.
+Issues e pull requests ficam com o `gh`, que o Claude Code usa sem gastar contexto com um servidor MCP: rode `gh auth login` uma vez por máquina. O dev não configura mais os servidores do GitHub, do Figma e do Penpot. Num projeto antigo, o `dev agent update` tira do `.mcp.json` as entradas que o dev gravou e apaga desta máquina o `mcp-remote`, o bloco do `~/.bashrc` e as chaves `GITHUB_PAT` e `PENPOT_MCP_KEY`.
 
-Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. Os servidores `dev-playwright`, `dev-context7` e `github` só chamam `dev browser mcp <projeto>`, `dev context7 mcp` e `dev agent mcp github`; o dev entrega as chaves por variável de ambiente.
+#### O método TLC
+
+Com o TLC, o Claude Code trabalha numa feature em fases: contexto, especificar, desenhar, tarefas, executar, verificar e entregar. Ele para para a sua aprovação depois da especificação, do desenho e antes de abrir o pull request. O dev completa o método em três pontos.
+
+**Gates.** Os níveis do TLC viram o `dev gate`: `task` em cada tarefa (lint e unitários), `phase` no fim de cada fase (lint e a suíte unitária inteira) e `feature` uma vez, antes do verificador (e o e2e completo). Uma tarefa que escreve um teste e2e não o roda: o e2e roda só no gate da feature.
+
+**Modelo por fase.** A sessão principal conversa com você, especifica, desenha, revisa as tarefas e corrige o que o verificador aponta. O `.claude/settings.json` a põe no Opus com esforço alto (`model` e `effortLevel`), a não ser que você já tenha definido outro. O resto vai para subagentes definidos em `.claude/agents/`, cada um com o modelo e o esforço da fase:
+
+| Subagente | Fase | Modelo e esforço |
+|---|---|---|
+| `dev-scout` | contexto (só lê) | Sonnet, medium |
+| `dev-planner` | rascunho do `tasks.md` | Sonnet, high |
+| `dev-worker` | executar: padrão já existente (migrações, configuração, CRUD) | Sonnet, medium |
+| `dev-worker-plus` | executar: lógica nova da feature (regras de negócio, validações) | Sonnet, high |
+| `dev-worker-deep` | executar: risco (permissões, pagamentos, concorrência, integração nova) | Opus, high |
+| `dev-verifier` | verificar | Opus, high |
+| `dev-screens` | conferir as telas | Opus, medium |
+| `dev-scribe` | entregar (changelog, pull request, lições) | Sonnet, medium |
+
+A sessão principal escolhe o subagente de cada lote ao revisar as tarefas e anota o motivo no `tasks.md`. Um lote cujo gate falha duas vezes sobe de nível (`dev-worker`, depois `dev-worker-plus`, `dev-worker-deep` e a sessão principal), e nunca desce. Os arquivos gerados pelo dev levam a marca `generated-by: dev agent`; um subagente com o mesmo nome escrito por você fica como está.
+
+**Uma leitura da skill.** O bloco do `CLAUDE.md` manda carregar a skill do dev uma vez por sessão, não antes de cada fase.
+
+#### Manutenção e equipe
+
+A skill descreve só as ferramentas presentes no projeto, cada uma com as fases em que entra, e traz as notas de UI da aplicação que o impeccable segue. Rode `dev agent update` depois de mudar o `dev.conf`, atualizar a aplicação ou instalar e tirar ferramentas. Quando a versão fixada do impeccable ou do TLC muda, o `dev agent update` troca a skill do projeto e o `dev up` avisa. O `dev agent remove` tira a skill, os subagentes, as permissões, os servidores e o bloco do `CLAUDE.md` gerados pelo dev; o TLC e o impeccable ficam em `.claude/skills`.
+
+Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. Os servidores `dev-playwright` e `dev-context7` só chamam `dev browser mcp <projeto>` e `dev context7 mcp`; o dev entrega a chave do Context7 por variável de ambiente.
 
 O `.gitignore` do projeto leva para o git o que é do time (`.mcp.json`, `.claude/`, `CLAUDE.md`, as especificações do TLC em `.specs/` e o contexto do impeccable em `PRODUCT.md`, `DESIGN.md` e `.impeccable/`) e deixa de fora o que é pessoal: `.claude/settings.local.json` (as permissões que você aprovou no Claude Code), `CLAUDE.local.md`, `.impeccable/config.local.json` e o cache do hook do impeccable (`.impeccable/hook.cache.json`). O binário do impeccable (`.claude/skills/impeccable/scripts/bin/`, 23 MB por sistema) também fica fora: a skill o baixa e confere na primeira execução. Projetos novos já nascem assim; num projeto antigo, o `dev agent add` e o `dev agent update` acrescentam as linhas que faltam e avisam se um arquivo pessoal já estiver no git.
 
@@ -159,21 +188,18 @@ Quem clona um projeto com Claude Code prepara a própria máquina:
 
 ```bash
 dev up                           # avisa se o projeto usa ferramentas que esta máquina não tem
-dev agent update                 # instala o Chrome, o Playwright MCP, o Context7 MCP e o mcp-remote que o .mcp.json pede
-dev agent key github             # as chaves são de cada pessoa e nunca vão para o git
+dev agent update                 # instala o Chrome, o Playwright MCP e o Context7 MCP que o .mcp.json pede
+dev agent key context7           # opcional: a chave é de cada pessoa e nunca vai para o git
+gh auth login                    # issues e pull requests
 ```
 
-As chaves ficam num lugar só, `~/.dev/config` (permissão 600):
+A chave do Context7 fica em `~/.dev/config` (permissão 600):
 
 ```bash
 dev agent key context7           # pede a chave sem mostrar, confere no Context7 e grava
-dev agent key github             # idem para o token do GitHub
-dev agent key penpot             # a chave do servidor MCP do Penpot
-dev agent key                    # mostra as chaves gravadas, mascaradas
-dev agent key github --remove    # apaga
+dev agent key                    # mostra a chave gravada, mascarada
+dev agent key context7 --remove  # apaga
 ```
-
-O Penpot monta a URL do servidor com a chave, e o Claude Code a lê do próprio ambiente. Por isso o `dev agent key penpot` também mantém no `~/.bashrc` um bloco marcado que lê a chave de `~/.dev/config` a cada terminal novo; o bloco não guarda a chave. Depois de gravá-la, abra um terminal novo antes de abrir o Claude Code: um Claude Code aberto antes continua com a chave antiga, mesmo reconectando em `/mcp`. O `dev agent key` e o `dev agent update` avisam quando o terminal ainda tem a antiga.
 
 Com o Context7, a skill informa a versão instalada da aplicação (lida de `vendor/`, `wp-includes/version.php` ou `version.php`) e os IDs do Context7 de cada uma: `/laravel/docs/<major>.x` e `/pestphp/docs` no Laravel, as referências e os handbooks de developer.wordpress.org no WordPress, `/websites/moodledev_io` no Moodle.
 
@@ -219,7 +245,7 @@ dev test                suítes de teste da aplicação e usuário de teste temp
 dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado
 dev gate                portão de qualidade: task (lint e unitários), phase (suíte unitária) ou feature (e e2e)
 dev browser             navegador do dev para testes e para o Claude Code (status, install, remove)
-dev agent               skill do dev e ferramentas do Claude Code (add, remove, update, list, key; --playwright, --context7, --figma, --penpot, --github, --impeccable, --tlc, --all)
+dev agent               skill do dev e ferramentas do Claude Code (add, remove, update, list, key; --playwright, --context7, --impeccable, --tlc, --all)
 dev context7            Context7 MCP para o Claude Code (status, install, remove); a chave: dev agent key context7
 ```
 
