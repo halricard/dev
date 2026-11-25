@@ -113,6 +113,19 @@ curl_stub() {
   ! grep -q PENPOT_MCP_KEY "$DEV_HOME/config"
 }
 
+@test "agent key penpot avisa que o terminal aberto ainda tem a chave antiga" {
+  printf '# meu bashrc\n' > "$HOME/.bashrc"
+  run bash -c 'printf "pp-chave-nova-abcd\n" | PENPOT_MCP_KEY=pp-chave-velha-wxyz "$1" agent key penpot' _ "$ROOT/dev"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"este terminal ainda tem a chave antiga pp-chav…wxyz na variável PENPOT_MCP_KEY"* ]]
+  [[ "$output" == *"mesmo reconectando em /mcp"* ]]
+  [[ "$output" != *"pp-chave-velha-wxyz"* ]]
+
+  run bash -c 'PENPOT_MCP_KEY=pp-chave-velha-wxyz "$1" agent key' _ "$ROOT/dev"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"penpot"*"pp-chav…abcd"*"este terminal tem a antiga pp-chav…wxyz"* ]]
+}
+
 @test "as chaves do Context7 e do GitHub não mexem no ~/.bashrc" {
   printf '# meu bashrc\n' > "$HOME/.bashrc"
   curl_stub 200

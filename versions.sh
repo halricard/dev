@@ -33,6 +33,10 @@ PLAYWRIGHT_MCP_VERSION="0.0.83"  # https://www.npmjs.com/package/@playwright/mcp
 CONTEXT7_MCP_VERSION="4.4.4"     # https://www.npmjs.com/package/@upstash/context7-mcp
 MCP_REMOTE_VERSION="0.16.6"      # https://www.npmjs.com/package/mcp-remote (ponte para o GitHub MCP)
 
+# Skill de direção de UI do Claude Code (dev agent add --impeccable). Ao subir a
+# versão, o dev agent update de cada projeto troca a skill pela nova.
+IMPECCABLE_VERSION="4.10.0"      # https://www.npmjs.com/package/impeccable
+
 # Portas padrão.
 # Portas altas para serviços auxiliares evitam colisão com instâncias do sistema.
 HTTP_PORT="80"

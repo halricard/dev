@@ -73,6 +73,18 @@ key_value() {
   config_get "$var"
 }
 
+# Chave lida do ambiente pelo Claude Code (KEY_SHELL_TOOLS) diferente da
+# gravada: o terminal foi aberto antes de "dev agent key" trocá-la, e o
+# Claude Code aberto por ele ainda usa a antiga.
+key_stale() {
+  local var saved
+  key_shell "$1" || return 1
+  var="$(key_var "$1")"
+  [[ -n "${!var:-}" ]] || return 1
+  saved="$(config_get "$var")"
+  [[ -n "$saved" && "$saved" != "${!var}" ]]
+}
+
 key_source() {
   local var
   var="$(key_var "$1")" || return 1
@@ -170,7 +182,13 @@ key_set() {
   ok "gravada em ${DEV_CONFIG/#"$HOME"/\~}  $(key_masked "$key")"
   if key_shell "$tool"; then
     key_profile_sync
-    hint "abra um terminal novo (ou rode: source ~/.bashrc) antes de abrir o Claude Code"
+    if key_stale "$tool"; then
+      warn "este terminal ainda tem a chave antiga $(key_masked "${!var}") na variável $var"
+      hint "abra um terminal novo (ou rode: source ~/.bashrc) e abra o Claude Code por ele"
+      hint "um Claude Code já aberto continua com a chave antiga, mesmo reconectando em /mcp"
+    else
+      hint "abra um terminal novo (ou rode: source ~/.bashrc) antes de abrir o Claude Code"
+    fi
   elif [[ -n "${!var:-}" ]]; then
     warn "a variável $var do ambiente continua valendo no lugar desta"
   fi
@@ -223,7 +241,10 @@ key_status() {
   local tool key
   for tool in "${KEY_TOOLS[@]}"; do
     key="$(key_value "$tool")"
-    if [[ -n "$key" ]]; then
+    if key_stale "$tool"; then
+      printf '  %b  %-12s %s\n' "${C_YELLOW}▲${C_RESET}" "$tool" \
+        "$(key_masked "$(config_get "$(key_var "$tool")")")  em ${DEV_CONFIG/#"$HOME"/\~}  ${C_DIM}este terminal tem a antiga $(key_masked "$key"): abra um terminal novo${C_RESET}"
+    elif [[ -n "$key" ]]; then
       printf '  %b  %-12s %s\n' "${C_GREEN}✔${C_RESET}" "$tool" "$(key_masked "$key")  em $(key_source "$tool")"
     else
       printf '  %b  %-12s %s\n' "${C_DIM}○${C_RESET}" "$tool" "não gravada  ${C_DIM}crie em $(key_create_url "$tool")${C_RESET}"

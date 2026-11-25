@@ -11,7 +11,7 @@ install_stubs='
   install_context7_mcp() { :; }
   install_mcp_remote() { :; }
   agent_install_tlc() { mkdir -p "$1/.claude/skills/tlc-spec-driven" && echo tlc > "$1/.claude/skills/tlc-spec-driven/SKILL.md"; }
-  agent_install_impeccable() { mkdir -p "$1/.claude/skills/impeccable" && echo ui > "$1/.claude/skills/impeccable/SKILL.md"; }
+  agent_install_impeccable() { mkdir -p "$1/.claude/skills/impeccable" && printf -- "---\nname: impeccable\nversion: %s\n---\nui\n" "$IMPECCABLE_VERSION" > "$1/.claude/skills/impeccable/SKILL.md"; }
 '
 
 agent() { in_project 'source "$DEV_ROOT/lib/agent.sh"; '"$install_stubs"' '"$1"; }
@@ -369,11 +369,66 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   project_conf APP=moodle
   run agent 'cmd_agent add --impeccable'
   [ "$status" -eq 0 ]
-  [[ "$output" == *"versão atual, não fixada pelo dev"* ]]
+  [[ "$output" == *"instalando o impeccable $IMPECCABLE_VERSION (instalador oficial, versão fixada pelo dev)"* ]]
   [ -f "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md" ]
   grep -q '### UI direction: impeccable' "$(skill)"
   [[ "$output" == *"/impeccable init"* ]]
   [ ! -e "$TEST_PROJECT/CLAUDE.md" ]
+}
+
+@test "agent update troca o impeccable de outra versão pela fixada, com os subagentes" {
+  project_conf APP=moodle
+  mkdir -p "$TEST_PROJECT/.claude/skills/impeccable/scripts/bin" "$TEST_PROJECT/.claude/agents"
+  printf -- '---\nname: impeccable\nversion: "4.9.0"\n---\nvelho\n' > "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md"
+  echo velho > "$TEST_PROJECT/.claude/agents/impeccable-retirado.md"
+  echo meu > "$TEST_PROJECT/.claude/agents/meu-agente.md"
+  run agent 'cmd_agent add'
+  run agent '
+    agent_install_impeccable() {
+      mkdir -p "$1/.claude/skills/impeccable" "$1/.claude/agents"
+      printf -- "---\nversion: %s\n---\nnovo\n" "$IMPECCABLE_VERSION" > "$1/.claude/skills/impeccable/SKILL.md"
+      echo novo > "$1/.claude/agents/impeccable-documenter.md"
+    }
+    cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"atualizando o impeccable de 4.9.0 para $IMPECCABLE_VERSION"* ]]
+  grep -q novo "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md"
+  [ ! -e "$TEST_PROJECT/.claude/skills/impeccable/scripts/bin" ]
+  [ -f "$TEST_PROJECT/.claude/agents/impeccable-documenter.md" ]
+  [ ! -e "$TEST_PROJECT/.claude/agents/impeccable-retirado.md" ]
+  [ -f "$TEST_PROJECT/.claude/agents/meu-agente.md" ]
+
+  # Na versão fixada, o update não reinstala.
+  run agent 'agent_install_impeccable() { echo "não devia rodar"; return 1; }; cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"impeccable de"* ]]
+  [[ "$output" != *"não devia rodar"* ]]
+}
+
+@test "o aviso do dev up aponta o impeccable fora da versão fixada" {
+  project_conf APP=moodle
+  run agent 'cmd_agent add --playwright'
+  mkdir -p "$TEST_PROJECT/.claude/skills/impeccable"
+  printf -- '---\nversion: 4.9.0\n---\n' > "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md"
+  run agent 'load_project; agent_machine_ready() { return 0; }; agent_machine_hint'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"impeccable do projeto está na versão 4.9.0; o dev fixa a $IMPECCABLE_VERSION"* ]]
+  [[ "$output" == *"dev agent update"* ]]
+}
+
+@test "agent update avisa quando o terminal tem uma chave antiga do Penpot" {
+  project_conf APP=wordpress
+  run agent 'cmd_agent add --penpot'
+  run agent 'config_set PENPOT_MCP_KEY pp-chave-nova-abcd; PENPOT_MCP_KEY=pp-chave-velha-wxyz; cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Penpot: este terminal tem a chave antiga pp-chav…wxyz; a gravada é pp-chav…abcd"* ]]
+  [[ "$output" == *"mesmo reconectando em /mcp"* ]]
+  [[ "$output" != *"✔  Penpot: chave"* ]]
+
+  run agent 'config_set PENPOT_MCP_KEY pp-chave-nova-abcd; PENPOT_MCP_KEY=pp-chave-nova-abcd; cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Penpot: chave pp-chav…abcd em variável PENPOT_MCP_KEY"* ]]
+  [[ "$output" != *"chave antiga"* ]]
 }
 
 @test "agent add avisa quando o instalador oficial não deixa a skill no lugar" {
@@ -416,6 +471,9 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   [ "$status" -eq 0 ]
   [ -f "$TEST_PROJECT/.claude/skills/tlc-spec-driven/SKILL.md" ]
   grep -q '### Spec-driven method: TLC' "$(skill)"
+  grep -q '#### Models per phase' "$(skill)"
+  grep -q 'suggest `/model opus`' "$(skill)"
+  grep -q 'parameter of the Agent tool (`"opus"` or `"sonnet"`)' "$(skill)"
   local claude="$TEST_PROJECT/CLAUDE.md"
   grep -qxF '<!-- >>> dev agent -->' "$claude"
   grep -q 'tlc-spec-driven' "$claude"
@@ -554,13 +612,15 @@ dev_gitignore() { in_project 'load_recipe moodle; recipe_gitignore > .gitignore'
   printf '/*\n!/.gitignore\n!/dev.conf\n' > "$TEST_PROJECT/.gitignore"
   run agent 'cmd_agent add'
   [ "$status" -eq 0 ]
-  [[ "$output" == *".gitignore  passa a versionar .mcp.json .claude/ CLAUDE.md .specs/"* ]]
+  [[ "$output" == *".gitignore  passa a versionar .mcp.json .claude/ CLAUDE.md .specs/ PRODUCT.md DESIGN.md .impeccable/"* ]]
   # O /* já ignora o CLAUDE.local.md; o settings.local.json voltaria com o .claude/.
   [[ "$output" == *"deixa de fora o que é pessoal: .claude/settings.local.json"* ]]
   ! grep -qxF '/CLAUDE.local.md' "$TEST_PROJECT/.gitignore"
   grep -qxF '!/.claude/' "$TEST_PROJECT/.gitignore"
   grep -qxF '/.claude/settings.local.json' "$TEST_PROJECT/.gitignore"
   grep -qxF '/.claude/skills/impeccable/scripts/bin/' "$TEST_PROJECT/.gitignore"
+  grep -qxF '/.impeccable/config.local.json' "$TEST_PROJECT/.gitignore"
+  grep -qxF '/.impeccable/hook.cache.json' "$TEST_PROJECT/.gitignore"
   [[ "$output" == *"deixa de fora o que cada máquina baixa: .claude/skills/impeccable/scripts/bin/"* ]]
   [ "$(grep -n '!/.claude/' "$TEST_PROJECT/.gitignore" | cut -d: -f1)" -lt \
     "$(grep -n '/.claude/settings.local.json' "$TEST_PROJECT/.gitignore" | cut -d: -f1)" ]
@@ -576,17 +636,20 @@ dev_gitignore() { in_project 'load_recipe moodle; recipe_gitignore > .gitignore'
   project_conf APP=moodle
   dev_gitignore
   git -C "$TEST_PROJECT" init -q
-  mkdir -p "$TEST_PROJECT/.claude/skills/dev" "$TEST_PROJECT/.specs"
+  mkdir -p "$TEST_PROJECT/.claude/skills/dev" "$TEST_PROJECT/.specs" "$TEST_PROJECT/.impeccable"
   touch "$TEST_PROJECT/.mcp.json" "$TEST_PROJECT/CLAUDE.md" "$TEST_PROJECT/CLAUDE.local.md" \
-        "$TEST_PROJECT/.claude/settings.local.json" "$TEST_PROJECT/.specs/spec.md"
+        "$TEST_PROJECT/.claude/settings.local.json" "$TEST_PROJECT/.specs/spec.md" \
+        "$TEST_PROJECT/PRODUCT.md" "$TEST_PROJECT/DESIGN.md" "$TEST_PROJECT/.impeccable/config.json" \
+        "$TEST_PROJECT/.impeccable/config.local.json" "$TEST_PROJECT/.impeccable/hook.cache.json"
   run agent 'load_project; agent_gitignore'
   [ "$status" -eq 0 ]
   [ -z "$output" ]
   local path
-  for path in .mcp.json CLAUDE.md .claude/skills/dev/SKILL.md .specs/spec.md; do
+  for path in .mcp.json CLAUDE.md .claude/skills/dev/SKILL.md .specs/spec.md PRODUCT.md DESIGN.md .impeccable/config.json; do
     ! git -C "$TEST_PROJECT" check-ignore -q "$path"
   done
-  for path in .claude/settings.local.json CLAUDE.local.md data/x .claude/skills/impeccable/scripts/bin/linux-x64/impeccable; do
+  for path in .claude/settings.local.json CLAUDE.local.md data/x .claude/skills/impeccable/scripts/bin/linux-x64/impeccable \
+              .impeccable/config.local.json .impeccable/hook.cache.json; do
     git -C "$TEST_PROJECT" check-ignore -q "$path"
   done
 }

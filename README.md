@@ -112,8 +112,8 @@ dev test user                          # conta temporária para testar no navega
 | `--figma` | servidor remoto `figma` (`https://mcp.figma.com/mcp`); autentique no Claude Code em `/mcp` |
 | `--penpot` | servidor remoto `penpot`, alternativa ao Figma; o `.mcp.json` guarda só `${PENPOT_MCP_KEY}` (e `${PENPOT_URL}`, para um Penpot próprio), a chave é gravada com `dev agent key penpot`, e o plugin MCP fica conectado numa aba do Penpot |
 | `--github` | servidor `github`, iniciado pelo dev (`dev agent mcp github`), que leva ao servidor remoto do GitHub o token gravado com `dev agent key github` |
-| `--impeccable` | skill de direção de UI, pelo instalador oficial (versão atual, não fixada pelo dev), sem os hooks do detector de design |
-| `--tlc` | método spec-driven TLC, pelo instalador oficial (versão atual), e um bloco marcado no `CLAUDE.md` que liga as fases do método à skill do dev |
+| `--impeccable` | skill de direção de UI, pelo instalador oficial na versão fixada em `versions.sh` (`IMPECCABLE_VERSION`), sem os hooks do detector de design; quando a versão fixada muda, o `dev agent update` troca a skill do projeto e o `dev up` avisa |
+| `--tlc` | método spec-driven TLC, pelo instalador oficial (versão atual), e um bloco marcado no `CLAUDE.md` que liga as fases do método à skill do dev; a skill diz que modelo usar em cada fase (Opus na sessão principal, no desenho, nos lotes de regra de negócio e no verificador; Sonnet nos subagentes de contexto, rascunho de tarefas, lotes mecânicos e entrega) |
 | `--all` | todas as ferramentas, com o Figma e o TLC como padrões; `--all --penpot` troca o Figma pelo Penpot |
 
 ```bash
@@ -128,7 +128,7 @@ A skill descreve só as ferramentas presentes no projeto, cada uma com as fases 
 
 Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. Os servidores `dev-playwright`, `dev-context7` e `github` só chamam `dev browser mcp <projeto>`, `dev context7 mcp` e `dev agent mcp github`; o dev entrega as chaves por variável de ambiente.
 
-O `.gitignore` do projeto leva para o git o que é do time (`.mcp.json`, `.claude/`, `CLAUDE.md` e as especificações do TLC em `.specs/`) e deixa de fora o que é pessoal: `.claude/settings.local.json` (as permissões que você aprovou no Claude Code) e `CLAUDE.local.md`. O binário do impeccable (`.claude/skills/impeccable/scripts/bin/`, 23 MB por sistema) também fica fora: a skill o baixa e confere na primeira execução. Projetos novos já nascem assim; num projeto antigo, o `dev agent add` e o `dev agent update` acrescentam as linhas que faltam e avisam se um arquivo pessoal já estiver no git.
+O `.gitignore` do projeto leva para o git o que é do time (`.mcp.json`, `.claude/`, `CLAUDE.md`, as especificações do TLC em `.specs/` e o contexto do impeccable em `PRODUCT.md`, `DESIGN.md` e `.impeccable/`) e deixa de fora o que é pessoal: `.claude/settings.local.json` (as permissões que você aprovou no Claude Code), `CLAUDE.local.md`, `.impeccable/config.local.json` e o cache do hook do impeccable (`.impeccable/hook.cache.json`). O binário do impeccable (`.claude/skills/impeccable/scripts/bin/`, 23 MB por sistema) também fica fora: a skill o baixa e confere na primeira execução. Projetos novos já nascem assim; num projeto antigo, o `dev agent add` e o `dev agent update` acrescentam as linhas que faltam e avisam se um arquivo pessoal já estiver no git.
 
 Quem clona um projeto com Claude Code prepara a própria máquina:
 
@@ -148,7 +148,7 @@ dev agent key                    # mostra as chaves gravadas, mascaradas
 dev agent key github --remove    # apaga
 ```
 
-O Penpot monta a URL do servidor com a chave, e o Claude Code a lê do próprio ambiente. Por isso o `dev agent key penpot` também mantém no `~/.bashrc` um bloco marcado que lê a chave de `~/.dev/config` a cada terminal novo; o bloco não guarda a chave. Depois de gravá-la, abra um terminal novo antes de abrir o Claude Code.
+O Penpot monta a URL do servidor com a chave, e o Claude Code a lê do próprio ambiente. Por isso o `dev agent key penpot` também mantém no `~/.bashrc` um bloco marcado que lê a chave de `~/.dev/config` a cada terminal novo; o bloco não guarda a chave. Depois de gravá-la, abra um terminal novo antes de abrir o Claude Code: um Claude Code aberto antes continua com a chave antiga, mesmo reconectando em `/mcp`. O `dev agent key` e o `dev agent update` avisam quando o terminal ainda tem a antiga.
 
 Com o Context7, a skill informa a versão instalada da aplicação (lida de `vendor/`, `wp-includes/version.php` ou `version.php`) e os IDs do Context7 de cada uma: `/laravel/docs/<major>.x` e `/pestphp/docs` no Laravel, as referências e os handbooks de developer.wordpress.org no WordPress, `/websites/moodledev_io` no Moodle.
 

@@ -115,8 +115,8 @@ agent_method() {
   return 1
 }
 
-# Os instaladores oficiais trazem sempre a versão atual: o dev não a fixa.
-# Rodam sem perguntas, no diretório dado e sem terminal.
+# Os instaladores oficiais rodam sem perguntas, no diretório dado e sem
+# terminal. O impeccable vem na versão fixada em versions.sh; o TLC, na atual.
 agent_npx() {
   local dir="$1" node; shift
   node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
@@ -131,26 +131,61 @@ agent_install_tlc() {
 # Sem hooks: o detector de design do impeccable rodaria a cada edição, em
 # qualquer arquivo; a skill do dev diz quando usar cada comando.
 agent_install_impeccable() {
-  agent_npx "$1" impeccable install -y --providers=claude --project --no-hooks
+  agent_npx "$1" "impeccable@$IMPECCABLE_VERSION" install -y --providers=claude --project --no-hooks
+}
+
+# Versão fixada pelo dev para a skill; vazia quando o dev não fixa.
+agent_skill_pin() {
+  case "$1" in
+    impeccable) printf '%s\n' "$IMPECCABLE_VERSION" ;;
+    *)          printf '\n' ;;
+  esac
+}
+
+# Versão da skill instalada no projeto, lida do cabeçalho do SKILL.md.
+agent_skill_version() {
+  local name file
+  name="$(agent_skill_name "$1")" || return 1
+  file="$PROJECT_DIR/.claude/skills/$name/SKILL.md"
+  [[ -f "$file" ]] || return 1
+  sed -n '/^version:/{s/^version:[[:space:]]*//;s/["'\''[:space:]]//g;p;q;}' "$file"
+}
+
+# A skill do projeto não está na versão que o dev fixa. Uma skill pessoal, em
+# ~/.claude/skills, não é do projeto e fica como está.
+agent_skill_outdated() {
+  local pin
+  pin="$(agent_skill_pin "$1")"
+  [[ -n "$pin" ]] || return 1
+  [[ -f "$PROJECT_DIR/.claude/skills/$(agent_skill_name "$1")/SKILL.md" ]] || return 1
+  [[ "$(agent_skill_version "$1")" != "$pin" ]]
 }
 
 # Os instaladores procuram a raiz do projeto subindo até um .git; num projeto
 # dentro de outro repositório (um ~/Code versionado, por exemplo), gravariam
 # no repositório de fora, e também para outros agentes. Por isso rodam numa
 # pasta temporária marcada como raiz, e só a skill e os subagentes que ela
-# traz (.claude/agents) vêm para o projeto.
+# traz (.claude/agents) vêm para o projeto. Uma skill numa versão diferente da
+# fixada é trocada inteira, com os subagentes dela.
 agent_install_skill() {
-  local tool="$1" title name stage target agent
+  local tool="$1" title name stage target agent pin label
   title="$(agent_tool_title "$tool")"
   name="$(agent_skill_name "$tool")"
-  if agent_skill_present "$tool"; then
+  pin="$(agent_skill_pin "$tool")"
+  if [[ -n "$pin" ]]; then
+    label="instalando o $title $pin (instalador oficial, versão fixada pelo dev)"
+  else
+    label="instalando o $title (instalador oficial, versão atual, não fixada pelo dev)"
+  fi
+  if agent_skill_outdated "$tool"; then
+    label="atualizando o $title de $(agent_skill_version "$tool" || true) para $pin (instalador oficial)"
+  elif agent_skill_present "$tool"; then
     ok "$title  já instalado"
     return 0
   fi
   stage="$(mktemp -d -p "${DEV_TMP:-/tmp}")"
   mkdir -p "$stage/.git"
-  if ! with_progress "instalando o $title (instalador oficial, versão atual, não fixada pelo dev)" \
-      "agent_install_$tool" "$stage"; then
+  if ! with_progress "$label" "agent_install_$tool" "$stage"; then
     rm -rf "$stage"
     warn "o instalador do $title falhou"
     return 0
@@ -161,6 +196,9 @@ agent_install_skill() {
     rm -rf "$target"
     cp -R "$stage/.claude/skills/$name" "$target"
     ok "$title  .claude/skills/$name"
+    # Os subagentes da versão anterior saem: um que a nova não traz mais
+    # ficaria órfão.
+    rm -f "$PROJECT_DIR/.claude/agents/$name-"*.md
     for agent in "$stage"/.claude/agents/*.md; do
       [[ -f "$agent" ]] || continue
       mkdir -p "$PROJECT_DIR/.claude/agents"
@@ -428,7 +466,11 @@ agent_pending() {
     (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
     local penpot_key
     penpot_key="$(key_value penpot)"
-    if [[ -n "$penpot_key" ]]; then
+    if key_stale penpot; then
+      warn "Penpot: este terminal tem a chave antiga $(key_masked "$penpot_key"); a gravada é $(key_masked "$(config_get "$AGENT_PENPOT_KEY_VAR")")"
+      hint "abra um terminal novo (ou rode: source ~/.bashrc) e abra o Claude Code por ele"
+      hint "um Claude Code já aberto continua com a chave antiga, mesmo reconectando em /mcp"
+    elif [[ -n "$penpot_key" ]]; then
       ok "Penpot: chave $(key_masked "$penpot_key") em $(key_source penpot)"
       [[ -n "${!AGENT_PENPOT_KEY_VAR:-}" ]] \
         || hint "abra um terminal novo (ou rode: source ~/.bashrc) antes de abrir o Claude Code"
@@ -521,6 +563,10 @@ agent_machine_hint() {
   if agent_tool_enabled penpot && [[ -z "$(key_value penpot)" ]]; then
     missing+=(penpot)
   fi
+  if agent_skill_outdated impeccable; then
+    info "o impeccable do projeto está na versão $(agent_skill_version impeccable || true); o dev fixa a $IMPECCABLE_VERSION"
+    hint "atualize com: $DEV agent update"
+  fi
   (( ${#missing[@]} > 0 )) || return 0
   for tool in "${missing[@]}"; do
     titles+="${titles:+, }$(agent_tool_title "$tool")"
@@ -532,10 +578,14 @@ agent_machine_hint() {
 # ------------------------------------------------------------- .gitignore
 # Os arquivos do Claude Code que são do time vão para o git; os pessoais ficam
 # fora, como o Claude Code espera: as permissões aprovadas
-# (.claude/settings.local.json) e as notas pessoais (CLAUDE.local.md).
+# (.claude/settings.local.json) e as notas pessoais (CLAUDE.local.md). Do
+# impeccable, o contexto do produto e do design (PRODUCT.md, DESIGN.md,
+# .impeccable/) é do time; a configuração local e o cache do hook, não. As
+# pastas de trabalho dele (questions/, mocks/, review/...) se ignoram sozinhas.
 
-AGENT_GIT_SHARED=(.mcp.json .claude/ CLAUDE.md .specs/)
-AGENT_GIT_PERSONAL=(.claude/settings.local.json CLAUDE.local.md)
+AGENT_GIT_SHARED=(.mcp.json .claude/ CLAUDE.md .specs/ PRODUCT.md DESIGN.md .impeccable/)
+AGENT_GIT_PERSONAL=(.claude/settings.local.json CLAUDE.local.md
+  .impeccable/config.local.json .impeccable/hook.cache.json)
 # O binário do impeccable (23 MB, um por sistema): o lançador da skill o baixa
 # na primeira execução e confere contra o engine-checksums.txt versionado.
 AGENT_GIT_MACHINE=(.claude/skills/impeccable/scripts/bin/)
@@ -648,6 +698,9 @@ agent_update() {
   done
   agent_write
   agent_claude_sync
+  if agent_skill_outdated impeccable; then
+    agent_install_skill impeccable
+  fi
   agent_gitignore
   agent_machine_install
   agent_pending

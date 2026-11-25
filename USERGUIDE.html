@@ -245,7 +245,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>--figma</code></td><td>Servidor remoto <code>figma</code>, com login OAuth no próprio Claude Code</td><td>desenhar, executar, verificar</td></tr>
     <tr><td><code>--penpot</code></td><td>Servidor remoto <code>penpot</code>, alternativa ao Figma, com a chave gravada em <code>dev agent key penpot</code></td><td>desenhar, executar, verificar</td></tr>
     <tr><td><code>--github</code></td><td>Servidor <code>github</code>, iniciado pelo dev com o token gravado em <code>dev agent key github</code></td><td>contexto, entregar</td></tr>
-    <tr><td><code>--impeccable</code></td><td>Skill de direção de UI, pelo instalador oficial</td><td>desenhar e verificar, só com interface</td></tr>
+    <tr><td><code>--impeccable</code></td><td>Skill de direção de UI, pelo instalador oficial, na versão fixada em <code>versions.sh</code></td><td>desenhar e verificar, só com interface</td></tr>
     <tr><td><code>--tlc</code></td><td>Método spec-driven TLC, pelo instalador oficial, e um bloco marcado no <code>CLAUDE.md</code></td><td>conduz as fases</td></tr>
     <tr><td><code>--all</code></td><td>Todas as ferramentas, com o Figma e o TLC como padrões; <code>--all --penpot</code> troca o Figma pelo Penpot</td><td></td></tr>
   </table>
@@ -261,12 +261,13 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   ✔  Figma  .mcp.json  servidor figma
   ✔  mcp-remote 0.16.6
   ✔  GitHub  .mcp.json  servidor github
-  •  instalando o impeccable (instalador oficial, versão atual, não fixada pelo dev)
+  •  instalando o impeccable 4.10.0 (instalador oficial, versão fixada pelo dev)
   ✔  impeccable  .claude/skills/impeccable
   ✔  impeccable  .claude/agents/impeccable-asset-producer.md
   ✔  impeccable  .claude/agents/impeccable-documenter.md
   ✔  impeccable  .claude/agents/impeccable-finish-reviewer.md
   ✔  impeccable  .claude/agents/impeccable-manual-edit-applier.md
+  ✔  impeccable  .claude/agents/impeccable-motion-reviewer.md
   •  instalando o TLC Spec-Driven (instalador oficial, versão atual, não fixada pelo dev)
   ✔  TLC Spec-Driven  .claude/skills/tlc-spec-driven
 
@@ -313,7 +314,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 
   <h3>Chaves (Context7, GitHub e Penpot)</h3>
   <p>As chaves ficam num lugar só: <code>~/.dev/config</code>, com permissão 600. O <code>dev agent key</code> pede a chave sem mostrá-la, confere no serviço e a grava; sem ferramenta, mostra as chaves gravadas, mascaradas. Os servidores <code>dev-context7</code> e <code>github</code> são iniciados pelo próprio dev, que entrega a chave por variável de ambiente: ela não vai para o projeto, para o git nem para a linha de comando. Uma variável de ambiente com o mesmo nome (<code>CONTEXT7_API_KEY</code>, <code>GITHUB_PAT</code>) vence a chave gravada.</p>
-  <p>O Penpot é a exceção: o servidor dele só aceita a chave na URL, que o Claude Code monta a partir do próprio ambiente. Para ele, o <code>dev agent key penpot</code> também mantém no <code>~/.bashrc</code> um bloco marcado que lê a chave de <code>~/.dev/config</code> a cada terminal novo; o bloco não guarda a chave e sai com <code>dev agent key penpot --remove</code>. Depois de gravar, abra um terminal novo antes de abrir o Claude Code.</p>
+  <p>O Penpot é a exceção: o servidor dele só aceita a chave na URL, que o Claude Code monta a partir do próprio ambiente. Para ele, o <code>dev agent key penpot</code> também mantém no <code>~/.bashrc</code> um bloco marcado que lê a chave de <code>~/.dev/config</code> a cada terminal novo; o bloco não guarda a chave e sai com <code>dev agent key penpot --remove</code>. Depois de gravar, abra um terminal novo antes de abrir o Claude Code. Um Claude Code aberto antes continua com a chave antiga, mesmo reconectando em <code>/mcp</code>; o <code>dev agent key</code> e o <code>dev agent update</code> avisam quando o terminal ainda tem a antiga.</p>
   <p class="scope machine">na máquina</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev agent key github</span>
 <span class="out">  ?  token do GitHub (não aparece ao digitar):
@@ -335,6 +336,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 
   <h3>impeccable e TLC</h3>
   <p>Os dois vêm dos instaladores oficiais (<code>npx impeccable install</code> e <code>npx @tech-leads-club/agent-skills install</code>), rodados com o Node do dev, sempre na versão atual: o dev não fixa a versão deles. Os instaladores rodam sem perguntas, só para o Claude Code, numa pasta temporária; só a skill e os subagentes que ela traz (<code>.claude/agents</code>) vêm para o projeto. Assim nada é gravado para outros agentes nem num repositório git acima do projeto. O impeccable entra sem os hooks do detector de design: a skill do dev diz em que fases usar cada comando dele. Com o TLC, o <code>CLAUDE.md</code> do projeto ganha um bloco marcado que manda o Claude Code carregar a skill do dev antes de cada fase; o resto do arquivo nunca é alterado. Só um método por projeto.</p>
+  <p>Com o TLC, a skill do dev também diz que modelo usar em cada fase. A sessão principal, que conversa com você e para nas aprovações, roda no Opus: especificar, desenhar e revisar as tarefas. Os subagentes recebem o modelo a cada despacho: o Opus nos lotes de regra de negócio ou de risco (permissões, pagamentos, concorrência, integração nova), no verificador e na conferência das telas; o Sonnet no levantamento de contexto, no primeiro rascunho do <code>tasks.md</code>, nos lotes mecânicos (migrações, configuração, ligações, CRUD que segue um padrão já existente) e na entrega. Na dúvida, Opus. O Claude Code não troca o modelo da própria sessão: se ela não estiver no Opus, o Claude avisa e sugere <code>/model opus</code>.</p>
   <p>Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. O Claude Code pede aprovação antes de ativar os servidores do <code>.mcp.json</code>. O <code>dev agent remove</code> tira a skill, os servidores e o bloco do <code>CLAUDE.md</code> gerados pelo dev; o TLC e o impeccable continuam em <code>.claude/skills</code>.</p>
 
   <p>Para outro desenvolvedor ter as mesmas ferramentas ao clonar o repositório, veja <a href="#equipe">Projeto em equipe</a>.</p>
@@ -354,8 +356,10 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>.claude/</code></td><td>A skill do dev, o impeccable, o TLC e os subagentes</td><td>sim</td></tr>
     <tr><td><code>CLAUDE.md</code></td><td>Instruções do projeto para o Claude Code</td><td>sim</td></tr>
     <tr><td><code>.specs/</code></td><td>Especificações, designs e tarefas do método TLC</td><td>sim</td></tr>
+    <tr><td><code>PRODUCT.md</code>, <code>DESIGN.md</code>, <code>.impeccable/</code></td><td>O contexto de produto e de design que o impeccable lê</td><td>sim</td></tr>
     <tr><td><code>.claude/settings.local.json</code></td><td>As permissões que você aprovou no Claude Code</td><td>não: é pessoal</td></tr>
     <tr><td><code>CLAUDE.local.md</code></td><td>Suas notas pessoais para o Claude Code</td><td>não: é pessoal</td></tr>
+    <tr><td><code>.impeccable/config.local.json</code>, <code>.impeccable/hook.cache.json</code></td><td>Sua configuração do impeccable e o cache do hook dele</td><td>não: é pessoal</td></tr>
     <tr><td><code>.claude/skills/impeccable/scripts/bin/</code></td><td>O binário do impeccable, 23 MB por sistema</td><td>não: a skill o baixa e confere na primeira execução</td></tr>
     <tr><td>núcleo da aplicação, <code>data/</code>, <code>vendor/</code></td><td>O que o dev baixa e o que a aplicação gera</td><td>não</td></tr>
   </table>
@@ -388,7 +392,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p class="scope project">no diretório do projeto</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev pin</span>
 <span class="pr">$</span> <span class="in">dev agent update</span>
-<span class="out">  ✔  .gitignore  passa a versionar .mcp.json .claude/ CLAUDE.md .specs/</span>
+<span class="out">  ✔  .gitignore  passa a versionar .mcp.json .claude/ CLAUDE.md .specs/ PRODUCT.md DESIGN.md .impeccable/</span>
 <span class="pr">$</span> <span class="in">git add .gitignore dev.conf .mcp.json .claude CLAUDE.md .specs</span>
 <span class="pr">$</span> <span class="in">git commit -m "ambiente do projeto"</span></div>
   <p>Se o <code>dev agent update</code> avisar que um arquivo pessoal já está no git, tire-o do índice sem apagar o arquivo: <code>git rm --cached .claude/settings.local.json</code>.</p>

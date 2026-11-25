@@ -182,6 +182,11 @@ recipe_gitignore() {
 /CLAUDE.local.md
 /.claude/skills/impeccable/scripts/bin/
 !/.specs/
+!/PRODUCT.md
+!/DESIGN.md
+!/.impeccable/
+/.impeccable/config.local.json
+/.impeccable/hook.cache.json
 
 *:Zone.Identifier
 Thumbs.db
