@@ -47,91 +47,39 @@ curl_stub() {
   grep -q 'CONTEXT7_API_KEY=ctx7sk-offline-123456' "$DEV_HOME/config"
 }
 
-@test "agent key github confere o token na API do GitHub e o grava" {
-  curl_stub 200
-  run bash -c 'printf "github_pat_abcdef123456_wxyz\n" | "$1" agent key github' _ "$ROOT/dev"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"aceita pelo GitHub"* ]]
-  [[ "$output" != *"github_pat_abcdef123456_wxyz"* ]]
-  grep -q '^GITHUB_PAT=github_pat_abcdef123456_wxyz$' "$DEV_HOME/config"
-  grep -q 'Authorization: Bearer github_pat_abcdef123456_wxyz' "$BATS_TEST_TMPDIR/header"
-}
-
 @test "agent key --remove apaga só a chave da ferramenta" {
   run libraries '
     source "$DEV_ROOT/lib/keys.sh"
     config_set DEFAULT_PHP 8.4
     config_set CONTEXT7_API_KEY ctx7sk-xyz
-    config_set GITHUB_PAT ghp-xyz
     cmd_key context7 --remove
   '
   [ "$status" -eq 0 ]
   ! grep -q CONTEXT7_API_KEY "$DEV_HOME/config"
-  grep -q GITHUB_PAT "$DEV_HOME/config"
   grep -q DEFAULT_PHP "$DEV_HOME/config"
 }
 
 @test "agent key sem ferramenta mostra o estado das chaves, mascaradas" {
   run libraries '
     source "$DEV_ROOT/lib/keys.sh"
-    config_set GITHUB_PAT github_pat_abcdef123456_wxyz
+    cmd_key
+    config_set CONTEXT7_API_KEY ctx7sk-abcdef-123456-wxyz
     cmd_key
   '
   [ "$status" -eq 0 ]
   [[ "$output" == *"context7"*"não gravada"* ]]
-  [[ "$output" == *"github"*"github_…wxyz"* ]]
-  [[ "$output" != *"github_pat_abcdef123456_wxyz"* ]]
+  [[ "$output" == *"context7"*"ctx7sk-…wxyz"* ]]
+  [[ "$output" != *"ctx7sk-abcdef-123456-wxyz"* ]]
+  [[ "$output" != *"github"* && "$output" != *"penpot"* ]]
 }
 
-@test "agent key recusa ferramenta sem chave" {
-  run dev_cmd agent key figma
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"ferramenta sem chave: figma"* ]]
-}
-
-@test "agent key penpot grava a chave e o ~/.bashrc só a lê de ~/.dev/config" {
-  printf '# meu bashrc\nalias ll="ls -l"\n' > "$HOME/.bashrc"
-  run bash -c 'printf "pp-chave-unica-123456\n" | "$1" agent key penpot' _ "$ROOT/dev"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"não tem como conferir"* ]]
-  [[ "$output" == *"abra um terminal novo"* ]]
-  grep -q '^PENPOT_MCP_KEY=pp-chave-unica-123456$' "$DEV_HOME/config"
-  grep -q '^alias ll="ls -l"$' "$HOME/.bashrc"
-  grep -qxF '# >>> dev agent key >>>' "$HOME/.bashrc"
-  ! grep -q 'pp-chave-unica-123456' "$HOME/.bashrc"
-  # Um terminal novo recebe a chave.
-  run bash -c 'unset PENPOT_MCP_KEY; source "$1"; printf "%s" "$PENPOT_MCP_KEY"' _ "$HOME/.bashrc"
-  [ "$output" = "pp-chave-unica-123456" ]
-
-  run bash -c 'printf "pp-chave-nova-654321\n" | "$1" agent key penpot' _ "$ROOT/dev"
-  [ "$(grep -c '>>> dev agent key' "$HOME/.bashrc")" -eq 1 ]
-
-  run dev_cmd agent key penpot --remove
-  [ "$status" -eq 0 ]
-  ! grep -q 'dev agent key' "$HOME/.bashrc"
-  [ "$(cat "$HOME/.bashrc")" = "$(printf '# meu bashrc\nalias ll="ls -l"')" ]
-  ! grep -q PENPOT_MCP_KEY "$DEV_HOME/config"
-}
-
-@test "agent key penpot avisa que o terminal aberto ainda tem a chave antiga" {
-  printf '# meu bashrc\n' > "$HOME/.bashrc"
-  run bash -c 'printf "pp-chave-nova-abcd\n" | PENPOT_MCP_KEY=pp-chave-velha-wxyz "$1" agent key penpot' _ "$ROOT/dev"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"este terminal ainda tem a chave antiga pp-chav…wxyz na variável PENPOT_MCP_KEY"* ]]
-  [[ "$output" == *"mesmo reconectando em /mcp"* ]]
-  [[ "$output" != *"pp-chave-velha-wxyz"* ]]
-
-  run bash -c 'PENPOT_MCP_KEY=pp-chave-velha-wxyz "$1" agent key' _ "$ROOT/dev"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"penpot"*"pp-chav…abcd"*"este terminal tem a antiga pp-chav…wxyz"* ]]
-}
-
-@test "as chaves do Context7 e do GitHub não mexem no ~/.bashrc" {
-  printf '# meu bashrc\n' > "$HOME/.bashrc"
-  curl_stub 200
-  run bash -c 'printf "github_pat_abcdef123456_wxyz\n" | "$1" agent key github' _ "$ROOT/dev"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$HOME/.bashrc")" = "# meu bashrc" ]
+@test "agent key recusa ferramenta sem chave, inclusive as que saíram do dev" {
+  local tool
+  for tool in figma github penpot; do
+    run dev_cmd agent key "$tool"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"ferramenta sem chave: $tool"* ]]
+  done
 }
 
 @test "a variável de ambiente vence a chave gravada" {

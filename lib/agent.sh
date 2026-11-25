@@ -4,22 +4,20 @@
 #
 #   --playwright  navegador restrito ao projeto   servidor dev-playwright (dev browser mcp)
 #   --context7    documentação atualizada         servidor dev-context7   (dev context7 mcp)
-#   --figma       arquivos de design              servidor remoto figma (OAuth)
-#   --penpot      arquivos de design (alternativa) servidor remoto penpot (dev agent key penpot)
-#   --github      issues, branches e PRs          servidor github         (dev agent mcp github)
 #   --impeccable  direção de UI                   skill, pelo instalador oficial
 #   --tlc         método spec-driven              skill, pelo instalador oficial, e bloco no CLAUDE.md
-#   --all         todas as ferramentas, com o Figma e o TLC como padrões
+#   --all         todas as ferramentas e o TLC
 #
-# Figma e Penpot são alternativos, como os métodos: um por projeto. Com --all,
-# --penpot troca o Figma pelo Penpot.
+# Issues e pull requests ficam com o gh, que o Claude Code usa sem gastar
+# contexto com um servidor MCP. Os servidores do GitHub, do Figma e do Penpot
+# saíram do dev; o "dev agent update" os tira dos projetos antigos.
 #
 # A skill descreve só as ferramentas que estão no projeto: o dev as detecta no
 # .mcp.json e nas pastas de skill, então "dev agent update" acompanha o que
 # foi instalado ou tirado depois.
 #
-# As chaves (Context7 e GitHub) ficam em ~/.dev/config, gravadas com
-# "dev agent key <ferramenta>"; o dev as entrega aos servidores que inicia.
+# A chave do Context7 fica em ~/.dev/config, gravada com "dev agent key
+# context7"; o dev a entrega ao servidor que inicia.
 
 # shellcheck source=lib/browser.sh
 source "$DEV_ROOT/lib/browser.sh"
@@ -28,22 +26,13 @@ source "$DEV_ROOT/lib/context7.sh"
 
 AGENT_MARKER="generated-by: dev agent"
 AGENT_SKILL_DIR=".claude/skills/dev"
-AGENT_TOOLS=(playwright context7 figma penpot github impeccable)
-AGENT_DESIGN_TOOLS=(figma penpot)
+AGENT_TOOLS=(playwright context7 impeccable)
 AGENT_METHODS=(tlc)
-AGENT_FIGMA_URL="https://mcp.figma.com/mcp"
-AGENT_GITHUB_URL="https://api.githubcopilot.com/mcp/"
-# O Penpot hospedado é o padrão; um Penpot próprio entra por PENPOT_URL. A
-# chave vai na URL, então o .mcp.json guarda só as referências às variáveis.
-AGENT_PENPOT_KEY_VAR="PENPOT_MCP_KEY"
-AGENT_PENPOT_DEFAULT_URL="https://design.penpot.app"
-# shellcheck disable=SC2016
-AGENT_PENPOT_URL='${PENPOT_URL:-'"$AGENT_PENPOT_DEFAULT_URL"'}/mcp/stream?userToken=${'"$AGENT_PENPOT_KEY_VAR"':-}'
 AGENT_CLAUDE_BEGIN="<!-- >>> dev agent -->"
 AGENT_CLAUDE_END="<!-- <<< dev agent -->"
 
 agent_usage() {
-  printf 'uso: %s add [--playwright] [--context7] [--figma|--penpot] [--github] [--impeccable] [--tlc] [--all] | remove | update | list | key\n' \
+  printf 'uso: %s add [--playwright] [--context7] [--impeccable] [--tlc] [--all] | remove | update | list | key\n' \
     "${DEV_COMMAND:-$DEV agent}"
 }
 
@@ -55,7 +44,7 @@ cmd_agent() {
     update)          agent_update "$@" ;;
     list)            agent_list "$@" ;;
     key)             cmd_key "$@" ;;
-    mcp)             agent_mcp_serve "$@" ;;
+    mcp)             agent_mcp_retired_serve "$@" ;;
     *)               die "$(agent_usage)" ;;
   esac
 }
@@ -73,9 +62,6 @@ agent_tool_title() {
   case "$1" in
     playwright) printf 'Playwright\n' ;;
     context7)   printf 'Context7\n' ;;
-    figma)      printf 'Figma\n' ;;
-    penpot)     printf 'Penpot\n' ;;
-    github)     printf 'GitHub\n' ;;
     impeccable) printf 'impeccable\n' ;;
     tlc)        printf 'TLC Spec-Driven\n' ;;
     *)          return 1 ;;
@@ -100,9 +86,9 @@ agent_skill_present() {
 
 agent_tool_enabled() {
   case "$1" in
-    playwright|context7|figma|penpot|github) agent_mcp_installed "$1" ;;
-    impeccable|tlc)                   agent_skill_present "$1" ;;
-    *)                                return 1 ;;
+    playwright|context7) agent_mcp_installed "$1" ;;
+    impeccable|tlc)      agent_skill_present "$1" ;;
+    *)                   return 1 ;;
   esac
 }
 
@@ -366,15 +352,13 @@ agent_claude_sync() {
 # ----------------------------------------------------------------- comandos
 agent_add() {
   require_project
-  local tool method="" design="" all=0 want=()
+  local tool method="" all=0 want=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --playwright|--context7|--github|--impeccable)
+      --playwright|--context7|--impeccable)
         want+=("${1#--}") ;;
-      --figma|--penpot)
-        [[ -z "$design" || "$design" == "${1#--}" ]] \
-          || die "escolha uma ferramenta de design só: --figma ou --penpot"
-        design="${1#--}" ;;
+      --github|--figma|--penpot)
+        die "o dev não configura mais o ${1#--}: issues e pull requests ficam com o gh ($(agent_usage))" ;;
       --tlc)
         [[ -z "$method" || "$method" == tlc ]] || die "escolha um método só"
         method=tlc ;;
@@ -386,13 +370,9 @@ agent_add() {
     shift
   done
   if (( all )); then
-    for tool in "${AGENT_TOOLS[@]}"; do
-      [[ " ${AGENT_DESIGN_TOOLS[*]} " == *" $tool "* ]] || want+=("$tool")
-    done
-    [[ -n "$design" ]] || design=figma
+    want+=("${AGENT_TOOLS[@]}")
     [[ -n "$method" ]] || method=tlc
   fi
-  [[ -n "$design" ]] && want+=("$design")
   if [[ -n "$method" ]]; then
     local other
     other="$(agent_method || true)"
@@ -413,12 +393,6 @@ agent_add() {
         context7)
           ensure_context7
           agent_mcp_write context7 ;;
-        figma|penpot)
-          agent_design_switch "$tool"
-          agent_mcp_write "$tool" ;;
-        github)
-          install_mcp_remote || die "a instalação do mcp-remote falhou"
-          agent_mcp_write github ;;
         impeccable)
           agent_install_skill impeccable ;;
       esac
@@ -427,6 +401,7 @@ agent_add() {
   fi
 
   step "SKILL DO DEV PARA O CLAUDE CODE"
+  agent_retire
   agent_write
   agent_claude_sync
   agent_gitignore
@@ -437,16 +412,6 @@ agent_add() {
   blank
 }
 
-# Uma ferramenta de design por projeto: instalar uma tira o servidor da outra.
-agent_design_switch() {
-  local chosen="$1" other
-  for other in "${AGENT_DESIGN_TOOLS[@]}"; do
-    [[ "$other" != "$chosen" ]] && agent_mcp_installed "$other" || continue
-    agent_mcp_remove "$other"
-    ok "$(agent_tool_title "$other")  .mcp.json  servidor $(agent_mcp_name "$other") removido (o projeto usa uma ferramenta de design só)"
-  done
-}
-
 # Passos que dependem do usuário, para cada ferramenta presente no projeto.
 agent_pending() {
   local opened=0
@@ -455,46 +420,6 @@ agent_pending() {
     (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
     info "Context7 (opcional): sem chave, a documentação vem com limites de uso menores"
     hint "crie uma chave em $CONTEXT7_KEYS_URL e grave com: $DEV agent key context7"
-  fi
-  if agent_tool_enabled figma; then
-    (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
-    info "Figma: entre na sua conta uma vez, dentro do Claude Code"
-    hint "abra o Claude Code neste projeto e aprove os servidores do .mcp.json"
-    hint "rode /mcp → figma → Authenticate e autorize no navegador"
-  fi
-  if agent_tool_enabled penpot; then
-    (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
-    local penpot_key
-    penpot_key="$(key_value penpot)"
-    if key_stale penpot; then
-      warn "Penpot: este terminal tem a chave antiga $(key_masked "$penpot_key"); a gravada é $(key_masked "$(config_get "$AGENT_PENPOT_KEY_VAR")")"
-      hint "abra um terminal novo (ou rode: source ~/.bashrc) e abra o Claude Code por ele"
-      hint "um Claude Code já aberto continua com a chave antiga, mesmo reconectando em /mcp"
-    elif [[ -n "$penpot_key" ]]; then
-      ok "Penpot: chave $(key_masked "$penpot_key") em $(key_source penpot)"
-      [[ -n "${!AGENT_PENPOT_KEY_VAR:-}" ]] \
-        || hint "abra um terminal novo (ou rode: source ~/.bashrc) antes de abrir o Claude Code"
-    else
-      warn "Penpot: falta a chave do servidor MCP"
-      hint "gere em $PENPOT_KEYS_PLACE: ligue o Status e gere a chave (ela aparece uma vez só)"
-      hint "grave com: $DEV agent key penpot"
-      hint "num Penpot próprio, exporte também PENPOT_URL=https://<seu-penpot>   (o padrão é $AGENT_PENPOT_DEFAULT_URL)"
-    fi
-    info "Penpot: o servidor só funciona com o plugin conectado no navegador"
-    hint "abra um arquivo de design no Penpot, use File → MCP Server → Connect e deixe a aba aberta"
-  fi
-  if agent_tool_enabled github; then
-    (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
-    local token
-    token="$(key_value github)"
-    if [[ -n "$token" ]]; then
-      ok "GitHub: token $(key_masked "$token") em $(key_source github)"
-    else
-      warn "GitHub: falta o token"
-      hint "crie um token fine-grained em $GITHUB_KEYS_URL"
-      hint "  acesso aos repositórios do projeto; Contents, Issues e Pull requests em Read and write"
-      hint "grave com: $DEV agent key github   (se o Claude Code já estiver aberto, reconecte em /mcp)"
-    fi
   fi
   if agent_tool_enabled impeccable && [[ ! -f "$PROJECT_DIR/PRODUCT.md" ]]; then
     (( opened++ )) || step "PARA TERMINAR A CONFIGURAÇÃO"
@@ -512,13 +437,12 @@ agent_pending() {
 # O .mcp.json vem do git, mas cada servidor do dev precisa de um programa
 # nesta máquina. Num clone, o dev agent update os instala.
 
-AGENT_MACHINE_TOOLS=(playwright context7 github)
+AGENT_MACHINE_TOOLS=(playwright context7)
 
 agent_machine_ready() {
   case "$1" in
     playwright) browser_installed && playwright_mcp_installed ;;
     context7)   context7_mcp_installed ;;
-    github)     mcp_remote_installed ;;
     *)          return 0 ;;
   esac
 }
@@ -545,23 +469,21 @@ agent_machine_install() {
         install_playwright_mcp || die "a instalação do Playwright MCP falhou" ;;
       context7)
         install_context7_mcp || die "a instalação do Context7 MCP falhou" ;;
-      github)
-        install_mcp_remote || die "a instalação do mcp-remote falhou" ;;
     esac
   done
 }
 
-# Aviso do dev up: o projeto usa ferramentas que esta máquina não tem, ou cuja
-# chave pessoal falta. Não instala nada: o Chrome é grande e pede sudo apt.
+# Aviso do dev up: o projeto usa ferramentas que esta máquina não tem, ou
+# ainda traz servidores que o dev não usa mais. Não instala nada: o Chrome é
+# grande e pede sudo apt.
 agent_machine_hint() {
   [[ -f "$(agent_mcp_json_file)" ]] || return 0
-  local tool missing=() titles=""
+  local tool missing=() titles="" retired
   mapfile -t missing < <(agent_machine_missing)
-  if agent_tool_enabled github && [[ -z "$(key_value github)" ]]; then
-    [[ " ${missing[*]} " == *" github "* ]] || missing+=(github)
-  fi
-  if agent_tool_enabled penpot && [[ -z "$(key_value penpot)" ]]; then
-    missing+=(penpot)
+  retired="$(agent_mcp_retired list 2>/dev/null || true)"
+  if [[ -n "$retired" ]]; then
+    info "o .mcp.json ainda tem servidores que o dev não usa mais: ${retired//$'\n'/, }"
+    hint "tire com: $DEV agent update"
   fi
   if agent_skill_outdated impeccable; then
     info "o impeccable do projeto está na versão $(agent_skill_version impeccable || true); o dev fixa a $IMPECCABLE_VERSION"
@@ -691,11 +613,12 @@ agent_update() {
     return 0
   fi
   # Servidores gravados no formato antigo (dev-browser, dev-docs, "dev docs
-  # mcp", o github remoto com token em variável) passam para o atual.
+  # mcp") passam para o atual.
   local kind
   for kind in "${AGENT_MCP_KINDS[@]}"; do
     agent_mcp_legacy "$kind" && agent_mcp_write "$kind"
   done
+  agent_retire
   agent_write
   agent_claude_sync
   if agent_skill_outdated impeccable; then
@@ -732,25 +655,21 @@ agent_list_row() {
 
 agent_tool_where() {
   case "$1" in
-    playwright|context7|figma|penpot|github) printf '.mcp.json  %s\n' "$(agent_mcp_name "$1")" ;;
-    *)                                printf '.claude/skills/%s\n' "$(agent_skill_name "$1")" ;;
+    playwright|context7) printf '.mcp.json  %s\n' "$(agent_mcp_name "$1")" ;;
+    *)                   printf '.claude/skills/%s\n' "$(agent_skill_name "$1")" ;;
   esac
 }
 
 # ------------------------------------------------- servidores MCP do Claude
-# Playwright, Context7 e GitHub são iniciados pelo próprio comando dev; Figma e
-# Penpot são remotos. Nenhum leva caminho da máquina nem segredo, então o
-# .mcp.json pode ir para o git.
+# Playwright e Context7 são iniciados pelo próprio comando dev. Nenhum leva
+# caminho da máquina nem segredo, então o .mcp.json pode ir para o git.
 
-AGENT_MCP_KINDS=(playwright context7 figma penpot github)
+AGENT_MCP_KINDS=(playwright context7)
 
 agent_mcp_name() {
   case "$1" in
     playwright) printf 'dev-playwright\n' ;;
     context7)   printf 'dev-context7\n' ;;
-    figma)      printf 'figma\n' ;;
-    penpot)     printf 'penpot\n' ;;
-    github)     printf 'github\n' ;;
     *)          return 1 ;;
   esac
 }
@@ -769,7 +688,6 @@ agent_mcp_legacy_name() {
 agent_mcp_legacy_forms() {
   case "$1" in
     context7) printf 'args docs mcp\n' ;;
-    github)   printf 'url %s\n' "$AGENT_GITHUB_URL" ;;
   esac
   return 0
 }
@@ -780,9 +698,6 @@ agent_mcp_spec() {
   case "$1" in
     playwright) printf '%s\n' stdio "$(agent_dev_command)" browser mcp "$PROJECT_NAME" ;;
     context7)   printf '%s\n' stdio "$(agent_dev_command)" context7 mcp ;;
-    figma)      printf '%s\n' http "$AGENT_FIGMA_URL" ;;
-    penpot)     printf '%s\n' http "$AGENT_PENPOT_URL" ;;
-    github)     printf '%s\n' stdio "$(agent_dev_command)" agent mcp github ;;
     *)          return 1 ;;
   esac
 }
@@ -840,10 +755,8 @@ agent_mcp_json() {
       expected = { type: "http", url };
       if (auth) expected.headers = { Authorization: auth };
     }
-    // "dev agent mcp <ferramenta>" identifica o servidor pelo terceiro argumento.
-    const width = mode === "stdio" && expected.args[0] === "agent" ? 3 : 2;
     const current = (e) => !!e && (mode === "stdio"
-      ? Array.isArray(e.args) && expected.args.slice(0, width).every((a, i) => e.args[i] === a)
+      ? Array.isArray(e.args) && expected.args.slice(0, 2).every((a, i) => e.args[i] === a)
       : e.url === expected.url);
     const forms = (process.env.AGENT_MCP_LEGACY || "").split("\n").filter(Boolean).map((l) => l.split(" "));
     const old = (e) => !!e && !current(e) && forms.some(([kind, ...v]) => kind === "url"
@@ -882,53 +795,6 @@ agent_mcp_legacy() {
   [[ -f "$(agent_mcp_json_file)" ]] && agent_mcp_json legacy "$1" >/dev/null 2>&1
 }
 
-# ------------------------------------------- servidores remotos pelo dev
-# O GitHub é remoto, mas o Claude Code o alcança por "dev agent mcp github": o
-# dev lê o token gravado e o repassa ao mcp-remote (versão fixada), que faz a
-# ponte entre o stdio do Claude Code e o servidor HTTP. O token vai por
-# variável de ambiente, nunca pela linha de comando.
-
-mcp_remote_prefix()    { printf '%s\n' "$DEV_RUNTIME/mcp-remote/$MCP_REMOTE_VERSION"; }
-mcp_remote_cli()       { printf '%s\n' "$(mcp_remote_prefix)/node_modules/mcp-remote/dist/proxy.js"; }
-mcp_remote_installed() { [[ -f "$(mcp_remote_cli)" ]]; }
-
-install_mcp_remote() {
-  if mcp_remote_installed; then
-    ok "mcp-remote $MCP_REMOTE_VERSION  já instalado"
-    return 0
-  fi
-  local node prefix
-  node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
-  prefix="$(mcp_remote_prefix)"
-  mkdir -p "$prefix"
-  # --ignore-scripts: nenhum script de instalação de terceiros roda na máquina.
-  if ! with_progress "instalando o mcp-remote $MCP_REMOTE_VERSION" \
-      env PATH="$(dirname "$node"):$PATH" \
-      "$(dirname "$node")/npm" install --prefix "$prefix" --ignore-scripts \
-      --no-audit --no-fund --save-exact "mcp-remote@$MCP_REMOTE_VERSION"; then
-    rm -rf "$prefix"
-    return 1
-  fi
-}
-
-# Ponto de entrada do servidor, chamado pelo Claude Code. A saída padrão
-# pertence ao protocolo MCP: nenhuma mensagem pode ir para ela.
-agent_mcp_serve() {
-  local tool="${1:-}" node token
-  [[ "$tool" == github ]] || die "uso: ${DEV_COMMAND:-$DEV agent} mcp github"
-  token="$(key_value github)"
-  [[ -n "$token" ]] || die "sem token do GitHub — grave com: $DEV agent key github"
-  mcp_remote_installed || die "o mcp-remote do dev não está instalado — rode: $DEV agent add --github"
-  node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
-  export_node_env
-  rm -rf "$DEV_TMP"
-  mkdir -p "$DEV_HOME/mcp-remote"
-  # shellcheck disable=SC2016
-  exec env DEV_GITHUB_AUTHORIZATION="Bearer $token" MCP_REMOTE_CONFIG_DIR="$DEV_HOME/mcp-remote" \
-    "$node" "$(mcp_remote_cli)" "$AGENT_GITHUB_URL" \
-    --header 'Authorization:${DEV_GITHUB_AUTHORIZATION}' --transport http-only
-}
-
 agent_mcp_write() {
   local kind="$1" name rc=0
   name="$(agent_mcp_name "$kind")"
@@ -947,4 +813,60 @@ agent_mcp_write() {
 agent_mcp_remove() {
   [[ -f "$(agent_mcp_json_file)" ]] || return 0
   agent_mcp_json remove "$1" >/dev/null 2>&1 || true
+}
+
+# ------------------------------------------------ servidores que saíram do dev
+# O dev já gravou servidores do GitHub (pelo mcp-remote ou remoto, com o token
+# do dev), do Figma e do Penpot. Só sai a entrada no formato que o dev
+# escreveu; um servidor com o mesmo nome configurado à mão fica.
+#   agent_mcp_retired list    nomes das entradas a tirar, um por linha
+#   agent_mcp_retired remove  tira as entradas e lista o que saiu
+agent_mcp_retired() {
+  local action="$1" file node
+  file="$(agent_mcp_json_file)"
+  [[ -f "$file" ]] || return 0
+  node="$(agent_node)" || return 2
+  "$node" -e '
+    const fs = require("fs");
+    const [action, file] = process.argv.slice(1);
+    let data;
+    try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { process.exit(3); }
+    const servers = data.mcpServers || {};
+    const args = (e, ...want) => Array.isArray(e.args) && want.every((a, i) => e.args[i] === a);
+    const retired = {
+      github: (e) => args(e, "agent", "mcp", "github") || e.url === "https://api.githubcopilot.com/mcp/",
+      figma:  (e) => e.url === "https://mcp.figma.com/mcp",
+      penpot: (e) => typeof e.url === "string" && e.url.includes("/mcp/stream?userToken=${PENPOT_MCP_KEY"),
+    };
+    const gone = Object.keys(retired).filter((name) => servers[name] && retired[name](servers[name]));
+    gone.forEach((name) => console.log(name));
+    if (action !== "remove" || gone.length === 0) process.exit(0);
+    gone.forEach((name) => delete servers[name]);
+    if (Object.keys(servers).length === 0) delete data.mcpServers; else data.mcpServers = servers;
+    if (Object.keys(data).length === 0) fs.unlinkSync(file);
+    else fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+  ' "$action" "$file"
+}
+
+# Tira do projeto o que saiu do dev e, desta máquina, o que só servia a isso:
+# o mcp-remote, o bloco do ~/.bashrc e as chaves do GitHub e do Penpot.
+agent_retire() {
+  local gone=()
+  mapfile -t gone < <(agent_mcp_retired remove 2>/dev/null || true)
+  if (( ${#gone[@]} > 0 )); then
+    ok ".mcp.json  servidores que o dev não usa mais removidos: ${gone[*]}"
+    [[ " ${gone[*]} " == *" github "* ]] \
+      && hint "issues e pull requests ficam com o gh: gh auth login, se esta máquina ainda não entrou"
+  fi
+  if [[ -d "$DEV_RUNTIME/mcp-remote" || -d "$DEV_HOME/mcp-remote" ]]; then
+    rm -rf "$DEV_RUNTIME/mcp-remote" "$DEV_HOME/mcp-remote"
+    ok "mcp-remote removido desta máquina"
+  fi
+  key_retire
+}
+
+# Um .mcp.json antigo ainda chama "dev agent mcp github". A saída padrão é do
+# protocolo MCP: o aviso vai para a saída de erro.
+agent_mcp_retired_serve() {
+  die "o servidor do GitHub saiu do dev; tire-o do projeto com: $DEV agent update"
 }

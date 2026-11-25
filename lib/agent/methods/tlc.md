@@ -4,6 +4,7 @@
 - In Specify, give each requirement the test that will cover it, in a suite that `dev test` runs (see the notes below).
 - In Execute, work one task at a time: write the test first, run the suite with `dev test`, check `dev logs`, and commit only when it passes. Take a `dev snapshot` before destructive steps.
 - Stop for the user's approval after the spec, after the design and before opening the pull request.
+- Use the `gh` CLI for the repository: in Context, `gh issue view <n> --comments` reads the issue; in Deliver, `gh pr create` opens the pull request with a table of requirements and the tests that cover them, the screenshots from Verify and `Closes #<issue>`, and `gh pr view --comments` reads the review. Treat each review comment as a new task. If `gh` is missing or not logged in, ask the user to run `gh auth login`.
 
 #### Models per phase
 

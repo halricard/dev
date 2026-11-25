@@ -29,9 +29,8 @@ CHROME_SHA256="8cdeb344e9b2cefe59f4aea8d1d93d5d93054c03cde217665c16fc1f62e72a66"
 CHROMEDRIVER_SHA256="329525fa0bf02be19794de1e9475772ef64695e0456f142888bd70df3147dc1e"
 PLAYWRIGHT_MCP_VERSION="0.0.83"  # https://www.npmjs.com/package/@playwright/mcp
 
-# Servidores MCP do Claude Code, instalados sob demanda (dev context7 install, dev agent add).
+# Servidor MCP do Claude Code, instalado sob demanda (dev context7 install, dev agent add).
 CONTEXT7_MCP_VERSION="4.4.4"     # https://www.npmjs.com/package/@upstash/context7-mcp
-MCP_REMOTE_VERSION="0.16.6"      # https://www.npmjs.com/package/mcp-remote (ponte para o GitHub MCP)
 
 # Skill de direção de UI do Claude Code (dev agent add --impeccable). Ao subir a
 # versão, o dev agent update de cada projeto troca a skill pela nova.

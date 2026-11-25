@@ -113,16 +113,13 @@ usage() {
     agent add           gera a skill do dev para o Claude Code no projeto; cada ferramenta é opcional:
                         --playwright  navegador restrito ao projeto
                         --context7    documentação atualizada da aplicação
-                        --figma       arquivos de design (servidor remoto do Figma)
-                        --penpot      arquivos de design no Penpot, alternativa ao Figma
-                        --github      issues, branches e PRs (servidor remoto do GitHub)
                         --impeccable  direção de UI (instalador oficial)
                         --tlc         método spec-driven TLC (instalador oficial)
-                        --all         todas as ferramentas, com o Figma e o TLC como padrões
+                        --all         todas as ferramentas e o TLC
     agent remove        remove a skill, os servidores MCP e o bloco do CLAUDE.md gerados pelo dev
     agent update        regenera a skill; num clone, instala nesta máquina o que o .mcp.json pede
     agent list          mostra a skill e as ferramentas instaladas no projeto
-    agent key [nome]    grava a chave de uma ferramenta em ~/.dev/config: context7, github ou penpot (--remove apaga)
+    agent key [nome]    grava a chave do Context7 em ~/.dev/config (--remove apaga)
     context7            estado do Context7 MCP e da chave de API
     context7 install    instala o servidor MCP do Context7
 

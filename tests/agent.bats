@@ -9,7 +9,6 @@ install_stubs='
   browser_install_deps() { :; }
   install_playwright_mcp() { :; }
   install_context7_mcp() { :; }
-  install_mcp_remote() { :; }
   agent_install_tlc() { mkdir -p "$1/.claude/skills/tlc-spec-driven" && echo tlc > "$1/.claude/skills/tlc-spec-driven/SKILL.md"; }
   agent_install_impeccable() { mkdir -p "$1/.claude/skills/impeccable" && printf -- "---\nname: impeccable\nversion: %s\n---\nui\n" "$IMPECCABLE_VERSION" > "$1/.claude/skills/impeccable/SKILL.md"; }
 '
@@ -140,11 +139,12 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   run agent 'cmd_agent list'
   [ "$status" -eq 0 ]
   [[ "$output" == *"skill dev"*"disponível"* ]]
-  run agent 'cmd_agent add --figma; cmd_agent list'
+  run agent 'cmd_agent add --context7; cmd_agent list'
   [[ "$output" == *"skill dev"*"instalado"* ]]
-  [[ "$output" == *"Figma"*".mcp.json  figma"*"instalado"* ]]
-  [[ "$output" == *"GitHub"*"disponível"* ]]
+  [[ "$output" == *"Context7"*".mcp.json  dev-context7"*"instalado"* ]]
+  [[ "$output" == *"Playwright"*"disponível"* ]]
   [[ "$output" == *"TLC Spec-Driven"*"disponível"* ]]
+  [[ "$output" != *"GitHub"* && "$output" != *"Figma"* && "$output" != *"Penpot"* ]]
 }
 
 @test "agent fora de um projeto falha" {
@@ -156,8 +156,11 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   run dev_cmd help
   [[ "$output" == *"agent add"* ]]
   local flag
-  for flag in --playwright --context7 --figma --penpot --github --impeccable --tlc --all; do
+  for flag in --playwright --context7 --impeccable --tlc --all; do
     [[ "$output" == *"$flag"* ]]
+  done
+  for flag in --figma --penpot --github; do
+    [[ "$output" != *"$flag"* ]]
   done
 }
 
@@ -207,8 +210,8 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   [[ "$output" == *"não é JSON válido"* ]]
   [ "$(cat "$TEST_PROJECT/.mcp.json")" = "{ quebrado" ]
 
-  printf '{"mcpServers":{"figma":{"type":"http","url":"https://outro.example/mcp"}}}\n' > "$TEST_PROJECT/.mcp.json"
-  run agent 'cmd_agent add --figma'
+  printf '{"mcpServers":{"dev-context7":{"type":"http","url":"https://outro.example/mcp"}}}\n' > "$TEST_PROJECT/.mcp.json"
+  run agent 'cmd_agent add --context7'
   [[ "$output" == *"não é do dev"* ]]
   grep -q 'outro.example' "$TEST_PROJECT/.mcp.json"
   run agent 'cmd_agent remove'
@@ -229,75 +232,11 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   grep -q '### Documentation: Context7 (`dev-context7`)' "$(skill)"
 }
 
-@test "agent add --figma grava o servidor remoto e pede a autenticação" {
-  command -v node >/dev/null || skip "sem node"
-  project_conf APP=laravel
-  run agent 'cmd_agent add --figma'
-  [ "$status" -eq 0 ]
-  grep -q '"url": "https://mcp.figma.com/mcp"' "$TEST_PROJECT/.mcp.json"
-  grep -q '"type": "http"' "$TEST_PROJECT/.mcp.json"
-  [[ "$output" == *"/mcp → figma → Authenticate"* ]]
-  grep -q '### Design files: Figma (`figma`)' "$(skill)"
-  grep -q '### Laravel UI' "$(skill)"
-}
-
-@test "agent add --github grava o servidor do dev, sem o token, e avisa quando falta" {
-  command -v node >/dev/null || skip "sem node"
-  project_conf APP=wordpress
-  run agent 'unset GITHUB_PAT; cmd_agent add --github'
-  [ "$status" -eq 0 ]
-  local file="$TEST_PROJECT/.mcp.json"
-  grep -q '"github"' "$file"
-  grep -q '"agent",' "$file"
-  grep -q '"mcp",' "$file"
-  ! grep -q 'githubcopilot' "$file"
-  [[ "$output" == *"GitHub: falta o token"*"dev agent key github"* ]]
-  [[ "$output" == *"github.com/settings/personal-access-tokens"* ]]
-  grep -q '### Repository: GitHub (`github`)' "$(skill)"
-  grep -q 'dev agent key github' "$(skill)"
-
-  run agent 'config_set GITHUB_PAT ghp-token-unico-123456; cmd_agent add --github'
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"falta o token"* ]]
-  [[ "$output" == *"GitHub: token ghp-tok…3456 em"* ]]
-  [[ "$output" != *"ghp-token-unico-123456"* ]]
-  ! grep -rq 'ghp-token-unico-123456' "$TEST_PROJECT"
-}
-
-@test "agent mcp github entrega o token por variável de ambiente, não por argumento" {
-  local cli="$DEV_HOME/runtime/mcp-remote/$MCP_REMOTE_VERSION/node_modules/mcp-remote/dist/proxy.js"
-  mkdir -p "$(dirname "$cli")" "$BATS_TEST_TMPDIR/node"
-  touch "$cli"
-  printf '#!/bin/sh\necho "args=$*"\necho "auth=$DEV_GITHUB_AUTHORIZATION"\n' > "$BATS_TEST_TMPDIR/node/node"
-  chmod +x "$BATS_TEST_TMPDIR/node/node"
-  run libraries '
-    source "$DEV_ROOT/lib/agent.sh"
-    config_set GITHUB_PAT ghp-segredo-123456
-    node_bin() { printf "%s\n" "$BATS_TEST_TMPDIR/node/node"; }
-    cmd_agent mcp github
-  '
-  [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "args=$cli https://api.githubcopilot.com/mcp/ --header Authorization:\${DEV_GITHUB_AUTHORIZATION} --transport http-only" ]]
-  [[ "${lines[0]}" != *"ghp-segredo"* ]]
-  [ "${lines[1]}" = "auth=Bearer ghp-segredo-123456" ]
-}
-
-@test "agent mcp github sem token não escreve nada na saída padrão" {
-  local cli="$DEV_HOME/runtime/mcp-remote/$MCP_REMOTE_VERSION/node_modules/mcp-remote/dist/proxy.js"
-  mkdir -p "$(dirname "$cli")"
-  touch "$cli"
-  run bash -c 'unset GITHUB_PAT; "$1" agent mcp github 2>/dev/null' _ "$ROOT/dev"
-  [ "$status" -ne 0 ]
-  [ -z "$output" ]
-  run bash -c 'unset GITHUB_PAT; "$1" agent mcp github 2>&1 >/dev/null' _ "$ROOT/dev"
-  [[ "$output" == *"dev agent key github"* ]]
-}
-
 @test "agent update migra os servidores no formato antigo" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=wordpress
   run agent 'cmd_agent add'
-  printf '{"mcpServers":{"dev-browser":{"command":"dev","args":["browser","mcp","test-site"]},"dev-docs":{"command":"dev","args":["docs","mcp"]},"github":{"type":"http","url":"https://api.githubcopilot.com/mcp/","headers":{"Authorization":"Bearer ${GITHUB_PAT:-}"}},"outro":{"command":"x"}}}\n' \
+  printf '{"mcpServers":{"dev-browser":{"command":"dev","args":["browser","mcp","test-site"]},"dev-docs":{"command":"dev","args":["docs","mcp"]},"outro":{"command":"x"}}}\n' \
     > "$TEST_PROJECT/.mcp.json"
   run agent 'cmd_agent update'
   [ "$status" -eq 0 ]
@@ -307,61 +246,76 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   ! grep -q '"dev-browser"' "$file"
   ! grep -q '"dev-docs"' "$file"
   ! grep -q '"docs"' "$file"
-  ! grep -q 'githubcopilot' "$file"
-  grep -q '"github"' "$file"
-  grep -q '"agent",' "$file"
   grep -q '"outro"' "$file"
   grep -q 'dev-playwright' "$(skill)"
-  grep -q 'Repository: GitHub' "$(skill)"
 }
 
-@test "agent add --penpot guarda só as referências à chave e ao endereço" {
-  command -v node >/dev/null || skip "sem node"
-  project_conf APP=moodle
-  run agent 'unset PENPOT_MCP_KEY; cmd_agent add --penpot'
-  [ "$status" -eq 0 ]
-  local file="$TEST_PROJECT/.mcp.json"
-  grep -qF '"url": "${PENPOT_URL:-https://design.penpot.app}/mcp/stream?userToken=${PENPOT_MCP_KEY:-}"' "$file"
-  grep -q '"type": "http"' "$file"
-  [[ "$output" == *"Penpot: falta a chave do servidor MCP"*"dev agent key penpot"* ]]
-  [[ "$output" == *"File → MCP Server → Connect"* ]]
-  grep -q '### Design files: Penpot (`penpot`)' "$(skill)"
-  ! grep -q '### Design files: Figma' "$(skill)"
-
-  run agent 'unset PENPOT_MCP_KEY; config_set PENPOT_MCP_KEY pp-chave-unica-123; cmd_agent add --penpot'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Penpot: chave pp-chav…-123 em"* ]]
-  [[ "$output" == *"abra um terminal novo"* ]]
-  ! grep -rq 'pp-chave-unica-123' "$TEST_PROJECT"
+@test "agent add recusa as ferramentas que saíram do dev" {
+  project_conf APP=wordpress
+  local flag
+  for flag in --github --figma --penpot; do
+    run agent "cmd_agent add $flag"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"não configura mais"*"gh"* ]]
+  done
+  [ ! -d "$TEST_PROJECT/.claude" ]
 }
 
-@test "Figma e Penpot são alternativos" {
+@test "agent update tira os servidores do GitHub, do Figma e do Penpot que o dev gravou" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=wordpress
-  run agent 'cmd_agent add --figma --penpot'
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"escolha uma ferramenta de design só"* ]]
-
-  run agent 'cmd_agent add --figma; cmd_agent add --penpot'
+  run agent 'cmd_agent add --context7'
+  printf '%s\n' '{"mcpServers":{"dev-context7":{"command":"dev","args":["context7","mcp"]},' \
+    '"github":{"command":"dev","args":["agent","mcp","github"]},' \
+    '"figma":{"type":"http","url":"https://mcp.figma.com/mcp"},' \
+    '"penpot":{"type":"http","url":"${PENPOT_URL:-https://design.penpot.app}/mcp/stream?userToken=${PENPOT_MCP_KEY:-}"},' \
+    '"outro":{"command":"x"}}}' > "$TEST_PROJECT/.mcp.json"
+  run agent 'load_project; agent_machine_ready() { return 0; }; agent_machine_hint'
+  [[ "$output" == *"servidores que o dev não usa mais: github, figma, penpot"* ]]
+  run agent 'cmd_agent update'
   [ "$status" -eq 0 ]
-  [[ "$output" == *"servidor figma removido"* ]]
-  grep -q '"penpot"' "$TEST_PROJECT/.mcp.json"
-  ! grep -q '"figma"' "$TEST_PROJECT/.mcp.json"
-  ! grep -q 'Design files: Figma' "$(skill)"
+  [[ "$output" == *"removidos: github figma penpot"* ]]
+  [[ "$output" == *"gh auth login"* ]]
+  local file="$TEST_PROJECT/.mcp.json"
+  ! grep -q '"github"\|"figma"\|"penpot"' "$file"
+  grep -q '"dev-context7"' "$file"
+  grep -q '"outro"' "$file"
 }
 
-@test "agent add --all --penpot troca o Figma pelo Penpot" {
+@test "agent update mantém um servidor github que o dev não gravou" {
   command -v node >/dev/null || skip "sem node"
-  project_conf APP=laravel
-  run agent 'cmd_agent add --all --penpot'
+  project_conf APP=wordpress
+  run agent 'cmd_agent add'
+  printf '{"mcpServers":{"github":{"command":"docker","args":["run","github-mcp"]}}}\n' > "$TEST_PROJECT/.mcp.json"
+  run agent 'cmd_agent update'
   [ "$status" -eq 0 ]
-  local file="$TEST_PROJECT/.mcp.json" name
-  for name in dev-playwright dev-context7 penpot github; do
-    grep -q "\"$name\"" "$file"
-  done
-  ! grep -q '"figma"' "$file"
-  grep -q '### Design files: Penpot' "$(skill)"
-  [ -f "$TEST_PROJECT/.claude/skills/tlc-spec-driven/SKILL.md" ]
+  grep -q '"github"' "$TEST_PROJECT/.mcp.json"
+  [[ "$output" != *"não usa mais"* ]]
+}
+
+@test "agent update apaga desta máquina as chaves, o bloco do ~/.bashrc e o mcp-remote" {
+  project_conf APP=wordpress
+  printf '# meu bashrc\n# >>> dev agent key >>>\nexport PENPOT_MCP_KEY=x\n# <<< dev agent key <<<\nalias ll="ls -l"\n' > "$HOME/.bashrc"
+  mkdir -p "$DEV_HOME/runtime/mcp-remote/0.16.6" "$DEV_HOME/mcp-remote"
+  run agent 'cmd_agent add; config_set GITHUB_PAT ghp-velho; config_set PENPOT_MCP_KEY pp-velha; config_set CONTEXT7_API_KEY ctx7sk-fica; cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"apagadas: GITHUB_PAT PENPOT_MCP_KEY"* ]]
+  [[ "$output" == *"revogue o token no GitHub"* ]]
+  [[ "$output" == *"bloco do dev agent key removido"* ]]
+  [[ "$output" == *"mcp-remote removido"* ]]
+  ! grep -q 'GITHUB_PAT\|PENPOT_MCP_KEY' "$DEV_HOME/config"
+  grep -q 'CONTEXT7_API_KEY' "$DEV_HOME/config"
+  [ "$(cat "$HOME/.bashrc")" = "$(printf '# meu bashrc\nalias ll="ls -l"')" ]
+  [ ! -e "$DEV_HOME/runtime/mcp-remote" ]
+  [ ! -e "$DEV_HOME/mcp-remote" ]
+}
+
+@test "um .mcp.json antigo que chama dev agent mcp github recebe o aviso fora da saída padrão" {
+  run bash -c '"$1" agent mcp github 2>/dev/null' _ "$ROOT/dev"
+  [ "$status" -ne 0 ]
+  [ -z "$output" ]
+  run bash -c '"$1" agent mcp github 2>&1 >/dev/null' _ "$ROOT/dev"
+  [[ "$output" == *"dev agent update"* ]]
 }
 
 # ------------------------------------------------- impeccable, TLC e --all
@@ -414,21 +368,6 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   [ "$status" -eq 0 ]
   [[ "$output" == *"impeccable do projeto está na versão 4.9.0; o dev fixa a $IMPECCABLE_VERSION"* ]]
   [[ "$output" == *"dev agent update"* ]]
-}
-
-@test "agent update avisa quando o terminal tem uma chave antiga do Penpot" {
-  project_conf APP=wordpress
-  run agent 'cmd_agent add --penpot'
-  run agent 'config_set PENPOT_MCP_KEY pp-chave-nova-abcd; PENPOT_MCP_KEY=pp-chave-velha-wxyz; cmd_agent update'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Penpot: este terminal tem a chave antiga pp-chav…wxyz; a gravada é pp-chav…abcd"* ]]
-  [[ "$output" == *"mesmo reconectando em /mcp"* ]]
-  [[ "$output" != *"✔  Penpot: chave"* ]]
-
-  run agent 'config_set PENPOT_MCP_KEY pp-chave-nova-abcd; PENPOT_MCP_KEY=pp-chave-nova-abcd; cmd_agent update'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Penpot: chave pp-chav…abcd em variável PENPOT_MCP_KEY"* ]]
-  [[ "$output" != *"chave antiga"* ]]
 }
 
 @test "agent add avisa quando o instalador oficial não deixa a skill no lugar" {
@@ -515,10 +454,10 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
 @test "agent add --all liga todas as ferramentas e o TLC" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=moodle
-  run agent 'unset GITHUB_PAT; cmd_agent add --all'
+  run agent 'cmd_agent add --all'
   [ "$status" -eq 0 ]
   local file="$TEST_PROJECT/.mcp.json" name
-  for name in dev-playwright dev-context7 figma github; do
+  for name in dev-playwright dev-context7; do
     grep -q "\"$name\"" "$file"
   done
   [ -f "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md" ]
@@ -526,10 +465,12 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   grep -q '>>> dev agent' "$TEST_PROJECT/CLAUDE.md"
   local section
   for section in 'Spec-driven method: TLC' 'Documentation: Context7' 'Browser: Playwright' \
-                 'Design files: Figma' 'Repository: GitHub' 'UI direction: impeccable'; do
+                 'UI direction: impeccable'; do
     grep -q "### $section" "$(skill)"
   done
   ! grep -q '{{' "$(skill)"
+  ! grep -qi 'figma\|penpot' "$(skill)"
+  ! grep -q '"github"' "$file"
   run agent 'cmd_agent remove'
   [ ! -e "$file" ]
   [ ! -e "$TEST_PROJECT/CLAUDE.md" ]
@@ -538,12 +479,10 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
 @test "agent add termina com os passos que dependem do usuário" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=wordpress
-  run agent 'unset GITHUB_PAT CONTEXT7_API_KEY; cmd_agent add --all'
+  run agent 'unset CONTEXT7_API_KEY; cmd_agent add --all'
   [ "$status" -eq 0 ]
   [[ "$output" == *"PARA TERMINAR A CONFIGURAÇÃO"* ]]
   [[ "$output" == *"Context7 (opcional)"*"dev agent key context7"* ]]
-  [[ "$output" == *"Figma: entre na sua conta"*"/mcp → figma → Authenticate"* ]]
-  [[ "$output" == *"GitHub: falta o token"*"dev agent key github"* ]]
   [[ "$output" == *"impeccable: na primeira tela"* ]]
   [[ "$output" == *"Playwright: pronto"* ]]
 }
@@ -690,18 +629,16 @@ dev_gitignore() { in_project 'load_recipe moodle; recipe_gitignore > .gitignore'
 @test "agent update num clone instala nesta máquina o que o .mcp.json pede" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=wordpress
-  run agent 'cmd_agent add --playwright --context7 --github --figma'
+  run agent 'cmd_agent add --playwright --context7'
   run agent '
     agent_machine_ready() { return 1; }
     install_browser() { echo "instalou chrome"; }
     install_playwright_mcp() { echo "instalou playwright"; }
     install_context7_mcp() { echo "instalou context7"; }
-    install_mcp_remote() { echo "instalou mcp-remote"; }
     cmd_agent update'
   [ "$status" -eq 0 ]
   [[ "$output" == *"FERRAMENTAS DO CLAUDE CODE NESTA MÁQUINA"* ]]
-  [[ "$output" == *"instalou chrome"*"instalou playwright"*"instalou context7"*"instalou mcp-remote"* ]]
-  [[ "$output" == *"GitHub: falta o token"* ]]
+  [[ "$output" == *"instalou chrome"*"instalou playwright"*"instalou context7"* ]]
 
   run agent 'agent_machine_ready() { return 0; }; cmd_agent update'
   [ "$status" -eq 0 ]
@@ -711,19 +648,18 @@ dev_gitignore() { in_project 'load_recipe moodle; recipe_gitignore > .gitignore'
 @test "o aviso do dev up lista o que falta nesta máquina e cala quando está tudo pronto" {
   command -v node >/dev/null || skip "sem node"
   project_conf APP=wordpress
-  run agent 'cmd_agent add --playwright --github --penpot'
+  run agent 'cmd_agent add --playwright --context7'
   run agent '
     load_project
     agent_machine_ready() { [[ "$1" != playwright ]]; }
     agent_machine_hint'
   [ "$status" -eq 0 ]
-  [[ "$output" == *"usa Playwright, GitHub, Penpot"* ]]
+  [[ "$output" == *"usa Playwright, que esta máquina"* ]]
   [[ "$output" == *"dev agent update"* ]]
 
   run agent '
     load_project
     agent_machine_ready() { return 0; }
-    key_value() { echo chave; }
     agent_machine_hint'
   [ "$status" -eq 0 ]
   [ -z "$output" ]

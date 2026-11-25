@@ -5,32 +5,24 @@
 # ambiente que a substitui. Nunca vai para o projeto, para o git nem para a
 # linha de comando: o dev a entrega por variável de ambiente aos servidores MCP
 # que ele mesmo inicia.
-#
-# O Penpot é a exceção: o servidor dele é remoto e só aceita a chave na URL,
-# que o Claude Code monta a partir do próprio ambiente. Para ele, o dev mantém
-# no ~/.bashrc um bloco marcado que lê a chave de ~/.dev/config a cada
-# terminal novo; o bloco não guarda segredo.
 
-KEY_TOOLS=(context7 github penpot)
-KEY_SHELL_TOOLS=(penpot)
+KEY_TOOLS=(context7)
+
+CONTEXT7_API="https://context7.com/api"
+CONTEXT7_KEYS_URL="https://context7.com/dashboard"
+
+# Chaves e bloco do ~/.bashrc de ferramentas que saíram do dev (o GitHub e o
+# Penpot); o "dev agent update" os apaga desta máquina.
+KEY_RETIRED_VARS=(GITHUB_PAT PENPOT_MCP_KEY)
 KEY_PROFILE_FILE="$HOME/.bashrc"
 KEY_PROFILE_START="# >>> dev agent key >>>"
 KEY_PROFILE_END="# <<< dev agent key <<<"
 
-CONTEXT7_API="https://context7.com/api"
-CONTEXT7_KEYS_URL="https://context7.com/dashboard"
-GITHUB_API="https://api.github.com"
-GITHUB_KEYS_URL="https://github.com/settings/personal-access-tokens"
-PENPOT_KEYS_PLACE="Penpot → Your account → Integrations → MCP Server"
-
 key_known() { [[ " ${KEY_TOOLS[*]} " == *" $1 "* ]]; }
-key_shell()  { [[ " ${KEY_SHELL_TOOLS[*]} " == *" $1 "* ]]; }
 
 key_var() {
   case "$1" in
     context7) printf 'CONTEXT7_API_KEY\n' ;;
-    github)   printf 'GITHUB_PAT\n' ;;
-    penpot)   printf 'PENPOT_MCP_KEY\n' ;;
     *)        return 1 ;;
   esac
 }
@@ -38,8 +30,6 @@ key_var() {
 key_title() {
   case "$1" in
     context7) printf 'Context7\n' ;;
-    github)   printf 'GitHub\n' ;;
-    penpot)   printf 'Penpot\n' ;;
     *)        return 1 ;;
   esac
 }
@@ -47,8 +37,6 @@ key_title() {
 key_label() {
   case "$1" in
     context7) printf 'chave de API do Context7\n' ;;
-    github)   printf 'token do GitHub\n' ;;
-    penpot)   printf 'chave do servidor MCP do Penpot\n' ;;
     *)        return 1 ;;
   esac
 }
@@ -56,8 +44,6 @@ key_label() {
 key_create_url() {
   case "$1" in
     context7) printf '%s\n' "$CONTEXT7_KEYS_URL" ;;
-    github)   printf '%s\n' "$GITHUB_KEYS_URL" ;;
-    penpot)   printf '%s\n' "$PENPOT_KEYS_PLACE" ;;
     *)        return 1 ;;
   esac
 }
@@ -71,18 +57,6 @@ key_value() {
     return 0
   fi
   config_get "$var"
-}
-
-# Chave lida do ambiente pelo Claude Code (KEY_SHELL_TOOLS) diferente da
-# gravada: o terminal foi aberto antes de "dev agent key" trocá-la, e o
-# Claude Code aberto por ele ainda usa a antiga.
-key_stale() {
-  local var saved
-  key_shell "$1" || return 1
-  var="$(key_var "$1")"
-  [[ -n "${!var:-}" ]] || return 1
-  saved="$(config_get "$var")"
-  [[ -n "$saved" && "$saved" != "${!var}" ]]
 }
 
 key_source() {
@@ -112,7 +86,6 @@ key_check() {
   local tool="$1" key="$2" url code
   case "$tool" in
     context7) url="$CONTEXT7_API/v2/libs/search?libraryName=laravel&query=routing" ;;
-    github)   url="$GITHUB_API/user" ;;
     *)        return 3 ;;
   esac
   code="$(printf 'Authorization: Bearer %s\n' "$key" \
@@ -125,7 +98,7 @@ key_check() {
 }
 
 # Pede a chave sem eco no terminal; fora de um terminal, lê uma linha da
-# entrada padrão (para "echo chave | dev agent key github").
+# entrada padrão (para "echo chave | dev agent key context7").
 key_read() {
   local key=""
   if [[ -t 0 ]]; then
@@ -158,7 +131,6 @@ key_set() {
     --remove|-r)
       config_unset "$var"
       ok "$title: chave apagada de ${DEV_CONFIG/#"$HOME"/\~}"
-      key_shell "$tool" && key_profile_sync
       return 0 ;;
     -*) die "$(key_usage)" ;;
     "") key="$(key_read "$tool")" ;;
@@ -180,38 +152,27 @@ key_set() {
   config_set "$var" "$key"
   chmod 600 "$DEV_CONFIG"
   ok "gravada em ${DEV_CONFIG/#"$HOME"/\~}  $(key_masked "$key")"
-  if key_shell "$tool"; then
-    key_profile_sync
-    if key_stale "$tool"; then
-      warn "este terminal ainda tem a chave antiga $(key_masked "${!var}") na variável $var"
-      hint "abra um terminal novo (ou rode: source ~/.bashrc) e abra o Claude Code por ele"
-      hint "um Claude Code já aberto continua com a chave antiga, mesmo reconectando em /mcp"
-    else
-      hint "abra um terminal novo (ou rode: source ~/.bashrc) antes de abrir o Claude Code"
-    fi
-  elif [[ -n "${!var:-}" ]]; then
+  if [[ -n "${!var:-}" ]]; then
     warn "a variável $var do ambiente continua valendo no lugar desta"
   fi
   return 0
 }
 
-# ------------------------------------------------ chaves lidas do ambiente
-# O bloco do ~/.bashrc exporta, a cada terminal, as chaves gravadas das
-# ferramentas que o Claude Code lê do próprio ambiente. Sem nenhuma, o bloco
-# sai do arquivo.
-key_profile_block() {
-  local tool var config="$DEV_CONFIG"
-  printf '%s\n' "$KEY_PROFILE_START"
-  printf '# Chaves que o Claude Code lê do ambiente, gravadas com "dev agent key"; o valor fica em %s.\n' "$config"
-  for tool in "${KEY_SHELL_TOOLS[@]}"; do
-    var="$(key_var "$tool")"
+# ------------------------------------------- chaves que saíram do dev
+# Apaga desta máquina as chaves do GitHub e do Penpot e o bloco do ~/.bashrc
+# que exportava a do Penpot. O resto do ~/.bashrc fica como está.
+key_retire() {
+  local var gone=()
+  for var in "${KEY_RETIRED_VARS[@]}"; do
     [[ -n "$(config_get "$var")" ]] || continue
-    printf '[ -f "%s" ] && export %s="$(. "%s"; printf %%s "${%s:-}")"\n' "$config" "$var" "$config" "$var"
+    config_unset "$var"
+    gone+=("$var")
   done
-  printf '%s\n' "$KEY_PROFILE_END"
-}
-
-key_profile_strip() {
+  if (( ${#gone[@]} > 0 )); then
+    ok "${DEV_CONFIG/#"$HOME"/\~}  chaves que o dev não usa mais apagadas: ${gone[*]}"
+    [[ " ${gone[*]} " == *" GITHUB_PAT "* ]] \
+      && hint "revogue o token no GitHub, se ele não servir a mais nada: https://github.com/settings/personal-access-tokens"
+  fi
   [[ -f "$KEY_PROFILE_FILE" ]] && grep -qxF "$KEY_PROFILE_START" "$KEY_PROFILE_FILE" || return 0
   local tmp
   tmp="$(mktemp)"
@@ -221,19 +182,7 @@ key_profile_strip() {
     !inside' "$KEY_PROFILE_FILE" > "$tmp"
   cat "$tmp" > "$KEY_PROFILE_FILE"
   rm -f "$tmp"
-}
-
-key_profile_sync() {
-  local tool needed=0
-  for tool in "${KEY_SHELL_TOOLS[@]}"; do
-    [[ -n "$(config_get "$(key_var "$tool")")" ]] && needed=1
-  done
-  key_profile_strip
-  if (( needed )); then
-    key_profile_block >> "$KEY_PROFILE_FILE"
-    ok "${KEY_PROFILE_FILE/#"$HOME"/\~}  carrega a chave nos terminais novos (o arquivo não guarda a chave)"
-  fi
-  return 0
+  ok "${KEY_PROFILE_FILE/#"$HOME"/\~}  bloco do dev agent key removido"
 }
 
 key_status() {
@@ -241,10 +190,7 @@ key_status() {
   local tool key
   for tool in "${KEY_TOOLS[@]}"; do
     key="$(key_value "$tool")"
-    if key_stale "$tool"; then
-      printf '  %b  %-12s %s\n' "${C_YELLOW}▲${C_RESET}" "$tool" \
-        "$(key_masked "$(config_get "$(key_var "$tool")")")  em ${DEV_CONFIG/#"$HOME"/\~}  ${C_DIM}este terminal tem a antiga $(key_masked "$key"): abra um terminal novo${C_RESET}"
-    elif [[ -n "$key" ]]; then
+    if [[ -n "$key" ]]; then
       printf '  %b  %-12s %s\n' "${C_GREEN}✔${C_RESET}" "$tool" "$(key_masked "$key")  em $(key_source "$tool")"
     else
       printf '  %b  %-12s %s\n' "${C_DIM}○${C_RESET}" "$tool" "não gravada  ${C_DIM}crie em $(key_create_url "$tool")${C_RESET}"
