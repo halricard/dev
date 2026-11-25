@@ -252,6 +252,66 @@ recipe_test_run() {
   esac
 }
 
+# ------------------------------------------------------------ lint e gate
+# Pest e PHPUnit são unitários; os testes de navegador do Pest, o e2e.
+recipe_test_kind() {
+  case "$1" in
+    browser) printf 'e2e\n' ;;
+    *)       printf 'unit\n' ;;
+  esac
+}
+
+# A suíte unitária roda tests/Unit e tests/Feature, para não levar junto os
+# testes de navegador; um alvo dado restringe a ele.
+recipe_gate_args() {
+  local suite="$1" target="$2" dir found=0
+  case "$suite" in
+    browser)
+      [[ -d "$PROJECT_DIR/tests/Browser" ]] || return 3 ;;
+    *)
+      if [[ "$target" != "$PROJECT_DIR" ]]; then
+        printf '%s\n' "$target"
+        return 0
+      fi
+      for dir in tests/Unit tests/Feature; do
+        [[ -d "$PROJECT_DIR/$dir" ]] || continue
+        printf '%s\n' "$dir"
+        found=1
+      done
+      (( found )) || return 3 ;;
+  esac
+}
+
+laravel_phpstan_config() {
+  local file
+  for file in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do
+    [[ -f "$PROJECT_DIR/$file" ]] && return 0
+  done
+  return 1
+}
+
+recipe_lint_tools() {
+  [[ -x "$PROJECT_DIR/vendor/bin/pint" ]] && printf 'pint\n'
+  [[ -x "$PROJECT_DIR/vendor/bin/phpstan" ]] && laravel_phpstan_config && printf 'phpstan\n'
+  return 0
+}
+
+recipe_lint() {
+  local tool="$1" target="$2"
+  shift 2
+  if [[ $# -eq 0 && "$target" != "$PROJECT_DIR" ]]; then
+    set -- "$target"
+  fi
+  case "$tool" in
+    pint)    vendor/bin/pint --test "$@" ;;
+    phpstan) vendor/bin/phpstan analyse --no-progress --no-ansi --memory-limit=1G "$@" ;;
+  esac
+}
+
+recipe_lint_hint() {
+  printf 'o Laravel usa o Pint: %s exec composer require --dev laravel/pint (e o Larastan, com um phpstan.neon, para o PHPStan)\n' "$DEV"
+}
+
 # ---------------------------------------------------------- usuário de teste
 # O Laravel não tem papel de administrador padrão: a conta é um usuário comum,
 # com e-mail verificado.

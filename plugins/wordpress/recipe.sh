@@ -368,6 +368,78 @@ wp_run_e2e() {
     node_modules/.bin/playwright test "$@"
 }
 
+# ------------------------------------------------------------ lint e gate
+recipe_test_kind() {
+  case "$1" in
+    e2e) printf 'e2e\n' ;;
+    *)   printf 'unit\n' ;;
+  esac
+}
+
+# O diretório (alvo, de onde o comando foi chamado ou a raiz) com a
+# configuração da suíte.
+wp_gate_dir() {
+  local suite="$1" target="$2" dir
+  for dir in "$target" "${TEST_CALLER_DIR:-}" "$PROJECT_DIR"; do
+    [[ -n "$dir" && -d "$dir" ]] || continue
+    case "$suite" in
+      phpunit) [[ -f "$dir/phpunit.xml" || -f "$dir/phpunit.xml.dist" ]] ;;
+      e2e)     [[ -f "$dir/playwright.config.ts" || -f "$dir/playwright.config.js" ]] ;;
+      *)       false ;;
+    esac && { printf '%s\n' "$dir"; return 0; }
+    # Um alvo dado é o único lugar procurado.
+    [[ "$target" != "$PROJECT_DIR" ]] && return 1
+  done
+  return 1
+}
+
+recipe_gate_args() {
+  wp_gate_dir "$1" "$2" || return 3
+}
+
+# O PHP_CodeSniffer com a configuração do plugin ou tema, ou a da raiz.
+wp_phpcs_config_dir() {
+  local dir file
+  for dir in "$1" "$PROJECT_DIR"; do
+    for file in .phpcs.xml phpcs.xml .phpcs.xml.dist phpcs.xml.dist; do
+      [[ -f "$dir/$file" ]] && { printf '%s\n' "$dir"; return 0; }
+    done
+  done
+  return 1
+}
+
+wp_phpcs_bin() {
+  local dir
+  for dir in "$1" "$PROJECT_DIR"; do
+    [[ -x "$dir/vendor/bin/phpcs" ]] && { printf '%s\n' "$dir/vendor/bin/phpcs"; return 0; }
+  done
+  return 1
+}
+
+recipe_lint_tools() {
+  wp_phpcs_bin "$1" >/dev/null && wp_phpcs_config_dir "$1" >/dev/null && printf 'phpcs\n'
+  return 0
+}
+
+# Roda na pasta da configuração, que o phpcs lê sozinho; os arquivos vão
+# com o caminho completo.
+recipe_lint() {
+  local tool="$1" target="$2" bin config file files=()
+  shift 2
+  [[ "$tool" == phpcs ]] || return 1
+  bin="$(wp_phpcs_bin "$target")" || return 1
+  config="$(wp_phpcs_config_dir "$target")" || return 1
+  for file in "$@"; do files+=("$PROJECT_DIR/$file"); done
+  if (( ${#files[@]} == 0 )) && [[ "$target" != "$config" ]]; then
+    files=("$target")
+  fi
+  ( cd "$config" && "$bin" -q -s --no-colors "${files[@]}" )
+}
+
+recipe_lint_hint() {
+  printf 'o WordPress usa o PHP_CodeSniffer com o WPCS: %s exec composer require --dev wp-coding-standards/wpcs, com um phpcs.xml.dist no plugin ou tema\n' "$DEV"
+}
+
 # ---------------------------------------------------------- usuário de teste
 recipe_test_user_create() {
   local dir="$1" user="$2" password="$3" admin="$4" role=subscriber

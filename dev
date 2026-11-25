@@ -106,6 +106,9 @@ usage() {
     test <suíte> [args] roda a suíte (phpunit, behat, pest, e2e…); prepara na primeira vez
     test init <suíte>   prepara a suíte de novo, depois de atualizar a aplicação
     test user           cria um usuário de teste temporário (--remove apaga)
+    lint [alvo]         os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado
+    gate <nível>        portão de qualidade: task (lint e unitários), phase (suíte unitária inteira)
+                        ou feature (lint, unitários e e2e completo); saída curta, relatório em ~/.dev/gate
     browser             estado do navegador do dev (Chrome for Testing e Playwright MCP)
     browser install     instala o navegador para testes e para o Claude Code
 
@@ -230,6 +233,14 @@ case "$subcommand" in
   test)
     source "$DEV_ROOT/lib/test.sh"
     cmd_test "$@"
+    ;;
+  lint)
+    source "$DEV_ROOT/lib/lint.sh"
+    cmd_lint "$@"
+    ;;
+  gate)
+    source "$DEV_ROOT/lib/gate.sh"
+    cmd_gate "$@"
     ;;
   browser)
     source "$DEV_ROOT/lib/browser.sh"

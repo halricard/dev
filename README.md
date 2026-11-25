@@ -101,6 +101,31 @@ dev test user                          # conta temporária para testar no navega
 
 `dev test user` cria a conta `devtest` com senha nova a cada chamada; o `dev down` a apaga. A conta de administrador real nunca é usada nos testes.
 
+### Lint e portão de qualidade
+
+`dev lint` roda os linters que o projeto já tem configurados, e `dev gate` junta lint e testes num portão por nível de trabalho:
+
+| Aplicação | Linters reconhecidos | Unitários | E2E |
+|---|---|---|---|
+| Laravel | Pint; PHPStan/Larastan com `phpstan.neon` | `pest` ou `phpunit` em `tests/Unit` e `tests/Feature` | `browser`, com `tests/Browser` |
+| WordPress | PHP_CodeSniffer (WPCS) com `phpcs.xml` no plugin, no tema ou na raiz | `phpunit` do plugin ou tema | `e2e`, com `playwright.config` |
+| Moodle | moodle-cs (`phpcs --standard=moodle`) | `phpunit` do plugin | `behat` do plugin |
+
+| Nível | Quando | O que roda |
+|---|---|---|
+| `dev gate task` | a cada tarefa | lint dos arquivos ainda fora de um commit e testes unitários (`--filter` restringe) |
+| `dev gate phase` | no fim de cada fase | lint do que mudou desde que o ramo saiu do principal e a suíte unitária inteira |
+| `dev gate feature` | uma vez, na entrega | o mesmo da fase e o e2e completo; o e2e só roda com o resto verde |
+
+```bash
+dev lint --changed                       # só o que ainda não entrou num commit
+dev gate task --filter=UserTest          # Laravel
+dev gate phase wp-content/plugins/meu    # WordPress: o plugin ou tema
+dev gate feature public/local/meuplugin  # Moodle: só o plugin; a suíte inteira leva horas
+```
+
+A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas. O relatório completo fica em `~/.dev/gate/<projeto>/`. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão. Sem linter configurado, o dev avisa como instalar e segue.
+
 ### Claude Code
 
 `dev agent add` gera só a skill do dev em `.claude/skills/dev/SKILL.md`: ela ensina o Claude Code a rodar tudo pelo `dev`, a usar o `dev test` e a testar com o usuário temporário. Cada ferramenta é opcional e entra por uma flag com o nome dela:
@@ -191,6 +216,8 @@ dev passwd              redefine a senha do admin
 dev open                abre o site, mailpit ou adminer no navegador
 dev autostart           sobe a pilha no início do sistema
 dev test                suítes de teste da aplicação e usuário de teste temporário (test user)
+dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado
+dev gate                portão de qualidade: task (lint e unitários), phase (suíte unitária) ou feature (e e2e)
 dev browser             navegador do dev para testes e para o Claude Code (status, install, remove)
 dev agent               skill do dev e ferramentas do Claude Code (add, remove, update, list, key; --playwright, --context7, --figma, --penpot, --github, --impeccable, --tlc, --all)
 dev context7            Context7 MCP para o Claude Code (status, install, remove); a chave: dev agent key context7

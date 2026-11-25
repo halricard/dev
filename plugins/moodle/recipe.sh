@@ -484,6 +484,68 @@ recipe_test_run() {
   esac
 }
 
+# ------------------------------------------------------------ lint e gate
+recipe_test_kind() {
+  case "$1" in
+    behat) printf 'e2e\n' ;;
+    *)     printf 'unit\n' ;;
+  esac
+}
+
+# O plugin em trabalho: o alvo dado ou, sem ele, o plugin de onde o comando foi
+# chamado. As suítes inteiras do Moodle levam horas; o gate roda só as dele.
+moodle_gate_plugin() {
+  local target="$1" root dir
+  root="$(moodle_root "$PROJECT_DIR")"
+  for dir in "$target" "${TEST_CALLER_DIR:-}"; do
+    [[ -n "$dir" && -f "$dir/version.php" ]] || continue
+    [[ "$dir" != "$root" && "$dir" != "$root/public" && "$dir" == "$root"/* ]] || continue
+    printf '%s\n' "$dir"
+    return 0
+  done
+  return 1
+}
+
+recipe_gate_args() {
+  local suite="$1" plugin
+  plugin="$(moodle_gate_plugin "$2")" || {
+    printf 'diga qual plugin checar: %s gate <nível> <caminho do plugin>\n' "$DEV" >&2
+    return 1
+  }
+  case "$suite" in
+    phpunit) [[ -d "$plugin/tests" ]] || return 3
+             printf '%s\n' "$plugin/tests" ;;
+    behat)   [[ -d "$plugin/tests/behat" ]] || return 3
+             printf '%s\n' "$plugin/tests/behat" ;;
+  esac
+}
+
+recipe_lint_tools() {
+  local root
+  root="$(moodle_root "$PROJECT_DIR")"
+  [[ -x "$root/vendor/bin/phpcs" && -d "$root/vendor/moodlehq/moodle-cs" ]] && printf 'phpcs\n'
+  return 0
+}
+
+# O padrão moodle do moodle-cs, nos arquivos dados ou no plugin inteiro.
+recipe_lint() {
+  local tool="$1" target="$2" root plugin file files=()
+  shift 2
+  [[ "$tool" == phpcs ]] || return 1
+  root="$(moodle_root "$PROJECT_DIR")"
+  for file in "$@"; do files+=("$PROJECT_DIR/$file"); done
+  if (( ${#files[@]} == 0 )); then
+    plugin="$(moodle_gate_plugin "$target")" \
+      || { printf 'diga qual plugin checar: %s lint <caminho do plugin>\n' "$DEV"; return 1; }
+    files=("$plugin")
+  fi
+  ( cd "$root" && vendor/bin/phpcs -q -s --no-colors --standard=moodle "${files[@]}" )
+}
+
+recipe_lint_hint() {
+  printf 'o Moodle usa o moodle-cs: %s exec composer require --dev moodlehq/moodle-cs, na raiz do Moodle\n' "$DEV"
+}
+
 # ---------------------------------------------------------- usuário de teste
 moodle_cli_php() {
   local dir="$1" script="$2"; shift 2

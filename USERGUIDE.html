@@ -233,6 +233,27 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   →  conta temporária: some no dev down, ou já com: dev test user --remove</span>
 <span class="pr">$</span> <span class="in">dev test user --no-admin</span>
 <span class="pr">$</span> <span class="in">dev test user --remove</span></div>
+
+  <h3>Lint e portão de qualidade</h3>
+  <p>O <code>dev lint</code> roda os linters que o projeto já tem configurados: o Pint e o PHPStan (com <code>phpstan.neon</code>) no Laravel, o PHP_CodeSniffer com o WPCS (com <code>phpcs.xml</code> no plugin, no tema ou na raiz) no WordPress e o moodle-cs no Moodle. Sem linter configurado, ele avisa como instalar e segue.</p>
+  <p>O <code>dev gate</code> junta lint e testes num portão para cada nível de trabalho. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão:</p>
+  <table>
+    <tr><th>Nível</th><th>Quando</th><th>O que roda</th></tr>
+    <tr><td><code>dev gate task</code></td><td>a cada tarefa</td><td>Lint dos arquivos ainda fora de um commit e testes unitários; <code>--filter</code> restringe os testes</td></tr>
+    <tr><td><code>dev gate phase</code></td><td>no fim de cada fase</td><td>Lint do que mudou desde que o ramo saiu do principal (<code>--base</code> troca o ramo) e a suíte unitária inteira</td></tr>
+    <tr><td><code>dev gate feature</code></td><td>uma vez, na entrega</td><td>O mesmo da fase e o e2e completo (<code>browser</code>, <code>e2e</code> ou <code>behat</code>); o e2e só roda com o resto verde</td></tr>
+  </table>
+  <p>O alvo é o diretório de um plugin ou tema. No WordPress, ele indica o <code>phpunit.xml</code> e o <code>playwright.config</code> que valem. No Moodle, ele é obrigatório, porque as suítes inteiras levam horas: o gate roda só os testes do plugin, e sem alvo usa o plugin de onde você chamou o comando.</p>
+  <p class="scope project">no diretório do projeto</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev gate task public/local/meuplugin --filter=meu_teste</span>
+<span class="out">  GATE task  meu-ead
+  ✔  lint phpcs  (2 arquivo(s) alterado(s))
+  ✔  unit phpunit  OK (12 tests, 30 assertions)
+
+  ✔  gate task passou</span>
+<span class="pr">$</span> <span class="in">dev gate feature public/local/meuplugin</span>
+<span class="pr">$</span> <span class="in">dev lint --changed</span></div>
+  <p>A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas da ferramenta. O relatório completo fica em <code>~/.dev/gate/&lt;projeto&gt;/</code>. É o que o Claude Code roda em cada tarefa e fase do TLC, e a saída curta poupa o contexto dele.</p>
 </section>
 
 <section id="agentes">
@@ -442,6 +463,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev test [suíte] [args]</code></td><td>Projeto</td><td>Lista as suítes de teste da aplicação ou roda uma, preparando-a na primeira vez</td></tr>
     <tr><td><code>dev test init &lt;suíte&gt;</code></td><td>Projeto</td><td>Prepara a suíte de novo, depois de atualizar a aplicação</td></tr>
     <tr><td><code>dev test user</code></td><td>Projeto</td><td>Cria o usuário de teste temporário (<code>--no-admin</code>, <code>--remove</code>)</td></tr>
+    <tr><td><code>dev lint [alvo]</code></td><td>Projeto</td><td>Roda os linters da aplicação; <code>--changed</code> só no que ainda não entrou num commit, <code>--since &lt;ref&gt;</code> no que mudou desde um ramo</td></tr>
+    <tr><td><code>dev gate &lt;nível&gt; [alvo]</code></td><td>Projeto</td><td>Portão de qualidade: <code>task</code> (lint e unitários), <code>phase</code> (suíte unitária inteira) ou <code>feature</code> (e o e2e completo), com saída curta</td></tr>
     <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing e do Playwright MCP</td></tr>
     <tr><td><code>dev context7 [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Context7 MCP</td></tr>
     <tr><td><code>dev agent key [ferramenta]</code></td><td>Máquina</td><td>Grava a chave do Context7, o token do GitHub ou a chave do Penpot em <code>~/.dev/config</code>, conferindo no serviço quando ele permite (<code>--remove</code> apaga); sem ferramenta, mostra as chaves gravadas, mascaradas</td></tr>
