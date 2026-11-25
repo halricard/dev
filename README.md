@@ -110,8 +110,8 @@ dev test user                          # conta temporária para testar no navega
 | Aplicação | Linters reconhecidos | Unitários | E2E |
 |---|---|---|---|
 | Laravel | Pint; PHPStan/Larastan com `phpstan.neon` | `pest` ou `phpunit` em `tests/Unit` e `tests/Feature` | `browser`, com `tests/Browser` |
-| WordPress | PHP_CodeSniffer (WPCS) com `phpcs.xml` no plugin, no tema ou na raiz | `phpunit` do plugin ou tema | `e2e`, com `playwright.config` |
-| Moodle | moodle-cs (`phpcs --standard=moodle`) | `phpunit` do plugin | `behat` do plugin |
+| WordPress | PHP_CodeSniffer com o WPCS, fornecido pelo dev; um `phpcs.xml` no plugin, no tema ou na raiz manda nas regras | `phpunit` do plugin ou tema | `e2e`, com `playwright.config` |
+| Moodle | moodle-cs (`phpcs --standard=moodle`), fornecido pelo dev | `phpunit` do plugin | `behat` do plugin |
 
 | Nível | Quando | O que roda |
 |---|---|---|
@@ -121,12 +121,15 @@ dev test user                          # conta temporária para testar no navega
 
 ```bash
 dev lint --changed                       # só o que ainda não entrou num commit
+dev lint --changed --fix                 # corrige o que o phpcbf ou o Pint sabem corrigir
 dev gate task --filter=UserTest          # Laravel
 dev gate phase wp-content/plugins/meu    # WordPress: o plugin ou tema
 dev gate feature public/local/meuplugin  # Moodle: só o plugin; a suíte inteira leva horas
 ```
 
-A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas. O relatório completo fica em `~/.dev/gate/<projeto>/`. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão. Sem linter configurado, o dev avisa como instalar e segue.
+A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas (no PHP_CodeSniffer, uma linha por problema e o total). O relatório completo fica em `~/.dev/gate/<projeto>/`. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão. Avisos aparecem, mas só erros reprovam.
+
+O Moodle e o WordPress não trazem um linter no `composer.json` do núcleo, e o dev não mexe nele: na primeira vez que o `dev lint` ou o `dev gate` precisa, o dev instala o padrão da aplicação (moodle-cs ou WPCS, com o PHP_CodeSniffer) em `~/.dev/runtime/lint`, na versão fixada em `versions.sh` (`MOODLE_CS_VERSION`, `WPCS_VERSION`, `PHPCS_VERSION`). Vale para qualquer projeto, inclusive os já criados, e é feito uma vez por máquina. Um projeto que traz o próprio `phpcs` usa o dele. No Laravel, o Pint vem no `composer.json` do esqueleto e entra com o `composer install`; o PHPStan entra quando o projeto tem `phpstan.neon`.
 
 O lint e o gate usam funções novas das receitas. Quem instalou o plugin da aplicação antes delas roda `dev plugin update <app>`; até lá, os dois comandos param com esse aviso.
 
@@ -242,7 +245,7 @@ dev passwd              redefine a senha do admin
 dev open                abre o site, mailpit ou adminer no navegador
 dev autostart           sobe a pilha no início do sistema
 dev test                suítes de teste da aplicação e usuário de teste temporário (test user)
-dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado
+dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
 dev gate                portão de qualidade: task (lint e unitários), phase (suíte unitária) ou feature (e e2e)
 dev browser             navegador do dev para testes e para o Claude Code (status, install, remove)
 dev agent               skill do dev e ferramentas do Claude Code (add, remove, update, list, key; --playwright, --context7, --impeccable, --tlc, --all)

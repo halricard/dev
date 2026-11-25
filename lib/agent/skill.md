@@ -56,7 +56,7 @@ Settings live in `dev.conf` at the project root. Run all commands from inside th
 - `dev test` lists the test suites this application offers. `dev test <suite> [args...]` runs one, passing the arguments to the tool. The first run prepares the suite; `dev test init <suite>` prepares it again after an upgrade.
 - Run the relevant suite after changing code. Write new tests in the application's own format (see the notes below).
 - Test suites use their own tables and data directories. They never touch the site's data.
-- `dev lint [--changed] [target]` runs the linters the project uses. `dev gate task|phase|feature [target]` runs lint and tests together with short output: one line per step and only the tail of a failure. Prefer it to raw test runs, and read the full report in `~/.dev/gate/<project>/` only when the tail is not enough.
+- `dev lint [--changed] [--fix] [target]` runs the linters the project uses; `--fix` applies what the linter can fix by itself (phpcbf, Pint). Run it before fixing style by hand. `dev gate task|phase|feature [target]` runs lint and tests together with short output: one line per step and only the tail of a failure. Prefer it to raw test runs, and read the full report in `~/.dev/gate/<project>/` only when the tail is not enough.
 
 ## Test account
 

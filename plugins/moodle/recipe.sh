@@ -520,30 +520,46 @@ recipe_gate_args() {
   esac
 }
 
-recipe_lint_tools() {
+# O phpcs com o moodle-cs do próprio Moodle, se alguém o instalou ali; senão,
+# o que o dev fornece, instalado no primeiro uso.
+moodle_phpcs_bin() {
   local root
   root="$(moodle_root "$PROJECT_DIR")"
-  [[ -x "$root/vendor/bin/phpcs" && -d "$root/vendor/moodlehq/moodle-cs" ]] && printf 'phpcs\n'
-  return 0
+  if [[ -x "$root/vendor/bin/phpcs" && -d "$root/vendor/moodlehq/moodle-cs" ]]; then
+    printf '%s\n' "$root/vendor/bin/phpcs"
+  else
+    lint_cs_bin moodle
+  fi
 }
 
-# O padrão moodle do moodle-cs, nos arquivos dados ou no plugin inteiro.
+recipe_lint_tools() { printf 'phpcs\n'; }
+
+recipe_lint_prepare() {
+  local root
+  root="$(moodle_root "$PROJECT_DIR")"
+  [[ -x "$root/vendor/bin/phpcs" && -d "$root/vendor/moodlehq/moodle-cs" ]] && return 0
+  lint_cs_install moodle
+}
+
+# O padrão moodle, nos arquivos dados ou no plugin inteiro.
 recipe_lint() {
-  local tool="$1" target="$2" root plugin file files=()
+  local tool="$1" target="$2" root plugin file bin files=()
   shift 2
   [[ "$tool" == phpcs ]] || return 1
   root="$(moodle_root "$PROJECT_DIR")"
+  bin="$(moodle_phpcs_bin)"
   for file in "$@"; do files+=("$PROJECT_DIR/$file"); done
   if (( ${#files[@]} == 0 )); then
     plugin="$(moodle_gate_plugin "$target")" \
       || { printf 'diga qual plugin checar: %s lint <caminho do plugin>\n' "$DEV"; return 1; }
     files=("$plugin")
   fi
-  ( cd "$root" && vendor/bin/phpcs -q -s --no-colors --standard=moodle "${files[@]}" )
-}
-
-recipe_lint_hint() {
-  printf 'o Moodle usa o moodle-cs: %s exec composer require --dev moodlehq/moodle-cs, na raiz do Moodle\n' "$DEV"
+  if [[ -n "${LINT_FIX:-}" ]]; then
+    lint_phpcbf "$root" "${bin%/phpcs}/phpcbf" --standard=moodle "${files[@]}"
+  else
+    ( cd "$root" && "$bin" -q -s --no-colors --report=emacs,summary --runtime-set ignore_warnings_on_exit 1 \
+        --standard=moodle "${files[@]}" )
+  fi
 }
 
 # ---------------------------------------------------------- usuário de teste

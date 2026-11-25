@@ -6,6 +6,12 @@
 #   recipe_lint_tools <alvo>                  um linter configurado por linha
 #   recipe_lint <linter> <alvo> [arquivos…]   roda o linter; sem arquivos, o alvo inteiro
 #   recipe_lint_hint                          como configurar um linter, quando não há nenhum
+#   recipe_lint_prepare <linter> <alvo>       (opcional) instala o que o linter precisa
+#
+# Quando o projeto não traz o próprio PHP_CodeSniffer, o dev fornece o padrão
+# da aplicação (moodle-cs, WPCS) em ~/.dev/runtime/lint, na versão fixada em
+# versions.sh, instalado no primeiro uso: projetos já criados não precisam de
+# nada, e o núcleo da aplicação não é alterado.
 #
 # O alvo é um diretório absoluto (um plugin, um tema) ou o projeto inteiro.
 # Os arquivos chegam relativos à raiz do projeto, só os .php que existem.
@@ -47,8 +53,65 @@ gate_quiet() {
 # Playwright, Behat, Pint e PHP_CodeSniffer.
 gate_summary() {
   sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$1" 2>/dev/null \
-    | grep -E '^[[:space:]]*(OK \(|Tests:|Tests: [0-9]|FAILURES!|ERRORS!|[0-9]+ (passed|failed)|[0-9]+ scenarios?|FOUND [0-9]+ ERROR|\[OK\]|\[ERROR\]|PASS +[0-9]+ files?|FAIL +[0-9]+ files?)' \
+    | grep -E '^[[:space:]]*(OK \(|Tests:|Tests: [0-9]|FAILURES!|ERRORS!|[0-9]+ (passed|failed)|[0-9]+ scenarios?|FOUND [0-9]+ ERROR|A TOTAL OF [0-9]+|\[OK\]|\[ERROR\]|PASS +[0-9]+ files?|FAIL +[0-9]+ files?)' \
     | tail -n 1 | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]{2,}/ /g' || true
+}
+
+# ------------------------------------------- padrões de código do próprio dev
+# Um padrão por pasta, com o PHP_CodeSniffer fixado junto: subir uma versão
+# cria uma pasta nova e a antiga deixa de ser usada.
+lint_cs_package() {
+  case "$1" in
+    moodle)    printf 'moodlehq/moodle-cs:%s\n' "$MOODLE_CS_VERSION" ;;
+    wordpress) printf 'wp-coding-standards/wpcs:%s\n' "$WPCS_VERSION" ;;
+    *)         return 1 ;;
+  esac
+}
+
+lint_cs_title() {
+  case "$1" in
+    moodle)    printf 'moodle-cs %s\n' "$MOODLE_CS_VERSION" ;;
+    wordpress) printf 'WPCS %s\n' "$WPCS_VERSION" ;;
+  esac
+}
+
+lint_cs_dir() {
+  local package
+  package="$(lint_cs_package "$1")" || return 1
+  package="${package##*/}"
+  printf '%s\n' "$DEV_RUNTIME/lint/${package/:/-}-phpcs-$PHPCS_VERSION"
+}
+
+lint_cs_bin() { printf '%s\n' "$(lint_cs_dir "$1")/vendor/bin/phpcs"; }
+
+lint_cs_installed() { [[ -x "$(lint_cs_bin "$1")" ]]; }
+
+# O phpcbf corrige o que o padrão sabe corrigir. Sai com 1 quando corrigiu
+# tudo, o que para o dev é sucesso; com 2, sobrou o que só uma pessoa resolve.
+#   lint_phpcbf <pasta> <phpcbf> [argumentos…]
+lint_phpcbf() {
+  local dir="$1" bin="$2" rc=0
+  shift 2
+  ( cd "$dir" && "$bin" -q --no-colors "$@" ) || rc=$?
+  (( rc <= 1 ))
+}
+
+# O instalador de padrões do PHP_CodeSniffer é um plugin do Composer: ele
+# registra o padrão no phpcs da pasta, e por isso precisa estar liberado.
+lint_cs_install() {
+  local standard="$1" dir
+  lint_cs_installed "$standard" && return 0
+  dir="$(lint_cs_dir "$standard")"
+  mkdir -p "$dir"
+  printf '{ "config": { "allow-plugins": { "dealerdirect/phpcodesniffer-composer-installer": true } } }\n' \
+    > "$dir/composer.json"
+  if ! with_progress "instalando o $(lint_cs_title "$standard") com o PHP_CodeSniffer $PHPCS_VERSION (uma vez por máquina)" \
+      env COMPOSER_NO_INTERACTION=1 composer require --no-interaction --no-progress --working-dir="$dir" \
+      "$(lint_cs_package "$standard")" "squizlabs/php_codesniffer:$PHPCS_VERSION"; then
+    rm -rf "$dir"
+    return 1
+  fi
+  lint_cs_installed "$standard"
 }
 
 # ------------------------------------------------------------ arquivos alterados
@@ -123,6 +186,7 @@ cmd_lint() {
     case "$1" in
       -h|--help|help) lint_usage; return 0 ;;
       --changed) mode=changed ;;
+      --fix)     export LINT_FIX=1 ;;
       --since)   mode=since; ref="${2:-}"; [[ -n "$ref" ]] || die "uso: ${DEV_COMMAND:-$DEV lint} --since <ref>"; shift ;;
       --since=*) mode=since; ref="${1#--since=}" ;;
       -*)        die "opção desconhecida: $1 ($(lint_usage_line))" ;;
@@ -144,7 +208,7 @@ cmd_lint() {
 }
 
 lint_usage_line() {
-  printf 'uso: %s [--changed|--since <ref>] [alvo]\n' "${DEV_COMMAND:-$DEV lint}"
+  printf 'uso: %s [--changed|--since <ref>] [--fix] [alvo]\n' "${DEV_COMMAND:-$DEV lint}"
 }
 
 lint_usage() {
@@ -156,6 +220,7 @@ lint_usage() {
     lint <alvo>           só um diretório (um plugin, um tema)
     lint --changed        só os arquivos que ainda não entraram num commit
     lint --since <ref>    só o que mudou desde que o ramo saiu de <ref> (main, por exemplo)
+    lint --fix            corrige o que o linter sabe corrigir (phpcbf, Pint); combina com os de cima
 
 TXT
 }
@@ -195,7 +260,12 @@ lint_run() {
     return 0
   fi
   for tool in "${tools[@]}"; do
-    gate_quiet "lint $tool  ($scope)" "lint-$tool" recipe_lint "$tool" "$target" "${files[@]}" || rc=1
+    if declare -F recipe_lint_prepare >/dev/null && ! recipe_lint_prepare "$tool" "$target"; then
+      bad "lint $tool: não consegui instalar o que ele precisa"
+      rc=1
+      continue
+    fi
+    gate_quiet "lint $tool${LINT_FIX:+ --fix}  ($scope)" "lint-$tool" recipe_lint "$tool" "$target" "${files[@]}" || rc=1
   done
   return "$rc"
 }

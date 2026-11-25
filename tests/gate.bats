@@ -53,7 +53,7 @@ recipe_test_run() {
   esac
 }
 recipe_lint_tools() { [[ -n "${FAKE_NO_LINT:-}" ]] || echo fakelint; }
-recipe_lint() { printf 'lint %s\n' "$*" >> "$PROJECT_DIR/.calls"; return "${FAKE_LINT_RC:-0}"; }
+recipe_lint() { printf 'lint%s %s\n' "${LINT_FIX:+ fix}" "$*" >> "$PROJECT_DIR/.calls"; return "${FAKE_LINT_RC:-0}"; }
 recipe_lint_hint() { echo "instale o fakelint"; }
 RECIPE
 }
@@ -264,4 +264,71 @@ feature_repo() {
   run dev_cmd gate task
   [ "$status" -ne 0 ]
   [[ "$output" == *"anterior ao dev gate"* ]]
+}
+
+@test "dev lint --fix pede à receita para corrigir" {
+  feature_repo
+  run dev_cmd lint --changed --fix
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lint fakelint --fix  (1 arquivo(s) alterado(s))"* ]]
+  [[ "$(calls)" == *"lint fix fakelint $TEST_PROJECT c.php"* ]]
+}
+
+@test "o dev instala o padrão de código numa pasta própria, na versão fixada" {
+  cat > "$STUBS_BIN/composer" <<'STUB'
+#!/usr/bin/env bash
+for a in "$@"; do [[ "$a" == --working-dir=* ]] && dir="${a#--working-dir=}"; done
+printf '%s\n' "$*" >> "$BATS_TEST_TMPDIR/composer-args"
+mkdir -p "$dir/vendor/bin" && printf '#!/bin/sh\n' > "$dir/vendor/bin/phpcs" && chmod +x "$dir/vendor/bin/phpcs"
+STUB
+  chmod +x "$STUBS_BIN/composer"
+  run libraries 'source "$DEV_ROOT/lib/lint.sh"; lint_cs_install moodle; lint_cs_bin moodle; lint_cs_install moodle'
+  [ "$status" -eq 0 ]
+  local dir="$DEV_HOME/runtime/lint/moodle-cs-$MOODLE_CS_VERSION-phpcs-$PHPCS_VERSION"
+  [[ "$output" == *"$dir/vendor/bin/phpcs"* ]]
+  [ "$(wc -l < "$BATS_TEST_TMPDIR/composer-args")" -eq 1 ]
+  grep -q "moodlehq/moodle-cs:$MOODLE_CS_VERSION squizlabs/php_codesniffer:$PHPCS_VERSION" "$BATS_TEST_TMPDIR/composer-args"
+  grep -q 'dealerdirect/phpcodesniffer-composer-installer": true' "$dir/composer.json"
+}
+
+@test "uma instalação do padrão que falha não deixa pasta pela metade" {
+  printf '#!/bin/sh\necho "sem rede"\nexit 1\n' > "$STUBS_BIN/composer"
+  chmod +x "$STUBS_BIN/composer"
+  run libraries 'source "$DEV_ROOT/lib/lint.sh"; lint_cs_install wordpress'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sem rede"* ]]
+  [ ! -e "$DEV_HOME/runtime/lint/wpcs-$WPCS_VERSION-phpcs-$PHPCS_VERSION" ]
+}
+
+@test "Moodle e WordPress: sem phpcs no projeto, o lint usa o do dev" {
+  run in_project 'source "$DEV_ROOT/lib/lint.sh"; load_project; load_recipe moodle
+    lint_cs_install() { echo "instala $1"; }
+    recipe_lint_tools; recipe_lint_prepare phpcs "$PROJECT_DIR"; moodle_phpcs_bin'
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "phpcs" ]
+  [ "${lines[1]}" = "instala moodle" ]
+  [[ "${lines[2]}" == "$DEV_HOME/runtime/lint/moodle-cs-"*"/vendor/bin/phpcs" ]]
+
+  local plugin="$TEST_PROJECT/wp-content/plugins/meu"
+  mkdir -p "$plugin/vendor/bin"
+  printf '#!/bin/sh\n' > "$plugin/vendor/bin/phpcs"; chmod +x "$plugin/vendor/bin/phpcs"
+  run in_project 'source "$DEV_ROOT/lib/lint.sh"; load_project; load_recipe wordpress
+    lint_cs_install() { echo "instala $1"; }
+    recipe_lint_prepare phpcs "'"$plugin"'" && echo "usa o do plugin"
+    recipe_lint_prepare phpcs "$PROJECT_DIR"'
+  [ "${lines[0]}" = "usa o do plugin" ]
+  [ "${lines[1]}" = "instala wordpress" ]
+}
+
+@test "WordPress sem phpcs.xml usa o padrão WordPress e não checa o núcleo" {
+  local plugin="$TEST_PROJECT/wp-content/plugins/meu"
+  mkdir -p "$plugin" "$BATS_TEST_TMPDIR/cs"
+  printf '#!/bin/sh\necho "phpcs $*"\n' > "$BATS_TEST_TMPDIR/cs/phpcs"; chmod +x "$BATS_TEST_TMPDIR/cs/phpcs"
+  run in_project 'source "$DEV_ROOT/lib/lint.sh"; load_project; load_recipe wordpress
+    lint_cs_bin() { echo "'"$BATS_TEST_TMPDIR"'/cs/phpcs"; }
+    recipe_lint phpcs "'"$plugin"'"
+    recipe_lint phpcs "$PROJECT_DIR" || echo "rc=$?"'
+  [[ "${lines[0]}" == "phpcs -q -s --no-colors --report=emacs,summary --runtime-set ignore_warnings_on_exit 1 --standard=WordPress $plugin" ]]
+  [[ "$output" == *"diga qual plugin ou tema checar"* ]]
+  [[ "$output" == *"rc=1"* ]]
 }

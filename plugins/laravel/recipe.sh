@@ -303,8 +303,9 @@ recipe_lint() {
     set -- "$target"
   fi
   case "$tool" in
-    pint)    vendor/bin/pint --test "$@" ;;
-    phpstan) vendor/bin/phpstan analyse --no-progress --no-ansi --memory-limit=1G "$@" ;;
+    pint)    if [[ -n "${LINT_FIX:-}" ]]; then vendor/bin/pint "$@"; else vendor/bin/pint --test "$@"; fi ;;
+    phpstan) [[ -z "${LINT_FIX:-}" ]] || { echo "o PHPStan não corrige sozinho: só aponta"; return 0; }
+             vendor/bin/phpstan analyse --no-progress --no-ansi --memory-limit=1G "$@" ;;
   esac
 }
 

@@ -13,6 +13,7 @@ Execute every task of the batch you were given, in order, one at a time: write t
 
 - Before each commit: `dev gate task [target] --filter=<this task's tests>`. After the last task of each phase: `dev gate phase [target]`. Both must pass.
 - Never run the e2e suites or `dev gate feature`: the main session runs them once, at the end. Write the e2e tests a task asks for, but do not run them.
+- When lint fails, run `dev lint --changed --fix [target]` first and fix by hand only what remains.
 - When a gate fails, read the tail it prints; open the full report in `~/.dev/gate/<project>/` only when the tail is not enough. Check `dev logs` when the application errors.
 - If the same gate still fails after two attempts to fix it, stop. Report the task, the gate and the failing lines: the main session sends the batch to a stronger worker.
 - Take a `dev snapshot` before destructive steps (migrations that drop data, imports, bulk deletes).

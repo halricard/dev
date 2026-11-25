@@ -408,7 +408,9 @@ wp_phpcs_config_dir() {
   return 1
 }
 
-wp_phpcs_bin() {
+# O phpcs do plugin, do tema ou da raiz, se houver; senão, o que o dev
+# fornece com o WPCS, instalado no primeiro uso.
+wp_phpcs_own_bin() {
   local dir
   for dir in "$1" "$PROJECT_DIR"; do
     [[ -x "$dir/vendor/bin/phpcs" ]] && { printf '%s\n' "$dir/vendor/bin/phpcs"; return 0; }
@@ -416,28 +418,43 @@ wp_phpcs_bin() {
   return 1
 }
 
-recipe_lint_tools() {
-  wp_phpcs_bin "$1" >/dev/null && wp_phpcs_config_dir "$1" >/dev/null && printf 'phpcs\n'
-  return 0
+wp_phpcs_bin() { wp_phpcs_own_bin "$1" || lint_cs_bin wordpress; }
+
+recipe_lint_tools() { printf 'phpcs\n'; }
+
+recipe_lint_prepare() {
+  wp_phpcs_own_bin "$2" >/dev/null && return 0
+  lint_cs_install wordpress
 }
 
-# Roda na pasta da configuração, que o phpcs lê sozinho; os arquivos vão
-# com o caminho completo.
+# Com um phpcs.xml no plugin, no tema ou na raiz, vale o que ele diz, e o
+# phpcs roda na pasta dele. Sem configuração, o padrão WordPress no alvo.
 recipe_lint() {
-  local tool="$1" target="$2" bin config file files=()
+  local tool="$1" target="$2" bin config file files=() standard=()
   shift 2
   [[ "$tool" == phpcs ]] || return 1
-  bin="$(wp_phpcs_bin "$target")" || return 1
-  config="$(wp_phpcs_config_dir "$target")" || return 1
+  bin="$(wp_phpcs_bin "$target")"
   for file in "$@"; do files+=("$PROJECT_DIR/$file"); done
-  if (( ${#files[@]} == 0 )) && [[ "$target" != "$config" ]]; then
-    files=("$target")
+  if config="$(wp_phpcs_config_dir "$target")"; then
+    if (( ${#files[@]} == 0 )) && [[ "$target" != "$config" ]]; then
+      files=("$target")
+    fi
+  else
+    config="$target"
+    standard=(--standard=WordPress)
+    if (( ${#files[@]} == 0 )); then
+      # Sem configuração, a raiz inteira levaria junto o núcleo do WordPress.
+      [[ "$target" != "$PROJECT_DIR" ]] \
+        || { printf 'diga qual plugin ou tema checar: %s lint wp-content/plugins/<nome>\n' "$DEV"; return 1; }
+      files=("$target")
+    fi
   fi
-  ( cd "$config" && "$bin" -q -s --no-colors "${files[@]}" )
-}
-
-recipe_lint_hint() {
-  printf 'o WordPress usa o PHP_CodeSniffer com o WPCS: %s exec composer require --dev wp-coding-standards/wpcs, com um phpcs.xml.dist no plugin ou tema\n' "$DEV"
+  if [[ -n "${LINT_FIX:-}" ]]; then
+    lint_phpcbf "$config" "${bin%/phpcs}/phpcbf" "${standard[@]}" "${files[@]}"
+  else
+    ( cd "$config" && "$bin" -q -s --no-colors --report=emacs,summary --runtime-set ignore_warnings_on_exit 1 \
+        "${standard[@]}" "${files[@]}" )
+  fi
 }
 
 # ---------------------------------------------------------- usuário de teste
