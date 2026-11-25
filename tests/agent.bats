@@ -308,6 +308,11 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   [ "$(cat "$HOME/.bashrc")" = "$(printf '# meu bashrc\nalias ll="ls -l"')" ]
   [ ! -e "$DEV_HOME/runtime/mcp-remote" ]
   [ ! -e "$DEV_HOME/mcp-remote" ]
+
+  # Um terminal aberto antes ainda exporta a chave: não há o que apagar.
+  run agent 'export PENPOT_MCP_KEY=do-terminal-antigo; cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"apagadas"* ]]
 }
 
 @test "um .mcp.json antigo que chama dev agent mcp github recebe o aviso fora da saída padrão" {

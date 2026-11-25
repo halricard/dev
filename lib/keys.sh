@@ -163,8 +163,10 @@ key_set() {
 # que exportava a do Penpot. O resto do ~/.bashrc fica como está.
 key_retire() {
   local var gone=()
+  # O arquivo, não o config_get: uma variável exportada num terminal antigo
+  # pareceria gravada.
   for var in "${KEY_RETIRED_VARS[@]}"; do
-    [[ -n "$(config_get "$var")" ]] || continue
+    grep -q "^$var=" "$DEV_CONFIG" 2>/dev/null || continue
     config_unset "$var"
     gone+=("$var")
   done
