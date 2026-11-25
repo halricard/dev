@@ -9,7 +9,7 @@ install_stubs='
   browser_install_deps() { :; }
   install_playwright_mcp() { :; }
   install_context7_mcp() { :; }
-  agent_install_tlc() { mkdir -p "$1/.claude/skills/tlc-spec-driven" && echo tlc > "$1/.claude/skills/tlc-spec-driven/SKILL.md"; }
+  agent_install_tlc() { mkdir -p "$1/.claude/skills/tlc-spec-driven" && printf -- "---\nname: tlc-spec-driven\nmetadata:\n  version: %s\n---\ntlc\n" "$TLC_VERSION" > "$1/.claude/skills/tlc-spec-driven/SKILL.md"; }
   agent_install_impeccable() { mkdir -p "$1/.claude/skills/impeccable" && printf -- "---\nname: impeccable\nversion: %s\n---\nui\n" "$IMPECCABLE_VERSION" > "$1/.claude/skills/impeccable/SKILL.md"; }
 '
 
@@ -410,13 +410,15 @@ skill() { printf '%s\n' "$TEST_PROJECT/.claude/skills/dev/SKILL.md"; }
   [ "$status" -eq 0 ]
   [ -f "$TEST_PROJECT/.claude/skills/tlc-spec-driven/SKILL.md" ]
   grep -q '### Spec-driven method: TLC' "$(skill)"
+  grep -q '#### Gates' "$(skill)"
   grep -q '#### Models per phase' "$(skill)"
-  grep -q 'suggest `/model opus`' "$(skill)"
-  grep -q 'parameter of the Agent tool (`"opus"` or `"sonnet"`)' "$(skill)"
+  grep -q 'suggest `/model opus` and `/effort high`' "$(skill)"
+  grep -q '| `dev-worker-deep` | Opus, high |' "$(skill)"
+  grep -q 'dev gate feature' "$(skill)"
   local claude="$TEST_PROJECT/CLAUDE.md"
   grep -qxF '<!-- >>> dev agent -->' "$claude"
   grep -q 'tlc-spec-driven' "$claude"
-  grep -q 'load the `dev` skill' "$claude"
+  grep -q 'Load the `dev` skill once per session' "$claude"
 }
 
 @test "o bloco do CLAUDE.md preserva o texto do usuário e o remove tira só o bloco" {
@@ -675,4 +677,142 @@ dev_gitignore() { in_project 'load_recipe moodle; recipe_gitignore > .gitignore'
   run agent 'cmd_agent add'
   [ "$status" -eq 0 ]
   grep -qxF '/.claude/settings.local.json' "$TEST_PROJECT/.gitignore"
+}
+
+# ------------------------------------------- subagentes e .claude/settings.json
+@test "o TLC traz um subagente por fase, com o modelo e o esforço dela" {
+  project_conf APP=laravel
+  run agent 'cmd_agent add --tlc'
+  [ "$status" -eq 0 ]
+  local dir="$TEST_PROJECT/.claude/agents" name model effort
+  while read -r name model effort; do
+    [ -f "$dir/$name.md" ]
+    grep -qx "name: $name" "$dir/$name.md"
+    grep -qx "model: $model" "$dir/$name.md"
+    grep -qx "effort: $effort" "$dir/$name.md"
+    grep -q 'generated-by: dev agent' "$dir/$name.md"
+    grep -q "\`$name\`" "$(skill)"
+  done <<'AGENTS'
+dev-scout sonnet medium
+dev-planner sonnet high
+dev-worker sonnet medium
+dev-worker-plus sonnet high
+dev-worker-deep opus high
+dev-verifier opus high
+dev-screens opus medium
+dev-scribe sonnet medium
+AGENTS
+  grep -q 'Never run the e2e suites' "$dir/dev-worker.md"
+  grep -q 'dev gate task' "$dir/dev-worker.md"
+  grep -qx 'disallowedTools: Edit, NotebookEdit' "$dir/dev-verifier.md"
+  [[ "$output" == *"subagentes  .claude/agents/"*"dev-worker-deep"* ]]
+}
+
+@test "sem o TLC não há subagentes, e o que o usuário escreveu fica" {
+  project_conf APP=wordpress
+  mkdir -p "$TEST_PROJECT/.claude/agents"
+  echo meu > "$TEST_PROJECT/.claude/agents/dev-worker.md"
+  run agent 'cmd_agent add'
+  [ "$(ls "$TEST_PROJECT/.claude/agents")" = "dev-worker.md" ]
+  run agent 'cmd_agent add --tlc'
+  [[ "$output" == *"mantidos: dev-worker"* ]]
+  [ "$(cat "$TEST_PROJECT/.claude/agents/dev-worker.md")" = "meu" ]
+  [ -f "$TEST_PROJECT/.claude/agents/dev-worker-deep.md" ]
+  rm -rf "$TEST_PROJECT/.claude/skills/tlc-spec-driven"
+  run agent 'cmd_agent update'
+  [ "$status" -eq 0 ]
+  [ "$(ls "$TEST_PROJECT/.claude/agents")" = "dev-worker.md" ]
+}
+
+@test "o settings.json libera os comandos que só leem e testam e nega os destrutivos" {
+  command -v node >/dev/null || skip "sem node"
+  project_conf APP=moodle
+  run agent 'cmd_agent add'
+  [ "$status" -eq 0 ]
+  local file="$TEST_PROJECT/.claude/settings.json" dev rule
+  dev="$(node -e 'const a=require(process.argv[1]).permissions.allow[0]; console.log(a.slice(5, a.indexOf(" gate")))' "$file")"
+  for rule in "$dev gate *" "$dev lint *" "$dev test *" "$dev logs *" "$dev snapshot *"; do
+    node -e 'process.exit(require(process.argv[1]).permissions.allow.includes(process.argv[2]) ? 0 : 1)' "$file" "Bash($rule)"
+  done
+  for rule in "$dev destroy *" "$dev db import *" "$dev passwd *" "php *" "composer *" "mysql *" "wp *"; do
+    node -e 'process.exit(require(process.argv[1]).permissions.deny.includes(process.argv[2]) ? 0 : 1)' "$file" "Bash($rule)"
+  done
+  ! grep -q "exec \*\|db query" "$file"
+  ! grep -q '"model"' "$file"
+  [[ "$output" == *".claude/settings.json  permissões dos comandos do dev"* ]]
+}
+
+@test "com o TLC a sessão principal fica no Opus com esforço alto, sem passar por cima do usuário" {
+  command -v node >/dev/null || skip "sem node"
+  project_conf APP=laravel
+  mkdir -p "$TEST_PROJECT/.claude"
+  printf '{"permissions":{"allow":["Bash(git status)"]},"env":{"X":"1"}}\n' > "$TEST_PROJECT/.claude/settings.json"
+  run agent 'cmd_agent add --tlc'
+  [ "$status" -eq 0 ]
+  local file="$TEST_PROJECT/.claude/settings.json"
+  grep -q '"model": "opus"' "$file"
+  grep -q '"effortLevel": "high"' "$file"
+  grep -q 'Bash(git status)' "$file"
+  grep -q '"X": "1"' "$file"
+
+  node -e 'const f=process.argv[1], d=require(f); d.model="sonnet"; require("fs").writeFileSync(f, JSON.stringify(d))' "$file"
+  run agent 'cmd_agent update'
+  grep -q '"model":"sonnet"\|"model": "sonnet"' "$file"
+
+  run agent 'cmd_agent remove'
+  [ "$status" -eq 0 ]
+  grep -q 'Bash(git status)' "$file"
+  grep -q '"X"' "$file"
+  grep -q 'sonnet' "$file"
+  ! grep -q 'effortLevel\|gate \*' "$file"
+}
+
+@test "o settings.json gerado só pelo dev some no remove" {
+  command -v node >/dev/null || skip "sem node"
+  project_conf APP=wordpress
+  run agent 'cmd_agent add --tlc; cmd_agent remove'
+  [ "$status" -eq 0 ]
+  [ ! -e "$TEST_PROJECT/.claude/settings.json" ]
+  [ ! -e "$TEST_PROJECT/.claude/agents" ]
+}
+
+@test "o TLC vem do catálogo fixado, conferido pelo sha256" {
+  project_conf APP=wordpress
+  local build="$BATS_TEST_TMPDIR/catalog" sha
+  mkdir -p "$build/package/skills/(development)/tlc-spec-driven/scripts" "$build/package/skills/(design)/outra"
+  printf -- '---\nname: tlc-spec-driven\nmetadata:\n  version: 9.9.9\n---\n' > "$build/package/skills/(development)/tlc-spec-driven/SKILL.md"
+  echo x > "$build/package/skills/(development)/tlc-spec-driven/scripts/validate_tasks.py"
+  mkdir -p "$DEV_CACHE"
+  tar -czf "$DEV_CACHE/skills-catalog-0.0.1.tgz" -C "$build" package
+  sha="$(sha256sum "$DEV_CACHE/skills-catalog-0.0.1.tgz" | cut -d' ' -f1)"
+  run in_project 'source "$DEV_ROOT/lib/agent.sh"
+    TLC_CATALOG_VERSION=0.0.1 TLC_CATALOG_SHA256='"$sha"' TLC_VERSION=9.9.9
+    cmd_agent add --tlc'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"instalando o TLC Spec-Driven 9.9.9 (catálogo do Tech Leads Club 0.0.1, versão fixada pelo dev)"* ]]
+  [ -f "$TEST_PROJECT/.claude/skills/tlc-spec-driven/scripts/validate_tasks.py" ]
+  [ ! -e "$TEST_PROJECT/.claude/skills/outra" ]
+  [ ! -e "$TEST_PROJECT/.catalog" ]
+
+  # Outro sha256: o pacote do cache não serve e o download falha sem rede.
+  printf '#!/bin/sh\nexit 7\n' > "$STUBS_BIN/curl"; chmod +x "$STUBS_BIN/curl"
+  rm -rf "$TEST_PROJECT/.claude/skills/tlc-spec-driven"
+  run in_project 'source "$DEV_ROOT/lib/agent.sh"
+    TLC_CATALOG_VERSION=0.0.1 TLC_CATALOG_SHA256=0000 TLC_VERSION=9.9.9
+    cmd_agent add --tlc'
+  [[ "$output" == *"o instalador do TLC Spec-Driven falhou"* ]]
+  [ ! -e "$TEST_PROJECT/.claude/skills/tlc-spec-driven" ]
+}
+
+@test "agent update troca o TLC de outra versão pela fixada" {
+  project_conf APP=wordpress
+  mkdir -p "$TEST_PROJECT/.claude/skills/tlc-spec-driven"
+  printf -- '---\nname: tlc-spec-driven\nmetadata:\n  version: 4.0.0\n---\nvelho\n' > "$TEST_PROJECT/.claude/skills/tlc-spec-driven/SKILL.md"
+  run agent 'cmd_agent add'
+  run agent 'load_project; agent_machine_ready() { return 0; }; agent_machine_hint'
+  [[ "$output" == *"TLC Spec-Driven do projeto está na versão 4.0.0; o dev fixa a $TLC_VERSION"* ]]
+  run agent 'cmd_agent update'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"atualizando o TLC Spec-Driven de 4.0.0 para $TLC_VERSION"* ]]
+  ! grep -q velho "$TEST_PROJECT/.claude/skills/tlc-spec-driven/SKILL.md"
 }

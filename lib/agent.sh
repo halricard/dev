@@ -5,7 +5,7 @@
 #   --playwright  navegador restrito ao projeto   servidor dev-playwright (dev browser mcp)
 #   --context7    documentação atualizada         servidor dev-context7   (dev context7 mcp)
 #   --impeccable  direção de UI                   skill, pelo instalador oficial
-#   --tlc         método spec-driven              skill, pelo instalador oficial, e bloco no CLAUDE.md
+#   --tlc         método spec-driven              skill do catálogo fixado, subagentes dev-* e bloco no CLAUDE.md
 #   --all         todas as ferramentas e o TLC
 #
 # Issues e pull requests ficam com o gh, que o Claude Code usa sem gastar
@@ -18,6 +18,12 @@
 #
 # A chave do Context7 fica em ~/.dev/config, gravada com "dev agent key
 # context7"; o dev a entrega ao servidor que inicia.
+#
+# O .claude/settings.json do projeto recebe as permissões dos comandos do dev
+# (liberar os que só leem e testam, negar os destrutivos e as chamadas diretas
+# a php, composer, mysql e wp) e, com o TLC, o modelo e o esforço da sessão
+# principal. Com o TLC entram também os subagentes de lib/agent/agents, cada
+# um com o modelo e o esforço da fase dele.
 
 # shellcheck source=lib/browser.sh
 source "$DEV_ROOT/lib/browser.sh"
@@ -28,6 +34,9 @@ AGENT_MARKER="generated-by: dev agent"
 AGENT_SKILL_DIR=".claude/skills/dev"
 AGENT_TOOLS=(playwright context7 impeccable)
 AGENT_METHODS=(tlc)
+AGENT_AGENTS_DIR=".claude/agents"
+AGENT_SETTINGS_MODEL="opus"
+AGENT_SETTINGS_EFFORT="high"
 AGENT_CLAUDE_BEGIN="<!-- >>> dev agent -->"
 AGENT_CLAUDE_END="<!-- <<< dev agent -->"
 
@@ -101,8 +110,10 @@ agent_method() {
   return 1
 }
 
-# Os instaladores oficiais rodam sem perguntas, no diretório dado e sem
-# terminal. O impeccable vem na versão fixada em versions.sh; o TLC, na atual.
+# Os instaladores rodam sem perguntas, no diretório dado e sem terminal, e
+# deixam a skill em <dir>/.claude/skills. O impeccable vem do instalador
+# oficial na versão fixada; o TLC, do pacote do catálogo fixado em
+# versions.sh, conferido pelo sha256.
 agent_npx() {
   local dir="$1" node; shift
   node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
@@ -111,7 +122,22 @@ agent_npx() {
 }
 
 agent_install_tlc() {
-  agent_npx "$1" @tech-leads-club/agent-skills install -s tlc-spec-driven -a claude-code
+  local dir="$1" tarball unpacked
+  tarball="$(download \
+    "https://registry.npmjs.org/@tech-leads-club/skills-catalog/-/skills-catalog-$TLC_CATALOG_VERSION.tgz" \
+    "skills-catalog-$TLC_CATALOG_VERSION.tgz" "$TLC_CATALOG_SHA256")" || return 1
+  unpacked="$dir/.catalog"
+  mkdir -p "$unpacked" "$dir/.claude/skills"
+  tar -xzf "$tarball" -C "$unpacked" "package/skills/(development)/tlc-spec-driven" || return 1
+  mv "$unpacked/package/skills/(development)/tlc-spec-driven" "$dir/.claude/skills/tlc-spec-driven"
+}
+
+# De onde vem a skill, para a mensagem da instalação.
+agent_skill_source() {
+  case "$1" in
+    tlc) printf 'catálogo do Tech Leads Club %s\n' "$TLC_CATALOG_VERSION" ;;
+    *)   printf 'instalador oficial\n' ;;
+  esac
 }
 
 # Sem hooks: o detector de design do impeccable rodaria a cada edição, em
@@ -124,17 +150,23 @@ agent_install_impeccable() {
 agent_skill_pin() {
   case "$1" in
     impeccable) printf '%s\n' "$IMPECCABLE_VERSION" ;;
+    tlc)        printf '%s\n' "$TLC_VERSION" ;;
     *)          printf '\n' ;;
   esac
 }
 
-# Versão da skill instalada no projeto, lida do cabeçalho do SKILL.md.
+# Versão da skill instalada no projeto, lida do cabeçalho do SKILL.md: no
+# topo (impeccable) ou dentro de metadata (TLC).
 agent_skill_version() {
   local name file
   name="$(agent_skill_name "$1")" || return 1
   file="$PROJECT_DIR/.claude/skills/$name/SKILL.md"
   [[ -f "$file" ]] || return 1
-  sed -n '/^version:/{s/^version:[[:space:]]*//;s/["'\''[:space:]]//g;p;q;}' "$file"
+  awk 'NR == 1 && $0 != "---" { exit }
+       NR > 1 && $0 == "---" { exit }
+       /^[[:space:]]*version:/ {
+         sub(/^[[:space:]]*version:[[:space:]]*/, ""); gsub(/["\047[:space:]]/, ""); print; exit
+       }' "$file"
 }
 
 # A skill do projeto não está na versão que o dev fixa. Uma skill pessoal, em
@@ -159,12 +191,12 @@ agent_install_skill() {
   name="$(agent_skill_name "$tool")"
   pin="$(agent_skill_pin "$tool")"
   if [[ -n "$pin" ]]; then
-    label="instalando o $title $pin (instalador oficial, versão fixada pelo dev)"
+    label="instalando o $title $pin ($(agent_skill_source "$tool"), versão fixada pelo dev)"
   else
-    label="instalando o $title (instalador oficial, versão atual, não fixada pelo dev)"
+    label="instalando o $title ($(agent_skill_source "$tool"), versão atual, não fixada pelo dev)"
   fi
   if agent_skill_outdated "$tool"; then
-    label="atualizando o $title de $(agent_skill_version "$tool" || true) para $pin (instalador oficial)"
+    label="atualizando o $title de $(agent_skill_version "$tool" || true) para $pin ($(agent_skill_source "$tool"))"
   elif agent_skill_present "$tool"; then
     ok "$title  já instalado"
     return 0
@@ -287,7 +319,7 @@ agent_claude_block() {
   local method="$1"
   printf '%s\n' "$AGENT_CLAUDE_BEGIN"
   printf '## Feature workflow\n\n'
-  printf 'Specify and build features with the %s skill (`%s`). Before each phase, load the `dev` skill: it says how to run, test and inspect this project and which tools to use in each phase.\n' \
+  printf 'Specify and build features with the %s skill (`%s`). Load the `dev` skill once per session, before the first phase: it stays in context and says how to run, test and inspect this project, which gate to run and which sub-agent and model to use in each phase. Sub-agents load it themselves.\n' \
     "$(agent_tool_title "$method")" "$(agent_skill_name "$method")"
   printf '%s\n' "$AGENT_CLAUDE_END"
 }
@@ -403,6 +435,8 @@ agent_add() {
   step "SKILL DO DEV PARA O CLAUDE CODE"
   agent_retire
   agent_write
+  agent_agents_sync
+  agent_settings_sync
   agent_claude_sync
   agent_gitignore
   agent_pending
@@ -477,17 +511,18 @@ agent_machine_install() {
 # ainda traz servidores que o dev não usa mais. Não instala nada: o Chrome é
 # grande e pede sudo apt.
 agent_machine_hint() {
-  [[ -f "$(agent_mcp_json_file)" ]] || return 0
   local tool missing=() titles="" retired
+  for tool in impeccable "${AGENT_METHODS[@]}"; do
+    agent_skill_outdated "$tool" || continue
+    info "o $(agent_tool_title "$tool") do projeto está na versão $(agent_skill_version "$tool" || true); o dev fixa a $(agent_skill_pin "$tool")"
+    hint "atualize com: $DEV agent update"
+  done
+  [[ -f "$(agent_mcp_json_file)" ]] || return 0
   mapfile -t missing < <(agent_machine_missing)
   retired="$(agent_mcp_retired list 2>/dev/null || true)"
   if [[ -n "$retired" ]]; then
     info "o .mcp.json ainda tem servidores que o dev não usa mais: ${retired//$'\n'/, }"
     hint "tire com: $DEV agent update"
-  fi
-  if agent_skill_outdated impeccable; then
-    info "o impeccable do projeto está na versão $(agent_skill_version impeccable || true); o dev fixa a $IMPECCABLE_VERSION"
-    hint "atualize com: $DEV agent update"
   fi
   (( ${#missing[@]} > 0 )) || return 0
   for tool in "${missing[@]}"; do
@@ -585,12 +620,14 @@ agent_remove() {
     agent_mcp_remove "$kind"
   done
   agent_claude_strip
+  agent_agents_strip
+  agent_settings_json remove 0 >/dev/null 2>&1 || true
   dir="$PROJECT_DIR/$AGENT_SKILL_DIR"
   rm -f "$dir/SKILL.md"
   rmdir "$dir" 2>/dev/null || true
   rmdir "$(dirname "$dir")" 2>/dev/null || true
   rmdir "$(dirname "$(dirname "$dir")")" 2>/dev/null || true
-  ok "skill, servidores MCP e bloco do CLAUDE.md gerados pelo dev removidos"
+  ok "skill, subagentes, permissões, servidores MCP e bloco do CLAUDE.md gerados pelo dev removidos"
   local tool name
   for tool in impeccable "${AGENT_METHODS[@]}"; do
     name="$(agent_skill_name "$tool")"
@@ -619,11 +656,16 @@ agent_update() {
     agent_mcp_legacy "$kind" && agent_mcp_write "$kind"
   done
   agent_retire
+  local tool
+  for tool in impeccable "${AGENT_METHODS[@]}"; do
+    if agent_skill_outdated "$tool"; then
+      agent_install_skill "$tool"
+    fi
+  done
   agent_write
+  agent_agents_sync
+  agent_settings_sync
   agent_claude_sync
-  if agent_skill_outdated impeccable; then
-    agent_install_skill impeccable
-  fi
   agent_gitignore
   agent_machine_install
   agent_pending
@@ -869,4 +911,137 @@ agent_retire() {
 # protocolo MCP: o aviso vai para a saída de erro.
 agent_mcp_retired_serve() {
   die "o servidor do GitHub saiu do dev; tire-o do projeto com: $DEV agent update"
+}
+
+# ---------------------------------------------------------- subagentes do TLC
+# Com o TLC, cada fase tem um subagente em .claude/agents com o modelo e o
+# esforço dela (lib/agent/agents). Sem método, os gerados pelo dev saem; um
+# arquivo com o mesmo nome que o dev não gerou fica como está.
+agent_agents_templates() {
+  local file
+  for file in "$DEV_ROOT"/lib/agent/agents/*.md; do
+    [[ -f "$file" ]] && printf '%s\n' "$file"
+  done
+  return 0
+}
+
+agent_agents_sync() {
+  local template target dir="$PROJECT_DIR/$AGENT_AGENTS_DIR" written=() kept=()
+  if ! agent_method >/dev/null; then
+    agent_agents_strip
+    return 0
+  fi
+  while IFS= read -r template; do
+    target="$dir/$(basename "$template")"
+    if [[ -f "$target" ]] && ! grep -q "$AGENT_MARKER" "$target"; then
+      kept+=("$(basename "$template" .md)")
+      continue
+    fi
+    mkdir -p "$dir"
+    if ! cmp -s "$template" "$target"; then
+      cp "$template" "$target"
+    fi
+    written+=("$(basename "$template" .md)")
+  done < <(agent_agents_templates)
+  (( ${#written[@]} == 0 )) || ok "subagentes  $AGENT_AGENTS_DIR/  ${written[*]}"
+  (( ${#kept[@]} == 0 )) || warn "já existem subagentes que o dev não gerou, mantidos: ${kept[*]}"
+  return 0
+}
+
+# Tira os subagentes gerados pelo dev, inclusive os de uma versão anterior
+# que não estão mais em lib/agent/agents.
+agent_agents_strip() {
+  local file dir="$PROJECT_DIR/$AGENT_AGENTS_DIR" removed=0
+  for file in "$dir"/dev-*.md; do
+    [[ -f "$file" ]] && grep -q "$AGENT_MARKER" "$file" || continue
+    rm -f "$file"
+    removed=1
+  done
+  (( removed )) && rmdir "$dir" 2>/dev/null || true
+  return 0
+}
+
+# ---------------------------------------------------------- .claude/settings.json
+# Permissões dos comandos do dev, com o comando como o Claude Code o chama.
+# Liberados: os que só leem, testam ou guardam um ponto de volta. Negados: os
+# destrutivos e as chamadas diretas às ferramentas que só existem pelo dev.
+# "dev exec" e "dev db query" continuam pedindo aprovação: liberá-los liberaria
+# qualquer comando ou SQL.
+agent_settings_rules() {
+  local kind="$1" dev sub
+  dev="$(agent_dev_command)"
+  case "$kind" in
+    allow)
+      for sub in gate lint test logs status snapshot snapshots schedule worker "agent list"; do
+        printf 'Bash(%s %s *)\n' "$dev" "$sub"
+      done ;;
+    deny)
+      for sub in destroy "db import" passwd uninstall; do
+        printf 'Bash(%s %s *)\n' "$dev" "$sub"
+      done
+      printf 'Bash(%s *)\n' php composer mysql wp ;;
+  esac
+}
+
+agent_settings_file() { printf '%s\n' "$PROJECT_DIR/.claude/settings.json"; }
+
+# Acrescenta ou tira as regras do dev, preservando as outras. O modelo e o
+# esforço só entram quando faltam, e só saem quando ainda são os do dev.
+#   agent_settings_json <add|remove> <método 0|1>
+#   saída: 0 ok · 2 sem Node · 3 JSON inválido
+agent_settings_json() {
+  local action="$1" method="$2" file node
+  file="$(agent_settings_file)"
+  [[ "$action" == add || -f "$file" ]] || return 0
+  node="$(agent_node)" || return 2
+  AGENT_ALLOW="$(agent_settings_rules allow)" AGENT_DENY="$(agent_settings_rules deny)" "$node" -e '
+    const fs = require("fs");
+    const [action, file, method, model, effort] = process.argv.slice(1);
+    const lines = (v) => (process.env[v] || "").split("\n").filter(Boolean);
+    const rules = { allow: lines("AGENT_ALLOW"), deny: lines("AGENT_DENY") };
+    let data = {};
+    if (fs.existsSync(file)) {
+      try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { process.exit(3); }
+    }
+    const before = JSON.stringify(data);
+    const perms = data.permissions || {};
+    for (const kind of ["allow", "deny"]) {
+      let list = Array.isArray(perms[kind]) ? perms[kind] : [];
+      if (action === "add") {
+        for (const rule of rules[kind]) if (!list.includes(rule)) list.push(rule);
+      } else {
+        list = list.filter((rule) => !rules[kind].includes(rule));
+      }
+      if (list.length) perms[kind] = list; else delete perms[kind];
+    }
+    if (Object.keys(perms).length) data.permissions = perms; else delete data.permissions;
+    const wanted = action === "add" && method === "1";
+    for (const [key, value] of [["model", model], ["effortLevel", effort]]) {
+      if (wanted && data[key] === undefined) data[key] = value;
+      if (!wanted && data[key] === value) delete data[key];
+    }
+    if (JSON.stringify(data) === before) process.exit(0);
+    if (Object.keys(data).length === 0) { if (fs.existsSync(file)) fs.unlinkSync(file); process.exit(0); }
+    fs.mkdirSync(require("path").dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
+    console.log("changed");
+  ' "$action" "$file" "$method" "$AGENT_SETTINGS_MODEL" "$AGENT_SETTINGS_EFFORT"
+}
+
+agent_settings_sync() {
+  local method=0 rc=0 out
+  agent_method >/dev/null && method=1
+  out="$(agent_settings_json add "$method")" || rc=$?
+  case "$rc" in
+    0) if [[ -n "$out" ]]; then
+         if (( method )); then
+           ok ".claude/settings.json  permissões dos comandos do dev e sessão principal no Opus, esforço alto"
+         else
+           ok ".claude/settings.json  permissões dos comandos do dev"
+         fi
+       fi ;;
+    2) warn "sem Node para editar o .claude/settings.json — as permissões do dev ficaram de fora" ;;
+    3) warn "o .claude/settings.json não é JSON válido — mantido, sem as permissões do dev" ;;
+  esac
+  return 0
 }

@@ -35,8 +35,9 @@ cmd_up() {
       hint "$DEV worker   mostra o estado dos workers"
     fi
   fi
-  # Num clone, o .mcp.json chega pelo git antes das ferramentas desta máquina.
-  if [[ -f "$PROJECT_DIR/.mcp.json" ]]; then
+  # Num clone, o .mcp.json e as skills chegam pelo git antes das ferramentas
+  # desta máquina, ou numa versão diferente da que o dev fixa.
+  if [[ -f "$PROJECT_DIR/.mcp.json" || -d "$PROJECT_DIR/.claude/skills" ]]; then
     # shellcheck source=lib/agent.sh
     source "$DEV_ROOT/lib/agent.sh"
     agent_machine_hint || true
