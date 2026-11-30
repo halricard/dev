@@ -27,8 +27,8 @@ o `nginx.conf` oficial, porque quem gera a configuração é o wdev.
 |---|---|
 | `manifest.sh` | versão, nome do arquivo, sha256 e (opcional) URL de cada runtime. Fonte única da verdade: `wdev versions` e `lib/runtime.sh` leem daqui |
 | `SHA256SUMS` | os mesmos hashes, no formato do `sha256sum -c`, para conferir à mão |
-| `php/` | tarball do PHP (CLI + FPM) — **34 MB**, 47 extensões, sem SQLite |
-| `nginx/` | tarball do nginx — **4,1 MB**, estático |
+| `php/` | um tarball por série do PHP (CLI + FPM): a **8.5**, padrão, e a **8.4**, a mais alta que o Moodle aceita — uns 34 MB cada, sem SQLite |
+| `nginx/` | tarball do nginx — **2,8 MB**, estático, com OpenSSL, PCRE2 e zlib embutidos |
 
 Os dois vão para o git de propósito: é o que faz o `git clone` já trazer o
 ambiente, sem compilar nada. O preço é o tamanho do clone, e ele está explicado
@@ -46,9 +46,9 @@ contrária).
 ## Como regerar
 
 ```bash
-tools/build-runtimes.sh php 8.5  # PHP 8.5.x estático, com FPM; reescreve manifest.sh e SHA256SUMS
-tools/build-runtimes.sh php 8.4  # PHP 8.4.x estático, com FPM; reescreve SHA256SUMS
-tools/build-runtimes.sh nginx    # nginx estático
+tools/build-runtimes.sh php 8.5  # PHP 8.5.x estático, com FPM (padrão do dev); reescreve manifest.sh e SHA256SUMS
+tools/build-runtimes.sh php 8.4  # PHP 8.4.x estático, com FPM (Moodle); reescreve SHA256SUMS
+tools/build-runtimes.sh nginx    # nginx estático, com OpenSSL, PCRE2 e zlib embutidos; reescreve manifest.sh e SHA256SUMS
 ```
 
 Requisitos, uma vez só, na máquina que builda (não em quem instala). O `dev doctor`,
@@ -59,7 +59,8 @@ gcc g++ make autoconf automake libtool bison re2c flex autopoint cmake pkg-confi
 ```
 
 O PHP usa o [static-php-cli](https://static-php.dev) (`spc`), na versão fixada no
-próprio script: ele baixa as fontes, monta as bibliotecas como estáticas e linka
+próprio script (`SPC_VERSION`, hoje 2.8.5). O 2.8.5 compila até o PHP 8.5; o 8.6
+só entra com o `spc` 3, que troca o gcc pelo zig e mudou a linha de comando. Ele baixa as fontes, monta as bibliotecas como estáticas e linka
 um PHP que não depende de biblioteca do sistema. O alvo é **glibc**, e não musl,
 para não exigir o toolchain musl instalado em `/usr/local/musl` (que precisa de
 root) — o `spc` também quer o `pkg-config` isolado dele, que se instala sem root
@@ -68,6 +69,14 @@ com `spc install-pkg pkg-config`.
 O build leva uns 20 minutos, e o resultado fica em
 `/var/tmp/wdev-runtimes/php-<versão>/buildroot/bin/`: é de lá que o script colhe
 `php` e `php-fpm`.
+
+O nginx é compilado pelo próprio script (`build_nginx_runtime`), estático
+inclusive na glibc, com OpenSSL, PCRE2 e zlib embutidos. As versões e o sha256 de
+cada fonte ficam no topo do `tools/build-runtimes.sh` (`NGINX_SOURCE_VERSION`,
+`NGINX_OPENSSL_VERSION`, `NGINX_PCRE2_VERSION`, `NGINX_ZLIB_VERSION`). O nginx
+publica só a assinatura PGP: ao subir a versão, confira o `.asc` com as chaves de
+https://nginx.org/en/pgp_keys.html antes de fixar o sha256 do tarball. A linha
+seguida é a estável (1.30.x), que recebe as correções de segurança.
 
 Ao subir a versão do PHP: mude o número da série em `resolve_php_version`
 (`tools/build-runtimes.sh`) e em `runtime_version` (`lib/runtime.sh`), rode o
@@ -95,6 +104,36 @@ binário — a mensagem diz o que fazer, em vez de "não executa".
 Para servir um time em distribuições mais antigas, quem mantém roda o script na
 **mais antiga** delas e commita o tarball gerado: o binário construído numa glibc
 2.35 roda em qualquer 2.35 ou mais nova.
+
+Numa máquina mais nova que a glibc do manifesto (um Ubuntu 26.04, com glibc 2.43,
+por exemplo), o build do PHP é recusado: os cabeçalhos da glibc dela fazem o
+binário pedir símbolos novos (`cfsetispeed@GLIBC_2.42`,
+`__memset_explicit_chk@GLIBC_2.43`). Compile então dentro de um Ubuntu 24.04
+(glibc 2.39), sem root, com o `bwrap` e a imagem `ubuntu-base`:
+
+```bash
+R=/var/tmp/wdev-rootfs-2404
+curl -LO https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-amd64.tar.gz
+# confira o sha256 com o SHA256SUMS da mesma pasta antes de extrair
+mkdir -p "$R/work" && unshare -r tar -xzpf ubuntu-base-24.04.5-base-amd64.tar.gz -C "$R"
+in_rootfs() {
+  bwrap --bind "$R" / --dev /dev --proc /proc --tmpfs /tmp \
+    --ro-bind /etc/resolv.conf /etc/resolv.conf --bind "$PWD" /work --bind /var/tmp /var/tmp \
+    --unshare-user --uid 0 --gid 0 --unshare-pid --setenv HOME /root \
+    --setenv TAR_OPTIONS --no-same-owner --setenv DEBIAN_FRONTEND noninteractive "$@"
+}
+in_rootfs apt-get -o APT::Sandbox::User=root update
+in_rootfs apt-get -o APT::Sandbox::User=root install -y --no-install-recommends \
+  gcc g++ make autoconf automake libtool bison re2c flex autopoint cmake pkg-config \
+  xz-utils bzip2 curl ca-certificates git patch perl unzip file
+in_rootfs env WDEV_BUILD_DIR=/var/tmp/wdev-runtimes-2404 bash -c 'cd /work && tools/build-runtimes.sh php 8.5'
+```
+
+O `spc` consulta a API do GitHub para achar as fontes, que aceita 60 consultas
+por hora sem login; dois builds seguidos esgotam. Exporte `GITHUB_TOKEN` antes do
+build, ou copie a pasta `downloads/` (com o `.lock.json`) de um build anterior: as
+fontes não dependem da distribuição. O nginx não precisa disso, porque sai
+estático também na glibc.
 
 ## Sobre o tamanho
 
