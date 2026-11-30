@@ -30,6 +30,7 @@ gate_log_dir() { printf '%s\n' "$DEV_HOME/gate/$PROJECT_NAME"; }
 # Roda um comando com a saída num arquivo e mostra uma linha. Na falha, o fim
 # da saída e o caminho do arquivo completo.
 #   gate_quiet <rótulo> <arquivo> <comando…>
+# Com GATE_EXPECT_TESTS, falha também quando a ferramenta não rodou teste.
 gate_quiet() {
   local label="$1" name="$2" log rc=0 summary
   shift 2
@@ -38,6 +39,11 @@ gate_quiet() {
   # Sem terminal: uma pergunta da ferramenta não fica esperando, invisível.
   "$@" </dev/null >"$log" 2>&1 || rc=$?
   summary="$(gate_summary "$log")"
+  if (( rc == 0 )) && [[ -n "${GATE_EXPECT_TESTS:-}" ]] && gate_ran_nothing "$log"; then
+    bad "$label: nenhum teste executado"
+    hint "a suíte não achou teste no alvo ou no --filter; saída em ${log/#"$HOME"/\~}"
+    return 1
+  fi
   if (( rc == 0 )); then
     ok "$label${summary:+  $summary}"
     return 0
@@ -47,6 +53,13 @@ gate_quiet() {
     | tail -n "$GATE_TAIL_LINES" | sed 's/^/     /' || true
   hint "saída completa em ${log/#"$HOME"/\~}"
   return "$rc"
+}
+
+# A ferramenta terminou sem rodar teste nenhum (PHPUnit, Pest, Behat): algumas
+# saem com código 0 assim, e o gate não pode aprovar o que não testou.
+gate_ran_nothing() {
+  sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$1" 2>/dev/null \
+    | grep -qE '^[[:space:]]*(No tests executed!|(INFO[[:space:]]+)?No tests found|No scenarios$)'
 }
 
 # A linha de resumo que as ferramentas imprimem no fim: PHPUnit, Pest,

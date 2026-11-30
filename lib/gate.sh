@@ -110,7 +110,7 @@ gate_suite() {
     return 1
   fi
   rm -f "$err"
-  gate_quiet "$kind $suite" "$kind-$suite" gate_suite_exec "$suite" "${args[@]}" "$@"
+  GATE_EXPECT_TESTS=1 gate_quiet "$kind $suite" "$kind-$suite" gate_suite_exec "$suite" "${args[@]}" "$@"
 }
 
 cmd_gate() {

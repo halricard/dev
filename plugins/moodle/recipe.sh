@@ -476,6 +476,7 @@ recipe_test_run() {
   cd "$root" || return 1
   case "$suite" in
     phpunit)
+      moodle_phpunit_config "$@" || return 1
       vendor/bin/phpunit "$@" ;;
     behat)
       test_require_served
@@ -506,18 +507,55 @@ moodle_gate_plugin() {
   return 1
 }
 
+# O componente do plugin (local_foo, theme_bar), lido do version.php.
+moodle_component() {
+  sed -nE '/^[[:space:]]*\$plugin->component[[:space:]]*=/{s/^[^=]*=[[:space:]]*["'"'"']([a-z][a-z0-9_]*)["'"'"'].*/\1/p;q}' "$1/version.php" 2>/dev/null
+}
+
+# O PHPUnit só acha os *_test.php do Moodle pela suíte que o phpunit.xml
+# declara para cada plugin (<componente>_testsuite, com suffix="_test.php"):
+# dado um diretório, ele procura *Test.php, não acha nada e aprova.
 recipe_gate_args() {
-  local suite="$1" plugin
+  local suite="$1" plugin component
   plugin="$(moodle_gate_plugin "$2")" || {
     printf 'diga qual plugin checar: %s gate <nível> <caminho do plugin>\n' "$DEV" >&2
     return 1
   }
   case "$suite" in
-    phpunit) [[ -d "$plugin/tests" ]] || return 3
-             printf '%s\n' "$plugin/tests" ;;
-    behat)   [[ -d "$plugin/tests/behat" ]] || return 3
-             printf '%s\n' "$plugin/tests/behat" ;;
+    phpunit)
+      [[ -n "$(find "$plugin/tests" -name '*_test.php' -not -path "$plugin/tests/fixtures/*" \
+                 -not -path "$plugin/tests/classes/*" -print -quit 2>/dev/null)" ]] || return 3
+      component="$(moodle_component "$plugin")"
+      [[ -n "$component" ]] || {
+        printf 'o %s/version.php não declara $plugin->component\n' "${plugin#"$PROJECT_DIR"/}" >&2
+        return 1
+      }
+      printf '%s\n' --testsuite "${component}_testsuite" ;;
+    behat)
+      [[ -n "$(find "$plugin/tests/behat" -name '*.feature' -print -quit 2>/dev/null)" ]] || return 3
+      printf '%s\n' "$plugin/tests/behat" ;;
   esac
+}
+
+# A suíte de um plugin criado ou ganho de testes depois do preparo ainda não
+# está no phpunit.xml: o Moodle o refaz a partir do phpunit.xml.dist.
+moodle_phpunit_config() {
+  local name="" tool
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --testsuite)   name="${2:-}"; shift ;;
+      --testsuite=*) name="${1#--testsuite=}" ;;
+    esac
+    shift
+  done
+  [[ -n "$name" ]] || return 0
+  grep -qF "name=\"$name\"" phpunit.xml 2>/dev/null && return 0
+  tool="$(moodle_tool "$PROJECT_DIR" phpunit)" || return 1
+  printf '→ a suíte %s não está no phpunit.xml; refazendo-o\n' "$name"
+  php "$tool/cli/util.php" --buildconfig >/dev/null || return 1
+  grep -qF "name=\"$name\"" phpunit.xml && return 0
+  printf 'a suíte %s não existe no phpunit.xml: o plugin está instalado no Moodle?\n' "$name"
+  return 1
 }
 
 # O phpcs com o moodle-cs do próprio Moodle, se alguém o instalou ali; senão,

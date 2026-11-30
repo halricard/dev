@@ -9,7 +9,7 @@
 
 ### Moodle tests
 
-- `dev test phpunit [args]` runs PHPUnit from `app/`, so paths are relative to `app/`. Example: `dev test phpunit --filter=my_test` or `dev test phpunit public/local/myplugin/tests/my_test.php`. Unit tests live in the plugin's `tests/` directory, named `*_test.php`.
+- `dev test phpunit [args]` runs PHPUnit from `app/`, so paths are relative to `app/`. Example: `dev test phpunit --filter=my_test` or `dev test phpunit public/local/myplugin/tests/my_test.php`. Unit tests live in the plugin's `tests/` directory, named `*_test.php`. To run a whole plugin, use its suite: `dev test phpunit --testsuite local_myplugin_testsuite` (`<component>_testsuite`); passing the plugin's directory makes PHPUnit look for `*Test.php` and run nothing.
 - `dev test behat [args]` runs Behat acceptance tests in the dev Chrome against {{TEST_URL}}. Example: `dev test behat --tags=@local_myplugin`. Features live in the plugin's `tests/behat/*.feature` and should carry the plugin tag (for example `@local_myplugin`) and `@javascript` when they need a real browser.
 - After a version bump, a new plugin, or new Behat steps, run `dev test init phpunit` or `dev test init behat` before the suite.
 

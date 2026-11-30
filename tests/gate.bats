@@ -9,7 +9,7 @@ setup() {
   export DEV_HOME="$BATS_TEST_TMPDIR/sandbox"
   export DEV_CACHE="$BATS_TEST_TMPDIR/cache"
   export NO_COLOR=1
-  unset DEV_YES FAKE_UNIT_FAIL FAKE_LINT_RC FAKE_NO_LINT FAKE_NO_E2E
+  unset DEV_YES FAKE_UNIT_FAIL FAKE_UNIT_EMPTY FAKE_LINT_RC FAKE_NO_LINT FAKE_NO_E2E
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
   TEST_PROJECT="$BATS_TEST_TMPDIR/project"
   mkdir -p "$HOME" "$DEV_HOME/etc" "$TEST_PROJECT"
@@ -42,6 +42,10 @@ recipe_test_run() {
   printf 'run %s\n' "$*" >> "$PROJECT_DIR/.calls"
   case "$1" in
     unit)
+      if [[ -n "${FAKE_UNIT_EMPTY:-}" ]]; then
+        printf 'PHPUnit 11.5.56 by Sebastian Bergmann and contributors.\n\nNo tests executed!\n'
+        return 0
+      fi
       if [[ -n "${FAKE_UNIT_FAIL:-}" ]]; then
         for i in $(seq 1 60); do echo "linha de ruído $i"; done
         echo "FAILURES!"
@@ -151,6 +155,14 @@ feature_repo() {
   [[ "$output" == *"gate task passou"* ]]
 }
 
+@test "gate reprova a suíte que sai com sucesso sem executar teste" {
+  feature_repo
+  FAKE_UNIT_EMPTY=1 run dev_cmd gate task
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"unit unit: nenhum teste executado"* ]]
+  [[ "$output" == *"gate task falhou: unit unit"* ]]
+}
+
 @test "gate sem testes e2e no alvo informa e passa" {
   feature_repo
   FAKE_NO_E2E=1 run dev_cmd gate feature
@@ -229,18 +241,49 @@ feature_repo() {
   [ "$output" = "$(printf 'pint\nphpstan')" ]
 }
 
-@test "Moodle: o gate roda só o plugin e pede um quando não há" {
-  local plugin="$TEST_PROJECT/local/foo"
+@test "Moodle: o gate roda a suíte do plugin pelo componente e pede um plugin quando não há" {
+  local plugin="$TEST_PROJECT/theme/foo"
   mkdir -p "$plugin/tests/behat"
-  touch "$plugin/version.php" "$TEST_PROJECT/version.php"
+  printf '<?php\n$plugin->version = 2026010100;\n$plugin->component = '"'theme_foo'"'; // Nome completo.\n' > "$plugin/version.php"
+  touch "$plugin/tests/foo_test.php" "$plugin/tests/behat/foo.feature" "$TEST_PROJECT/version.php"
   run in_project 'load_project; load_recipe moodle; recipe_gate_args phpunit "'"$plugin"'"; recipe_gate_args behat "'"$plugin"'"'
   [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n%s' "$plugin/tests" "$plugin/tests/behat")" ]
+  [ "$output" = "$(printf -- '--testsuite\ntheme_foo_testsuite\n%s' "$plugin/tests/behat")" ]
   run in_project 'load_project; load_recipe moodle; recipe_gate_args phpunit "$PROJECT_DIR"'
   [ "$status" -ne 0 ]
   [[ "$output" == *"diga qual plugin checar"* ]]
   run in_project 'load_project; load_recipe moodle; TEST_CALLER_DIR="'"$plugin"'" recipe_gate_args phpunit "$PROJECT_DIR"'
-  [ "$output" = "$plugin/tests" ]
+  [ "$output" = "$(printf -- '--testsuite\ntheme_foo_testsuite')" ]
+}
+
+@test "Moodle: plugin sem *_test.php ou sem .feature não tem suíte; sem componente, o gate avisa" {
+  local plugin="$TEST_PROJECT/local/foo"
+  mkdir -p "$plugin/tests/behat" "$plugin/tests/fixtures"
+  touch "$plugin/version.php" "$plugin/tests/fixtures/data_test.php" "$plugin/tests/behat/behat_local_foo.php"
+  run in_project 'load_project; load_recipe moodle
+    recipe_gate_args phpunit "'"$plugin"'" || echo "rc=$?"
+    recipe_gate_args behat "'"$plugin"'" || echo "rc=$?"'
+  [ "$output" = "$(printf 'rc=3\nrc=3')" ]
+  touch "$plugin/tests/foo_test.php"
+  run in_project 'load_project; load_recipe moodle; recipe_gate_args phpunit "'"$plugin"'"'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"local/foo/version.php não declara \$plugin->component"* ]]
+}
+
+@test "Moodle: refaz o phpunit.xml quando a suíte do plugin falta nele" {
+  mkdir -p "$TEST_PROJECT/admin/tool/phpunit/cli"
+  printf '<testsuite name="local_foo_testsuite">\n' > "$TEST_PROJECT/phpunit.xml"
+  printf '#!/bin/sh\necho "php $*" >> "%s/.calls"\nprintf "<testsuite name=\\"theme_foo_testsuite\\">\\n" >> phpunit.xml\n' "$TEST_PROJECT" > "$STUBS_BIN/php"
+  chmod +x "$STUBS_BIN/php"
+  run in_project 'load_project; load_recipe moodle; moodle_phpunit_config --testsuite local_foo_testsuite --filter=x'
+  [ "$status" -eq 0 ]
+  [ ! -e "$TEST_PROJECT/.calls" ]
+  run in_project 'load_project; load_recipe moodle; moodle_phpunit_config --testsuite=theme_foo_testsuite'
+  [ "$status" -eq 0 ]
+  [[ "$(cat "$TEST_PROJECT/.calls")" == "php admin/tool/phpunit/cli/util.php --buildconfig" ]]
+  run in_project 'load_project; load_recipe moodle; moodle_phpunit_config --testsuite block_bar_testsuite'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"a suíte block_bar_testsuite não existe no phpunit.xml"* ]]
 }
 
 @test "WordPress: o gate usa o plugin com phpunit.xml e pula o e2e sem playwright.config" {
