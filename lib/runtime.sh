@@ -25,9 +25,11 @@ runtime_version() {
           php_runtime_known_version "$ver"
           return 0
         fi
+        # As séries que o dev fornece: a 8.5 é a padrão; a 8.4 é a mais alta
+        # que o Moodle aceita. Cada uma na última correção de segurança.
         case "$ver" in
-          8.4|8.4.*) printf '8.4.27\n' ;;
-          8.5|8.5.*) printf '%s\n' "${PHP_RUNTIME_VERSION:-8.5.12}" ;;
+          8.4|8.4.*) printf '8.4.28\n' ;;
+          8.5|8.5.*) printf '%s\n' "${PHP_RUNTIME_VERSION:-8.5.13}" ;;
           *)         printf '%s\n' "$ver" ;;
         esac
       else
@@ -36,6 +38,21 @@ runtime_version() {
       ;;
     nginx) printf '%s\n' "${NGINX_RUNTIME_VERSION:-}" ;;
   esac
+}
+
+# As séries do PHP que o dev fornece, uma por linha, da mais nova para a mais
+# antiga: as dos tarballs em runtimes/php/ e a do manifesto.
+php_supported_series() {
+  local candidate name
+  {
+    [[ -z "${PHP_RUNTIME_VERSION:-}" ]] || printf '%s\n' "${PHP_RUNTIME_VERSION%.*}"
+    for candidate in "$DEV_RUNTIMES_DIR"/php/php-*-linux-x86_64.tar.xz; do
+      [[ -f "$candidate" ]] || continue
+      name="${candidate##*/php-}"
+      name="${name%-linux-x86_64.tar.xz}"
+      printf '%s\n' "${name%.*}"
+    done
+  } | sort -u -r -V
 }
 
 runtime_file() {

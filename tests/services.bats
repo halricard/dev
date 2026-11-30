@@ -76,11 +76,11 @@ load helper
       if [[ "$*" == *"/exe" ]]; then return 1; fi
       command readlink "$@"
     }
-    bash -c "exec -a \"$DEV_RUNTIME/nginx/1.30.5/sbin/nginx\" sleep 2" &
+    bash -c "exec -a \"$DEV_RUNTIME/nginx/1.30.8/sbin/nginx\" sleep 2" &
     sub_pid=$!
     res="$(process_exe "$sub_pid")"
     kill "$sub_pid" 2>/dev/null || true
-    [[ "$res" == "$DEV_RUNTIME/nginx/1.30.5/sbin/nginx" ]]
+    [[ "$res" == "$DEV_RUNTIME/nginx/1.30.8/sbin/nginx" ]]
   '
   [[ "$status" -eq 0 ]]
 }
@@ -136,17 +136,17 @@ load helper
 @test "write_fpm_pools gera configuracao para multiplas versoes ativas de PHP" {
   run libraries '
     source "$DEV_ROOT/lib/config.sh"
-    config_set DEFAULT_PHP "8.5.12"
+    config_set DEFAULT_PHP "8.5.13"
     mkdir -p "$DEV_SITES" "$BATS_TEST_TMPDIR/moodle-site"
-    printf "PROJECT=\"moodle-site\"\nPHP=\"8.4.27\"\n" > "$BATS_TEST_TMPDIR/moodle-site/dev.conf"
+    printf "PROJECT=\"moodle-site\"\nPHP=\"8.4.28\"\n" > "$BATS_TEST_TMPDIR/moodle-site/dev.conf"
     printf "%s\n" "$BATS_TEST_TMPDIR/moodle-site" > "$DEV_SITES/moodle-site"
 
     write_fpm_pools
 
-    [ -f "$DEV_ETC/php/8.5.12/php-fpm.conf" ]
-    [ -f "$DEV_ETC/php/8.4.27/php-fpm.conf" ]
-    grep -q "php-8.5.12.sock" "$DEV_ETC/php/8.5.12/php-fpm.conf"
-    grep -q "php-8.4.27.sock" "$DEV_ETC/php/8.4.27/php-fpm.conf"
+    [ -f "$DEV_ETC/php/8.5.13/php-fpm.conf" ]
+    [ -f "$DEV_ETC/php/8.4.28/php-fpm.conf" ]
+    grep -q "php-8.5.13.sock" "$DEV_ETC/php/8.5.13/php-fpm.conf"
+    grep -q "php-8.4.28.sock" "$DEV_ETC/php/8.4.28/php-fpm.conf"
   '
   [[ "$status" -eq 0 ]]
 }
@@ -155,18 +155,18 @@ load helper
   run libraries '
     source "$DEV_ROOT/lib/services.sh"
     mkdir -p "$DEV_RUN"
-    echo "$$" > "$DEV_RUN/php-fpm-8.4.27.pid"
-    echo "$$" > "$DEV_RUN/php-fpm-8.5.12.pid"
-    touch "$DEV_RUN/php-8.4.27.sock" "$DEV_RUN/php-8.5.12.sock"
+    echo "$$" > "$DEV_RUN/php-fpm-8.4.28.pid"
+    echo "$$" > "$DEV_RUN/php-fpm-8.5.13.pid"
+    touch "$DEV_RUN/php-8.4.28.sock" "$DEV_RUN/php-8.5.13.sock"
     running() { return 0; }
     kill() { return 0; }
     cmd_stop
-    [ ! -f "$DEV_RUN/php-8.4.27.sock" ]
-    [ ! -f "$DEV_RUN/php-8.5.12.sock" ]
+    [ ! -f "$DEV_RUN/php-8.4.28.sock" ]
+    [ ! -f "$DEV_RUN/php-8.5.13.sock" ]
   '
   [[ "$status" -eq 0 ]]
-  [[ "$output" == *"php-fpm 8.4.27"* ]]
-  [[ "$output" == *"php-fpm 8.5.12"* ]]
+  [[ "$output" == *"php-fpm 8.4.28"* ]]
+  [[ "$output" == *"php-fpm 8.5.13"* ]]
 }
 
 

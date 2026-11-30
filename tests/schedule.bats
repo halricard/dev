@@ -16,7 +16,7 @@ setup() {
   export PATH="$STUBS_BIN:$PATH"
 
   source "$ROOT/lib/common.sh"
-  config_set DEFAULT_PHP "8.5.11"
+  config_set DEFAULT_PHP "8.5.13"
 }
 
 @test "cadence formata segundos, minutos e horas" {
@@ -59,11 +59,11 @@ EOF
 1 echo "tick"
 EOF
 
-  project_conf APP="" PHP="8.5.11" DOCROOT="." DATABASE=""
+  project_conf APP="" PHP="8.5.13" DOCROOT="." DATABASE=""
 
   libraries '
     source "$DEV_ROOT/lib/schedule.sh"
-    count="$(start_site_tasks "site-teste" "'"$TEST_PROJECT"'" "8.5.11" schedule)"
+    count="$(start_site_tasks "site-teste" "'"$TEST_PROJECT"'" "8.5.13" schedule)"
     [ "$count" -eq 1 ]
     [ -f "$DEV_RUN/schedule-site-teste-1.pid" ]
     pid="$(cat "$DEV_RUN/schedule-site-teste-1.pid")"

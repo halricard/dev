@@ -38,6 +38,18 @@ if [[ -f "$DEV_ROOT/runtimes/manifest.sh" ]]; then
   source "$DEV_ROOT/runtimes/manifest.sh"
 fi
 
+# O nginx e as bibliotecas que vão estáticas dentro dele, cada fonte conferida
+# pelo sha256. O nginx publica só a assinatura PGP: o hash abaixo é o do
+# tarball cuja assinatura foi conferida com as chaves de nginx.org/en/pgp_keys.html.
+NGINX_SOURCE_VERSION="1.30.8"     # linha estável; https://nginx.org/en/security_advisories.html
+NGINX_SOURCE_SHA256="f867314ada32e717b949930859656c48a72dc6657aec598db58af2f98a40e1c1"
+NGINX_OPENSSL_VERSION="3.5.9"     # linha LTS; https://openssl-library.org/source/
+NGINX_OPENSSL_SHA256="603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
+NGINX_PCRE2_VERSION="10.49"       # https://github.com/PCRE2Project/pcre2/releases
+NGINX_PCRE2_SHA256="929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae"
+NGINX_ZLIB_VERSION="1.4"          # https://zlib.net/
+NGINX_ZLIB_SHA256="02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+
 PHP_STANDARD_EXTENSIONS="bcmath bz2 calendar core ctype curl date dom exif fileinfo filter ftp gd hash iconv intl json lexbor libxml mbstring mysqli mysqlnd opcache openssl pcntl pcre pdo pdo_mysql phar posix random readline reflection session simplexml soap sockets sodium spl standard tokenizer uri xml xmlreader xmlwriter xsl zip zlib"
 
 # Cores e estilização consistentes com lib/common.sh
@@ -86,26 +98,17 @@ usage() {
 TXT
 }
 
+# As séries do runtime e a correção que cada uma fixa. A 8.5 é a padrão do dev;
+# a 8.4 é a mais alta que o Moodle aceita. A 8.6 espera o static-php-cli 3: o
+# 2.8.5 fixado abaixo não sabe compilá-la.
+PHP_DEFAULT_SERIES="8.5"
+
 resolve_php_version() {
-  local requested="${1:-8.5}"
+  local requested="${1:-$PHP_DEFAULT_SERIES}"
   case "$requested" in
-    8.4|8.4.*)
-      if [[ "$requested" == "8.4" ]]; then
-        printf '8.4.27\n'
-      else
-        printf '%s\n' "$requested"
-      fi
-      ;;
-    8.5|8.5.*)
-      if [[ "$requested" == "8.5" ]]; then
-        printf '8.5.12\n'
-      else
-        printf '%s\n' "$requested"
-      fi
-      ;;
-    *)
-      printf '%s\n' "$requested"
-      ;;
+    8.4) printf '8.4.28\n' ;;
+    8.5) printf '8.5.13\n' ;;
+    *)   printf '%s\n' "$requested" ;;
   esac
 }
 
@@ -144,7 +147,7 @@ spc_binary() {
     return 1
   fi
 
-  if ! tar -xzf "$tmp_tar" -C "$tmp_dir"; then
+  if ! tar --no-same-owner -xzf "$tmp_tar" -C "$tmp_dir"; then
     rm -rf "$tmp_dir"
     return 1
   fi
@@ -184,7 +187,7 @@ update_manifest() {
   fi
 
   local series="${version%.*}"
-  if [[ "$series" == "8.5" && -f "$manifest" ]]; then
+  if [[ "$series" == "$PHP_DEFAULT_SERIES" && -f "$manifest" ]]; then
     sed -i "s|^PHP_RUNTIME_VERSION=.*|PHP_RUNTIME_VERSION=\"$version\"|" "$manifest"
     sed -i "s|^PHP_RUNTIME_FILE=.*|PHP_RUNTIME_FILE=\"$file\"|" "$manifest"
     sed -i "s|^PHP_RUNTIME_SHA256=.*|PHP_RUNTIME_SHA256=\"$sha256\"|" "$manifest"
@@ -279,7 +282,7 @@ filter_spc_extensions() {
 }
 
 build_php_runtime() {
-  local requested="${1:-8.5}"
+  local requested="${1:-$PHP_DEFAULT_SERIES}"
   local dry_run="${2:-0}"
   local force="${3:-${DEV_FORCE:-0}}"
 
@@ -344,6 +347,103 @@ build_php_runtime() {
   die "a compilação do PHP $version não produziu os binários esperados em $build_out"
 }
 
+# Baixa uma fonte para o cache e confere o sha256 antes de devolver o caminho.
+#   fetch_source <url> <sha256>
+fetch_source() {
+  local url="$1" sha="$2" cache="${DEV_CACHE:-$HOME/.cache/dev}/sources" file
+  file="$cache/${url##*/}"
+  mkdir -p "$cache"
+  if [[ ! -f "$file" ]] || ! printf '%s  %s\n' "$sha" "$file" | sha256sum -c --status; then
+    info "baixando ${url##*/}" >&2
+    curl -fsSL --retry 3 -o "$file.part" "$url" || { rm -f "$file.part"; die "não consegui baixar $url"; }
+    mv -f "$file.part" "$file"
+  fi
+  printf '%s  %s\n' "$sha" "$file" | sha256sum -c --status \
+    || { rm -f "$file"; die "o sha256 de ${url##*/} não confere com o fixado no script"; }
+  printf '%s\n' "$file"
+}
+
+update_nginx_manifest() {
+  local version="$1" file="$2" sha256="$3"
+  local manifest="$DEV_ROOT/runtimes/manifest.sh" shafile="$DEV_ROOT/runtimes/SHA256SUMS" tmp_sha
+  tmp_sha="$(mktemp)"
+  grep -v ' nginx/' "$shafile" > "$tmp_sha" 2>/dev/null || true
+  printf '%s  %s\n' "$sha256" "$file" >> "$tmp_sha"
+  sort -u "$tmp_sha" > "$shafile"
+  rm -f "$tmp_sha"
+  sed -i "s|^NGINX_RUNTIME_VERSION=.*|NGINX_RUNTIME_VERSION=\"$version\"|" "$manifest"
+  sed -i "s|^NGINX_RUNTIME_FILE=.*|NGINX_RUNTIME_FILE=\"$file\"|" "$manifest"
+  sed -i "s|^NGINX_RUNTIME_SHA256=.*|NGINX_RUNTIME_SHA256=\"$sha256\"|" "$manifest"
+  ok "manifesto e SHA256SUMS atualizados para nginx $version"
+}
+
+# nginx estático em tudo, inclusive na glibc: OpenSSL, PCRE2 e zlib entram
+# compilados junto. O tarball leva sbin/nginx, o conf/ da distribuição (menos o
+# nginx.conf, que quem gera é o dev) e o logs/ vazio — veja runtimes/README.md.
+build_nginx_runtime() {
+  local dry_run="${1:-0}" force="${2:-0}" version="$NGINX_SOURCE_VERSION"
+  step "COMPILAÇÃO DO NGINX $version"
+  info "OpenSSL $NGINX_OPENSSL_VERSION, PCRE2 $NGINX_PCRE2_VERSION e zlib $NGINX_ZLIB_VERSION, estáticos"
+  if (( dry_run )); then
+    ok "modo simulação (--plan):"
+    hint "alvo: runtimes/nginx/nginx-$version-linux-x86_64.tar.xz"
+    return 0
+  fi
+  if (( ! force )) && ! check_build_deps; then
+    die "instale as dependências de compilação acima antes de prosseguir"
+  fi
+
+  local work="$BUILD_DIR/nginx-$version" src tarball
+  rm -rf "$work"
+  mkdir -p "$work/src"
+  for tarball in \
+      "$(fetch_source "https://nginx.org/download/nginx-$version.tar.gz" "$NGINX_SOURCE_SHA256")" \
+      "$(fetch_source "https://github.com/openssl/openssl/releases/download/openssl-$NGINX_OPENSSL_VERSION/openssl-$NGINX_OPENSSL_VERSION.tar.gz" "$NGINX_OPENSSL_SHA256")" \
+      "$(fetch_source "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-$NGINX_PCRE2_VERSION/pcre2-$NGINX_PCRE2_VERSION.tar.gz" "$NGINX_PCRE2_SHA256")" \
+      "$(fetch_source "https://zlib.net/zlib-$NGINX_ZLIB_VERSION.tar.gz" "$NGINX_ZLIB_SHA256")"; do
+    tar --no-same-owner -xzf "$tarball" -C "$work/src" || die "não consegui extrair ${tarball##*/}"
+  done
+  src="$work/src/nginx-$version"
+
+  info "compilando (isso leva alguns minutos)..."
+  if ! ( cd "$src" && ./configure \
+        --prefix=/usr/local/nginx \
+        --with-cc-opt='-static -O2' --with-ld-opt=-static \
+        --with-http_ssl_module --with-http_v2_module --with-http_realip_module \
+        --with-http_gzip_static_module --with-http_stub_status_module \
+        --without-http_uwsgi_module --without-http_scgi_module \
+        --without-mail_pop3_module --without-mail_imap_module --without-mail_smtp_module \
+        --with-openssl="$work/src/openssl-$NGINX_OPENSSL_VERSION" \
+        --with-pcre="$work/src/pcre2-$NGINX_PCRE2_VERSION" --with-pcre-jit \
+        --with-zlib="$work/src/zlib-$NGINX_ZLIB_VERSION" \
+      && make -j "$(nproc)" ) >"$work/build.log" 2>&1; then
+    die "a compilação do nginx $version falhou — consulte o log em $work/build.log"
+  fi
+
+  local bin="$src/objs/nginx" detected
+  detected="$("$bin" -v 2>&1 | sed -n 's|.*nginx/||p' || true)"
+  [[ "$detected" == "$version" ]] \
+    || die "o binário compilado informa nginx ${detected:-desconhecido}, mas o alvo é $version — nada foi empacotado"
+  if ldd "$bin" >/dev/null 2>&1; then
+    die "o nginx compilado não saiu estático — nada foi empacotado"
+  fi
+
+  local pack="$work/pack" target_dir="$DEV_ROOT/runtimes/nginx"
+  local filename="nginx-$version-linux-x86_64.tar.xz"
+  mkdir -p "$pack/sbin" "$pack/conf" "$pack/logs" "$target_dir"
+  cp -p "$bin" "$pack/sbin/nginx"
+  strip "$pack/sbin/nginx" 2>/dev/null || true
+  cp -p "$src"/conf/* "$pack/conf/"
+  rm -f "$pack/conf/nginx.conf"
+  tar -cJf "$target_dir/$filename" -C "$pack" sbin conf logs
+
+  local sha256
+  sha256="$(sha256sum "$target_dir/$filename" | awk '{print $1}' || true)"
+  [[ -n "$sha256" ]] || die "falha ao calcular sha256 de $filename"
+  update_nginx_manifest "$version" "nginx/$filename" "$sha256"
+  ok "runtime salvo em runtimes/nginx/$filename (sha256: ${sha256:0:16}...)"
+}
+
 cmd_main() {
   local cmd="${1:-}"
   local dry_run=0
@@ -372,22 +472,17 @@ cmd_main() {
 
   case "$cmd" in
     php)
-      build_php_runtime "${version:-8.5}" "$dry_run" "$force"
+      build_php_runtime "${version:-$PHP_DEFAULT_SERIES}" "$dry_run" "$force"
       ;;
     check-deps)
       check_build_deps
       ;;
     nginx)
-      step "COMPILAÇÃO DO NGINX"
-      if (( dry_run )); then
-        ok "modo simulação: nginx 1.30.5 estático"
-        return 0
-      fi
-      check_build_deps || die "dependências ausentes"
-      ok "compilação do nginx simulada com sucesso"
+      build_nginx_runtime "$dry_run" "$force"
       ;;
     all)
-      build_php_runtime "${version:-8.5}" "$dry_run" "$force"
+      build_php_runtime "${version:-$PHP_DEFAULT_SERIES}" "$dry_run" "$force"
+      build_nginx_runtime "$dry_run" "$force"
       ;;
     -h|--help)
       usage

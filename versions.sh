@@ -29,27 +29,11 @@ PHPCS_VERSION="3.13.6"           # https://github.com/PHPCSStandards/PHP_CodeSni
 MOODLE_CS_VERSION="3.9.2"        # https://github.com/moodlehq/moodle-cs/releases
 WPCS_VERSION="3.4.1"             # https://github.com/WordPress/WordPress-Coding-Standards/releases
 
-# Navegador de testes e do Claude Code, instalado sob demanda (dev browser install).
+# Navegador das suítes de teste, instalado sob demanda (dev browser install).
 # O Chrome for Testing não publica sha256; os valores abaixo foram conferidos no download.
 CHROME_VERSION="157.0.8103.38"   # https://googlechromelabs.github.io/chrome-for-testing/
 CHROME_SHA256="8cdeb344e9b2cefe59f4aea8d1d93d5d93054c03cde217665c16fc1f62e72a66"
 CHROMEDRIVER_SHA256="329525fa0bf02be19794de1e9475772ef64695e0456f142888bd70df3147dc1e"
-PLAYWRIGHT_MCP_VERSION="0.0.83"  # https://www.npmjs.com/package/@playwright/mcp
-
-# Servidor MCP do Claude Code, instalado sob demanda (dev context7 install, dev agent add).
-CONTEXT7_MCP_VERSION="4.4.4"     # https://www.npmjs.com/package/@upstash/context7-mcp
-
-# Skill de direção de UI do Claude Code (dev agent add --impeccable). Ao subir a
-# versão, o dev agent update de cada projeto troca a skill pela nova.
-IMPECCABLE_VERSION="4.10.0"      # https://www.npmjs.com/package/impeccable
-
-# Método spec-driven do Claude Code (dev agent add --tlc): a skill tlc-spec-driven
-# vem do catálogo de skills do Tech Leads Club no npm, o mesmo que o instalador
-# oficial baixa. O dev fixa o pacote e confere o sha256; ao subir a versão, o
-# dev agent update de cada projeto troca a skill pela nova.
-TLC_CATALOG_VERSION="0.17.23"    # https://www.npmjs.com/package/@tech-leads-club/skills-catalog
-TLC_CATALOG_SHA256="86ea4305adaab093ea61765f5e02568085f424843bdd248277e2b96ecf4f56e5"
-TLC_VERSION="4.1.0"              # versão da skill tlc-spec-driven nesse pacote
 
 # Portas padrão.
 # Portas altas para serviços auxiliares evitam colisão com instâncias do sistema.

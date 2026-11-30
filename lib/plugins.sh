@@ -148,9 +148,6 @@ plugin_update() {
     updated=$(( updated + 1 ))
   done
   (( ${#names[@]} > 0 )) || info "nenhum plugin instalado"
-  if (( updated > 0 )); then
-    hint "projetos com skill de agente: $DEV agent update   regenera com as notas novas"
-  fi
   blank
 }
 

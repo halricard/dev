@@ -16,17 +16,17 @@ setup() {
   export PATH="$STUBS_BIN:$PATH"
 
   # Mock PHP runtime
-  local php_bin_dir="$DEV_HOME/runtime/php/8.5.11/bin"
-  mkdir -p "$php_bin_dir" "$DEV_HOME/runtime/php/8.5.11/sbin"
+  local php_bin_dir="$DEV_HOME/runtime/php/8.5.13/bin"
+  mkdir -p "$php_bin_dir" "$DEV_HOME/runtime/php/8.5.13/sbin"
   cat > "$php_bin_dir/php" << 'EOF'
 #!/bin/sh
-echo "PHP 8.5.11 mock"
+echo "PHP 8.5.13 mock"
 EOF
   chmod +x "$php_bin_dir/php"
-  touch "$DEV_HOME/runtime/php/8.5.11/.installed"
+  touch "$DEV_HOME/runtime/php/8.5.13/.installed"
 
   source "$ROOT/lib/common.sh"
-  config_set DEFAULT_PHP "8.5.11"
+  config_set DEFAULT_PHP "8.5.13"
 }
 
 @test "dev exec fora de projeto falha com aviso de dev.conf" {
@@ -41,7 +41,7 @@ EOF
 
 @test "dev exec sem comando informa uso correto" {
   cd "$TEST_PROJECT"
-  project_conf PHP="8.5.11" DATABASE="testdb"
+  project_conf PHP="8.5.13" DATABASE="testdb"
   run dev_cmd exec
   [ "$status" -ne 0 ]
   [[ "$output" == *"uso: dev exec <comando…>"* ]]
@@ -49,28 +49,28 @@ EOF
 
 @test "dev exec injeta PATH isolado, DATABASE_URL e PHP_INI_SCAN_DIR no comando" {
   cd "$TEST_PROJECT"
-  project_conf PHP="8.5.11" DATABASE="testdb"
+  project_conf PHP="8.5.13" DATABASE="testdb"
 
   run dev_cmd exec env
   [ "$status" -eq 0 ]
   [[ "$output" == *"DATABASE_URL=mysql://"*"/testdb"* ]]
-  [[ "$output" == *"PHP_INI_SCAN_DIR="*"/php/8.5.11/conf.d"* ]]
-  [[ "$output" == *"PATH="*"/runtime/php/8.5.11/bin:"* ]]
+  [[ "$output" == *"PHP_INI_SCAN_DIR="*"/php/8.5.13/conf.d"* ]]
+  [[ "$output" == *"PATH="*"/runtime/php/8.5.13/bin:"* ]]
   [ -x "$DEV_HOME/bin/composer" ]
 }
 
 @test "dev exec roda binário mock do PHP do projeto" {
   cd "$TEST_PROJECT"
-  project_conf PHP="8.5.11" DATABASE="testdb"
+  project_conf PHP="8.5.13" DATABASE="testdb"
 
   run dev_cmd exec php -v
   [ "$status" -eq 0 ]
-  [[ "$output" == *"PHP 8.5.11 mock"* ]]
+  [[ "$output" == *"PHP 8.5.13 mock"* ]]
 }
 
 @test "dev shell executa SHELL com ambiente do projeto" {
   cd "$TEST_PROJECT"
-  project_conf PHP="8.5.11" DATABASE="shelldb"
+  project_conf PHP="8.5.13" DATABASE="shelldb"
 
   run bash -c "export SHELL=/bin/sh; printf 'echo OK=\$DATABASE_URL\nexit\n' | \"$ROOT/dev\" shell"
   [ "$status" -eq 0 ]
@@ -80,7 +80,7 @@ EOF
 
 @test "dev exec exporta DEV_RUNTIME para os atalhos de ~/.dev/bin" {
   cd "$TEST_PROJECT"
-  project_conf PHP="8.5.11"
+  project_conf PHP="8.5.13"
   run dev_cmd exec bash -c 'echo "runtime=$DEV_RUNTIME"'
   [ "$status" -eq 0 ]
   [[ "$output" == *"runtime=$DEV_HOME/runtime"* ]]

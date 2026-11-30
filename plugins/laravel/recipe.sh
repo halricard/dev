@@ -5,13 +5,6 @@ recipe_title() { printf 'Laravel\n'; }
 
 recipe_docroot() { printf 'public\n'; }
 
-# Versão do framework instalado, lida do vendor (sem rodar PHP).
-recipe_version() {
-  local file="$1/vendor/laravel/framework/src/Illuminate/Foundation/Application.php"
-  [[ -f "$file" ]] || return 1
-  sed -n "/const VERSION = '/{s/.*const VERSION = '\([^']*\)'.*/\1/p;q;}" "$file"
-}
-
 # O Laravel não ganha chave no dev.conf: quem fixa a versão é o composer.lock,
 # que o composer install do dev up respeita.
 recipe_pin() {
@@ -252,36 +245,7 @@ recipe_test_run() {
   esac
 }
 
-# ------------------------------------------------------------ lint e gate
-# Pest e PHPUnit são unitários; os testes de navegador do Pest, o e2e.
-recipe_test_kind() {
-  case "$1" in
-    browser) printf 'e2e\n' ;;
-    *)       printf 'unit\n' ;;
-  esac
-}
-
-# A suíte unitária roda tests/Unit e tests/Feature, para não levar junto os
-# testes de navegador; um alvo dado restringe a ele.
-recipe_gate_args() {
-  local suite="$1" target="$2" dir found=0
-  case "$suite" in
-    browser)
-      [[ -d "$PROJECT_DIR/tests/Browser" ]] || return 3 ;;
-    *)
-      if [[ "$target" != "$PROJECT_DIR" ]]; then
-        printf '%s\n' "$target"
-        return 0
-      fi
-      for dir in tests/Unit tests/Feature; do
-        [[ -d "$PROJECT_DIR/$dir" ]] || continue
-        printf '%s\n' "$dir"
-        found=1
-      done
-      (( found )) || return 3 ;;
-  esac
-}
-
+# ------------------------------------------------------------ lint
 laravel_phpstan_config() {
   local file
   for file in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do

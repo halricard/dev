@@ -139,6 +139,13 @@ ensure_php() {
   if [[ -x "$DEV_RUNTIME/php/$found/bin/php" ]]; then
     # Versão exata no dev.conf é escolha do projeto. Série acompanha o tarball
     # fixado: é assim que a correção de segurança chega a quem já tem aquele PHP.
+    local supported=""
+    declare -F php_supported_series >/dev/null && supported="$(php_supported_series | tr '\n' ' ' || true)"
+    if [[ "$series" != *.*.* && -n "$supported" && " $supported" != *" $series "* ]]; then
+      warn "o dev não fornece mais o PHP $series — o projeto segue com o $found, sem correções de segurança"
+      hint "troque PHP=\"$series\" no dev.conf por uma série fornecida: ${supported% }"
+      return 0
+    fi
     [[ "$series" != *.*.* && -f "$local_tarball" ]] || return 0
     runtime_installed php "$series" && return 0
     install_runtime php "$series" && return 0
@@ -323,7 +330,6 @@ cmd_new() {
     recipe_next_steps "$dir" "$name"
   fi
   database_credentials "$database"
-  hint "prepare o Claude Code com: cd $name && $DEV agent add   (--all traz todas as ferramentas)"
   blank
   cmd_open "$name" || true
 }

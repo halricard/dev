@@ -84,11 +84,10 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <h2>1. Visão Geral e Arquitetura</h2>
   <p>O <code>dev</code> foi projetado para alta velocidade, determinismo e simplicidade operacional:</p>
   <ul>
-    <li><b>Core Principal</b>: Instala PHP 8.5 estático, Nginx 1.30 estático, MySQL 8.4 LTS, Node.js LTS, Composer, Mailpit, Adminer e autoridade local mkcert.</li>
+    <li><b>Core Principal</b>: Instala PHP 8.5 estático (e o 8.4, sob demanda, para o Moodle), Nginx 1.30 estático, MySQL 8.4 LTS, Node.js LTS, Composer, Mailpit, Adminer e autoridade local mkcert.</li>
     <li><b>Arquitetura de Plugins</b>: Aplicações pesadas (WordPress, Laravel, Moodle) não poluem o core. Instale incrementalmente apenas o que você precisa.</li>
     <li><b>Sem Docker nem systemd</b>: Inicialização instantânea em segundos, baixo consumo de memória e supervisão inteligente de portas.</li>
-    <li><b>Testes e portão de qualidade</b>: As suítes oficiais de cada aplicação (<code>dev test</code>), os linters do projeto (<code>dev lint</code>) e um portão por tarefa, fase e feature (<code>dev gate</code>), com saída curta.</li>
-    <li><b>Pronto para o Claude Code</b>: Skill do dev, permissões dos comandos e o método spec-driven TLC com um subagente e um modelo por fase (<code>dev agent add</code>).</li>
+    <li><b>Testes e lint</b>: As suítes oficiais de cada aplicação (<code>dev test</code>) e os linters do projeto (<code>dev lint</code>), com saída curta.</li>
   </ul>
 </section>
 
@@ -97,8 +96,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p class="scope machine">na máquina</p>
   <div class="term"><span class="pr">$</span> <span class="in">./dev install</span>
 <span class="out">  ▸ COMPONENTES DO CORE
-  ✔  PHP 8.5.12
-  ✔  nginx 1.30.5
+  ✔  PHP 8.5.13
+  ✔  nginx 1.30.8
   ✔  MySQL 8.4.9
   ✔  Node.js LTS
   ✔  Composer, Mailpit, Adminer e mkcert
@@ -118,6 +117,15 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev autostart</code></td><td>Configura inicialização automática no boot (<code>on</code>, <code>off</code>, <code>status</code>)</td></tr>
     <tr><td><code>dev uninstall</code></td><td>Desinstala completamente o sandbox do dev</td></tr>
   </table>
+
+  <h3>Versões do PHP</h3>
+  <p>O dev fornece duas séries do PHP, cada uma na última correção de segurança. O <code>PHP=</code> do <code>dev.conf</code> guarda a série, e o <code>dev install</code> e o <code>dev up</code> trazem a correção nova quando o tarball fixado muda.</p>
+  <table>
+    <tr><th>Série</th><th>Versão</th><th>Quem usa</th></tr>
+    <tr><td>8.5</td><td>8.5.13</td><td>Padrão do dev: WordPress, Laravel e projetos sem aplicação</td></tr>
+    <tr><td>8.4</td><td>8.4.28</td><td>Moodle 5.3, que aceita do 8.3 ao 8.4; instalada no primeiro projeto que pede</td></tr>
+  </table>
+  <p>Um projeto com uma série que o dev não fornece mais (como a 8.3) segue com o PHP que já estava na máquina, sem correções de segurança, e o <code>dev up</code> avisa para trocar o <code>PHP=</code>.</p>
 </section>
 
 <section id="plugins">
@@ -135,7 +143,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   ✔  wordpress  já está em dia</span>
 <span class="pr">$</span> <span class="in">dev plugin remove laravel</span>
 <span class="out">  ✔  plugin "laravel" removido com sucesso</span></div>
-  <p>O <code>dev plugin update</code> traz a versão atual da receita e das notas do agente para um plugin já instalado, sem tocar nos projetos. Depois dele, <code>dev agent update</code> regenera a skill com as notas novas. O <code>dev lint</code> e o <code>dev gate</code> usam funções novas das receitas: com um plugin instalado antes delas, os dois param e pedem o <code>dev plugin update</code>.</p>
+  <p>O <code>dev plugin update</code> traz a versão atual da receita para um plugin já instalado, sem tocar nos projetos. O <code>dev lint</code> usa funções novas das receitas: com um plugin instalado antes delas, ele para e pede o <code>dev plugin update</code>.</p>
 </section>
 
 <section id="fluxo-moodle">
@@ -236,147 +244,20 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 <span class="pr">$</span> <span class="in">dev test user --no-admin</span>
 <span class="pr">$</span> <span class="in">dev test user --remove</span></div>
 
-  <h3>Lint e portão de qualidade</h3>
+  <h3>Lint</h3>
   <p>O <code>dev lint</code> roda o linter de cada aplicação: o Pint e o PHPStan (com <code>phpstan.neon</code>) no Laravel, o PHP_CodeSniffer com o WPCS no WordPress e o moodle-cs no Moodle. Avisos aparecem, mas só erros reprovam. O <code>--fix</code> corrige o que o phpcbf ou o Pint sabem corrigir.</p>
-  <p>O Moodle e o WordPress não trazem um linter no <code>composer.json</code> do núcleo, e o dev não mexe nele. Na primeira vez que o <code>dev lint</code> ou o <code>dev gate</code> precisa, o dev instala o padrão da aplicação com o PHP_CodeSniffer em <code>~/.dev/runtime/lint</code>, na versão fixada em <code>versions.sh</code>. Isso vale para qualquer projeto, inclusive os já criados, e acontece uma vez por máquina. Um projeto que traz o próprio <code>phpcs</code> usa o dele, e um <code>phpcs.xml</code> no plugin, no tema ou na raiz do WordPress manda nas regras. No Laravel, o Pint vem no esqueleto e entra com o <code>composer install</code>.</p>
-  <p>O <code>dev gate</code> junta lint e testes num portão para cada nível de trabalho. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão:</p>
-  <table>
-    <tr><th>Nível</th><th>Quando</th><th>O que roda</th></tr>
-    <tr><td><code>dev gate task</code></td><td>a cada tarefa</td><td>Lint dos arquivos ainda fora de um commit e testes unitários; <code>--filter</code> restringe os testes</td></tr>
-    <tr><td><code>dev gate phase</code></td><td>no fim de cada fase</td><td>Lint do que mudou desde que o ramo saiu do principal (<code>--base</code> troca o ramo) e a suíte unitária inteira</td></tr>
-    <tr><td><code>dev gate feature</code></td><td>uma vez, na entrega</td><td>O mesmo da fase e o e2e completo (<code>browser</code>, <code>e2e</code> ou <code>behat</code>); o e2e só roda com o resto verde</td></tr>
-  </table>
-  <p>O alvo é o diretório de um plugin ou tema. No WordPress, ele indica o <code>phpunit.xml</code> e o <code>playwright.config</code> que valem. No Moodle, ele é obrigatório, porque as suítes inteiras levam horas: o gate roda só os testes do plugin, e sem alvo usa o plugin de onde você chamou o comando.</p>
+  <p>O Moodle e o WordPress não trazem um linter no <code>composer.json</code> do núcleo, e o dev não mexe nele. Na primeira vez que o <code>dev lint</code> precisa, o dev instala o padrão da aplicação com o PHP_CodeSniffer em <code>~/.dev/runtime/lint</code>, na versão fixada em <code>versions.sh</code>. Isso vale para qualquer projeto, inclusive os já criados, e acontece uma vez por máquina. Um projeto que traz o próprio <code>phpcs</code> usa o dele, e um <code>phpcs.xml</code> no plugin, no tema ou na raiz do WordPress manda nas regras. No Laravel, o Pint vem no esqueleto e entra com o <code>composer install</code>.</p>
   <p class="scope project">no diretório do projeto</p>
-  <div class="term"><span class="pr">$</span> <span class="in">dev gate task public/local/meuplugin --filter=meu_teste</span>
-<span class="out">  GATE task  meu-ead
-  ✔  lint phpcs  (2 arquivo(s) alterado(s))
-  ✔  unit phpunit  OK (12 tests, 30 assertions)
-
-  ✔  gate task passou</span>
-<span class="pr">$</span> <span class="in">dev gate feature public/local/meuplugin</span>
-<span class="pr">$</span> <span class="in">dev lint --changed</span>
+  <div class="term"><span class="pr">$</span> <span class="in">dev lint --changed</span>
 <span class="pr">$</span> <span class="in">dev lint public/theme/meutema --fix</span>
 <span class="out">  •  instalando o moodle-cs 3.9.2 com o PHP_CodeSniffer 3.13.6 (uma vez por máquina)
   ✔  lint phpcs --fix  (public/theme/meutema)</span></div>
-  <p>A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas da ferramenta. O relatório completo fica em <code>~/.dev/gate/&lt;projeto&gt;/</code>. É o que o Claude Code roda em cada tarefa e fase do TLC, e a saída curta poupa o contexto dele.</p>
-</section>
-
-<section id="agentes">
-  <h2>8. Claude Code: Skill e Ferramentas</h2>
-  <p>O <code>dev agent add</code> gera a skill do dev para o Claude Code, em <code>.claude/skills/dev/SKILL.md</code>. Ela ensina o Claude Code a rodar tudo pelo <code>dev</code>, a usar o <code>dev test</code> e o <code>dev gate</code> e a testar no navegador com o usuário temporário, nunca com o administrador real. Cada ferramenta é opcional e entra por uma flag com o nome dela:</p>
-  <table>
-    <tr><th>Flag</th><th>O que entra no projeto</th><th>Fases em que o Claude Code a usa</th></tr>
-    <tr><td><code>--playwright</code></td><td>Servidor <code>dev-playwright</code>: Playwright MCP em versão fixada, com o Chrome do dev, sem janela e sem perfil em disco</td><td>verificar</td></tr>
-    <tr><td><code>--context7</code></td><td>Servidor <code>dev-context7</code>: Context7 MCP em versão fixada, com a documentação da versão instalada da aplicação</td><td>contexto, desenhar, executar</td></tr>
-    <tr><td><code>--impeccable</code></td><td>Skill de direção de UI, pelo instalador oficial, na versão fixada em <code>versions.sh</code></td><td>desenhar e verificar, só com interface</td></tr>
-    <tr><td><code>--tlc</code></td><td>Método spec-driven TLC na versão fixada em <code>versions.sh</code>, um subagente por fase em <code>.claude/agents/</code> e um bloco marcado no <code>CLAUDE.md</code></td><td>conduz as fases</td></tr>
-    <tr><td><code>--all</code></td><td>Todas as ferramentas e o TLC</td><td></td></tr>
-  </table>
-  <p class="scope project">no diretório do projeto</p>
-  <div class="term"><span class="pr">$</span> <span class="in">dev agent add --all</span>
-<span class="out">
-  FERRAMENTAS DO CLAUDE CODE
-  ✔  Chrome for Testing 157.0.8103.38  com chromedriver
-  ✔  Playwright MCP 0.0.83
-  ✔  Playwright  .mcp.json  servidor dev-playwright
-  ✔  Context7 MCP 4.4.4
-  ✔  Context7  .mcp.json  servidor dev-context7
-  •  instalando o impeccable 4.10.0 (instalador oficial, versão fixada pelo dev)
-  ✔  impeccable  .claude/skills/impeccable
-  •  instalando o TLC Spec-Driven 4.1.0 (catálogo do Tech Leads Club 0.17.23, versão fixada pelo dev)
-  ✔  TLC Spec-Driven  .claude/skills/tlc-spec-driven
-
-  SKILL DO DEV PARA O CLAUDE CODE
-  ✔  skill  .claude/skills/dev/SKILL.md
-  ✔  subagentes  .claude/agents/  dev-planner dev-scout dev-screens dev-scribe dev-verifier dev-worker-deep dev-worker-plus dev-worker
-  ✔  .claude/settings.json  permissões dos comandos do dev e sessão principal no Opus, esforço alto
-  ✔  CLAUDE.md  bloco do TLC Spec-Driven
-
-  PARA TERMINAR A CONFIGURAÇÃO
-  •  Context7 (opcional): sem chave, a documentação vem com limites de uso menores
-  →  crie uma chave em https://context7.com/dashboard e grave com: dev agent key context7
-  •  impeccable: na primeira tela, o Claude Code roda /impeccable init e pergunta sobre o produto
-  →  para adiantar, rode /impeccable init no Claude Code (gera o PRODUCT.md)
-  ✔  Playwright: pronto; o navegador só alcança https://meu-ead.localhost, https://test.meu-ead.localhost e o Mailpit</span>
-<span class="pr">$</span> <span class="in">dev agent list</span>
-<span class="pr">$</span> <span class="in">dev agent update</span>
-<span class="pr">$</span> <span class="in">dev agent remove</span></div>
-  <p>No final, a seção "PARA TERMINAR A CONFIGURAÇÃO" mostra o que depende de você: a chave opcional do Context7 e o <code>/impeccable init</code>, que o próprio Claude Code roda na primeira tela se você não o adiantar.</p>
-  <p>A skill descreve só as ferramentas presentes no projeto, cada uma com as fases em que entra: contexto, especificar, desenhar, tarefas, executar, verificar e entregar. Ela traz também as notas de UI da aplicação, que o impeccable segue para a tela parecer parte do Moodle, do WordPress ou do Laravel. O dev detecta as ferramentas no <code>.mcp.json</code> e em <code>.claude/skills</code>, então o <code>dev agent update</code> acompanha o que foi instalado ou tirado depois.</p>
-
-  <h3>Permissões</h3>
-  <p>O <code>dev agent add</code> grava no <code>.claude/settings.json</code> do projeto as permissões dos comandos do dev, preservando as que já estavam lá:</p>
-  <table>
-    <tr><th>Regra</th><th>Comandos</th><th>Por quê</th></tr>
-    <tr><td>liberados</td><td><code>dev gate</code>, <code>dev lint</code>, <code>dev test</code>, <code>dev logs</code>, <code>dev status</code>, <code>dev snapshot</code>, <code>dev snapshots</code>, <code>dev schedule</code>, <code>dev worker</code>, <code>dev agent list</code></td><td>só leem, testam ou guardam um ponto de volta</td></tr>
-    <tr><td>negados</td><td><code>dev destroy</code>, <code>dev db import</code>, <code>dev passwd</code>, <code>dev uninstall</code></td><td>apagam dados ou trocam a senha real</td></tr>
-    <tr><td>negados</td><td><code>php</code>, <code>composer</code>, <code>mysql</code>, <code>wp</code> chamados direto</td><td>no projeto, eles só existem pelo <code>dev exec</code></td></tr>
-    <tr><td>pedem aprovação</td><td><code>dev exec</code>, <code>dev db query</code> e o resto</td><td>liberá-los liberaria qualquer comando ou SQL</td></tr>
-  </table>
-  <p>As permissões que você aprova no Claude Code vão para o <code>.claude/settings.local.json</code>, que é pessoal e fica fora do git.</p>
-
-  <h3>Navegador (Playwright)</h3>
-  <p>O navegador só alcança <code>https://&lt;projeto&gt;.localhost</code>, <code>https://test.&lt;projeto&gt;.localhost</code> e o Mailpit. O Playwright avisa que essa lista não é uma barreira de segurança, então trate-a como proteção contra engano, não contra código malicioso. O <code>dev browser remove</code> apaga o Chrome e o Playwright MCP da máquina.</p>
-
-  <h3>Documentação atualizada (Context7)</h3>
-  <p>A skill passa a dizer a versão instalada da aplicação e os IDs do Context7 que valem para ela, para que o Claude Code consulte a documentação daquela versão antes de escrever código.</p>
-  <p class="scope machine">na máquina</p>
-  <div class="term"><span class="pr">$</span> <span class="in">dev agent key context7</span>
-<span class="out">  ?  chave de API do Context7 (não aparece ao digitar):
-  ✔  aceita pelo Context7
-  ✔  gravada em ~/.dev/config  ctx7sk-…a1b2</span>
-<span class="pr">$</span> <span class="in">dev agent key</span>
-<span class="out">  CHAVES DAS FERRAMENTAS
-  ✔  context7     ctx7sk-…a1b2  em ~/.dev/config</span></div>
-  <table>
-    <tr><th>Aplicação</th><th>IDs do Context7 na skill</th></tr>
-    <tr><td>Laravel</td><td><code>/laravel/docs/&lt;major&gt;.x</code>, <code>/laravel/framework</code>, <code>/pestphp/docs</code></td></tr>
-    <tr><td>WordPress</td><td>Referência de funções, hooks e classes, Plugin e Theme Handbooks, <code>/wordpress/gutenberg</code>, <code>/wp-cli/handbook</code></td></tr>
-    <tr><td>Moodle</td><td><code>/websites/moodledev_io</code>, <code>/moodle/devdocs</code>, <code>/moodle/moodle</code></td></tr>
-  </table>
-  <p>A chave fica em <code>~/.dev/config</code> (permissão 600), ou na variável <code>CONTEXT7_API_KEY</code>, que tem precedência. O servidor do projeto só chama <code>dev context7 mcp</code>, que entrega a chave por variável de ambiente: ela não vai para o projeto, para o git nem para a linha de comando. Sem chave, o Context7 funciona com limites de uso menores. O <code>dev agent key context7 --remove</code> a apaga.</p>
-
-  <h3>Repositório: gh</h3>
-  <p>Issues e pull requests ficam com o <code>gh</code>, que o Claude Code usa sem gastar contexto com um servidor MCP: rode <code>gh auth login</code> uma vez por máquina. No contexto, o Claude Code lê a issue com <code>gh issue view</code>; na entrega, abre o pull request com <code>gh pr create</code> e lê a revisão com <code>gh pr view --comments</code>.</p>
-  <p>O dev não configura mais os servidores do GitHub, do Figma e do Penpot. Num projeto que ainda os tem, o <code>dev agent update</code> tira do <code>.mcp.json</code> só as entradas que o dev gravou (um servidor com o mesmo nome configurado por você fica) e apaga desta máquina o <code>mcp-remote</code>, o bloco do <code>~/.bashrc</code> e as chaves <code>GITHUB_PAT</code> e <code>PENPOT_MCP_KEY</code>. Revogue o token no GitHub se ele não servir a mais nada. Para usar um design como referência, cole a captura da tela na conversa: o TLC a trata como referência obrigatória da tela.</p>
-
-  <h3>impeccable e TLC</h3>
-  <p>O impeccable vem do instalador oficial (<code>npx impeccable install</code>), rodado com o Node do dev, na versão <code>IMPECCABLE_VERSION</code>. O TLC vem do pacote <code>@tech-leads-club/skills-catalog</code> do npm, o mesmo que o instalador oficial baixa, na versão <code>TLC_CATALOG_VERSION</code> e conferido pelo sha256. As duas versões ficam em <code>versions.sh</code>. Os dois são instalados numa pasta temporária, e só a skill e os subagentes que ela traz (<code>.claude/agents</code>) vêm para o projeto. Assim nada é gravado para outros agentes nem num repositório git acima do projeto. Quando a versão fixada muda, o <code>dev agent update</code> troca a skill do projeto e o <code>dev up</code> avisa.</p>
-  <p>O impeccable entra sem os hooks do detector de design: a skill do dev diz em que fases usar cada comando dele. Com o TLC, o <code>CLAUDE.md</code> do projeto ganha um bloco marcado que manda o Claude Code carregar a skill do dev uma vez por sessão, antes da primeira fase; o resto do arquivo nunca é alterado. Só um método por projeto.</p>
-
-  <h3>O método TLC no dev</h3>
-  <p>O Claude Code para para a sua aprovação depois da especificação, depois do desenho e antes de abrir o pull request. Os gates do TLC viram o <code>dev gate</code> (veja <a href="#testes">Testes</a>):</p>
-  <table>
-    <tr><th>Quando</th><th>Gate</th><th>O que roda</th></tr>
-    <tr><td>cada tarefa, antes do commit</td><td><code>dev gate task</code></td><td>lint e testes unitários da tarefa</td></tr>
-    <tr><td>última tarefa de cada fase</td><td><code>dev gate phase</code></td><td>lint e a suíte unitária inteira</td></tr>
-    <tr><td>uma vez, antes do verificador</td><td><code>dev gate feature</code></td><td>lint, a suíte unitária e o e2e completo</td></tr>
-  </table>
-  <p>Uma tarefa que escreve um teste e2e não o roda: o e2e roda só no gate da feature, que a sessão principal dispara depois da última tarefa.</p>
-  <p>A sessão principal conversa com você, especifica, desenha, revisa as tarefas, roda o gate da feature e corrige o que o verificador aponta. O <code>.claude/settings.json</code> a põe no <b>Opus com esforço alto</b> (<code>"model": "opus"</code>, <code>"effortLevel": "high"</code>), a não ser que você já tenha definido outro; numa sessão em outro modelo, o Claude avisa e sugere <code>/model opus</code> e <code>/effort high</code>. O resto vai para subagentes que o dev grava em <code>.claude/agents/</code>, cada um com o modelo e o esforço da fase no próprio arquivo:</p>
-  <table>
-    <tr><th>Subagente</th><th>Fase</th><th>Modelo e esforço</th></tr>
-    <tr><td><code>dev-scout</code></td><td>Contexto: acha o código, as convenções, os testes e a documentação; só lê</td><td>Sonnet, medium</td></tr>
-    <tr><td><code>dev-planner</code></td><td>Primeiro rascunho do <code>tasks.md</code>, revisado pela sessão principal</td><td>Sonnet, high</td></tr>
-    <tr><td><code>dev-worker</code></td><td>Executar um lote que segue um padrão existente: migrações, entidades, configuração, ligações, CRUD, tela copiada de outra</td><td>Sonnet, medium</td></tr>
-    <tr><td><code>dev-worker-plus</code></td><td>Executar um lote com lógica nova da feature: regras de negócio, validações, consultas não triviais</td><td>Sonnet, high</td></tr>
-    <tr><td><code>dev-worker-deep</code></td><td>Executar um lote de risco: permissões, pagamentos, concorrência, migração que apaga dados, integração nova</td><td>Opus, high</td></tr>
-    <tr><td><code>dev-verifier</code></td><td>Verificar: julga o teste de cada critério; não é o autor e não corrige nada</td><td>Opus, high</td></tr>
-    <tr><td><code>dev-screens</code></td><td>Conferir as telas com as capturas</td><td>Opus, medium</td></tr>
-    <tr><td><code>dev-scribe</code></td><td>Entregar: changelog, descrição do pull request, lições</td><td>Sonnet, medium</td></tr>
-  </table>
-  <p>A sessão principal escolhe o subagente de cada lote ao revisar as tarefas e anota o motivo no <code>tasks.md</code> (<code>**Tier**: dev-worker-deep — toca permissões</code>); na dúvida, um nível acima. Um lote cujo gate continua falhando depois de duas tentativas sobe de nível: <code>dev-worker</code>, depois <code>dev-worker-plus</code>, <code>dev-worker-deep</code> e, por fim, a sessão principal. Nunca desce. Features pequenas, de até umas oito tarefas, rodam na própria sessão principal, como o TLC manda.</p>
-  <p>Os subagentes gerados levam a marca <code>generated-by: dev agent</code>. Um arquivo com o mesmo nome escrito por você fica como está, e o dev avisa. Sem o TLC, os subagentes e o modelo da sessão saem do projeto; as permissões ficam.</p>
-
-  <p>Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. O Claude Code pede aprovação antes de ativar os servidores do <code>.mcp.json</code>. O <code>dev agent remove</code> tira a skill, os subagentes, as permissões, os servidores e o bloco do <code>CLAUDE.md</code> gerados pelo dev; o TLC e o impeccable continuam em <code>.claude/skills</code>.</p>
-
-  <p>Para outro desenvolvedor ter as mesmas ferramentas ao clonar o repositório, veja <a href="#equipe">Projeto em equipe</a>.</p>
+  <p>Com <code>--changed</code> ou <code>--since &lt;ref&gt;</code>, o lint olha só os arquivos alterados, então código antigo fora do padrão não atrapalha. No Moodle, o alvo é o plugin; sem ele, o lint usa o plugin de onde você chamou o comando. A saída é curta: uma linha por linter e, quando algo falha, só as últimas 40 linhas da ferramenta. A saída completa fica em <code>~/.dev/lint/&lt;projeto&gt;/</code>.</p>
 </section>
 
 <section id="equipe">
-  <h2>9. Projeto em equipe</h2>
-  <p>O repositório de um projeto leva tudo o que outro desenvolvedor precisa para ter o mesmo ambiente, como um <code>compose.yaml</code>: a versão da aplicação e do PHP no <code>dev.conf</code>, o código de vocês e a configuração do Claude Code. Quem clona roda <code>dev up</code> e recebe exatamente as mesmas versões. O banco não vai junto: cada um tem o seu, com o próprio admin.</p>
+  <h2>8. Projeto em equipe</h2>
+  <p>O repositório de um projeto leva tudo o que outro desenvolvedor precisa para ter o mesmo ambiente, como um <code>compose.yaml</code>: a versão da aplicação e do PHP no <code>dev.conf</code>, e o código de vocês. Quem clona roda <code>dev up</code> e recebe exatamente as mesmas versões. O banco não vai junto: cada um tem o seu, com o próprio admin.</p>
 
   <h3>O que vai para o git</h3>
   <table>
@@ -384,18 +265,9 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev.conf</code></td><td>O ambiente: aplicação e versão dela, PHP, Node, docroot e banco</td><td>sim</td></tr>
     <tr><td><code>dev.schedule</code>, <code>dev.workers</code></td><td>Agenda e processos contínuos do projeto</td><td>sim</td></tr>
     <tr><td>seu código</td><td>Temas e plugins, marcados com <code>dev track</code></td><td>sim</td></tr>
-    <tr><td><code>.mcp.json</code></td><td>Os servidores MCP do Claude Code, sem chave nem caminho da máquina</td><td>sim</td></tr>
-    <tr><td><code>.claude/</code></td><td>A skill do dev, o impeccable, o TLC, os subagentes e o <code>settings.json</code> com as permissões e o modelo da sessão</td><td>sim</td></tr>
-    <tr><td><code>CLAUDE.md</code></td><td>Instruções do projeto para o Claude Code</td><td>sim</td></tr>
-    <tr><td><code>.specs/</code></td><td>Especificações, designs e tarefas do método TLC</td><td>sim</td></tr>
-    <tr><td><code>PRODUCT.md</code>, <code>DESIGN.md</code>, <code>.impeccable/</code></td><td>O contexto de produto e de design que o impeccable lê</td><td>sim</td></tr>
-    <tr><td><code>.claude/settings.local.json</code></td><td>As permissões que você aprovou no Claude Code</td><td>não: é pessoal</td></tr>
-    <tr><td><code>CLAUDE.local.md</code></td><td>Suas notas pessoais para o Claude Code</td><td>não: é pessoal</td></tr>
-    <tr><td><code>.impeccable/config.local.json</code>, <code>.impeccable/hook.cache.json</code></td><td>Sua configuração do impeccable e o cache do hook dele</td><td>não: é pessoal</td></tr>
-    <tr><td><code>.claude/skills/impeccable/scripts/bin/</code></td><td>O binário do impeccable, 23 MB por sistema</td><td>não: a skill o baixa e confere na primeira execução</td></tr>
     <tr><td>núcleo da aplicação, <code>data/</code>, <code>vendor/</code></td><td>O que o dev baixa e o que a aplicação gera</td><td>não</td></tr>
   </table>
-  <p>Projetos novos já nascem com esse <code>.gitignore</code>. Num projeto antigo, o <code>dev agent add</code> e o <code>dev agent update</code> acrescentam as linhas que faltam e avisam quando um arquivo pessoal já está no git. O <code>CLAUDE.md</code> e o <code>.specs/</code> são texto livre: o dev não grava segredo neles, mas o que você ou o Claude Code escreverem ali vai para o git. Senha não entra em arquivo versionado.</p>
+  <p>Projetos novos já nascem com esse <code>.gitignore</code>. Senha não entra em arquivo versionado.</p>
 
   <h3>A versão da aplicação</h3>
   <table>
@@ -423,27 +295,19 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <h3>Quem cria o projeto</h3>
   <p class="scope project">no diretório do projeto</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev pin</span>
-<span class="pr">$</span> <span class="in">dev agent update</span>
-<span class="out">  ✔  .gitignore  passa a versionar .mcp.json .claude/ CLAUDE.md .specs/ PRODUCT.md DESIGN.md .impeccable/</span>
-<span class="pr">$</span> <span class="in">git add .gitignore dev.conf .mcp.json .claude CLAUDE.md .specs</span>
+<span class="pr">$</span> <span class="in">git add .gitignore dev.conf</span>
 <span class="pr">$</span> <span class="in">git commit -m "ambiente do projeto"</span></div>
-  <p>Se o <code>dev agent update</code> avisar que um arquivo pessoal já está no git, tire-o do índice sem apagar o arquivo: <code>git rm --cached .claude/settings.local.json</code>.</p>
 
   <h3>Quem clona o projeto</h3>
   <p class="scope project">no diretório do projeto</p>
   <div class="term"><span class="pr">$</span> <span class="in">git clone &lt;repositório&gt; meu-ead &amp;&amp; cd meu-ead</span>
-<span class="pr">$</span> <span class="in">dev up</span>
-<span class="out">  •  o Claude Code deste projeto usa Playwright, Context7, que esta máquina ainda não tem pronto
-  →  prepare com: dev agent update</span>
-<span class="pr">$</span> <span class="in">dev agent update</span>
-<span class="pr">$</span> <span class="in">dev agent key context7</span>
-<span class="pr">$</span> <span class="in">gh auth login</span></div>
-  <p>O <code>dev up</code> baixa a versão fixada da aplicação, cria o banco, instala a aplicação com o código do repositório já no lugar e mostra a senha do admin. O <code>dev agent update</code> instala nesta máquina o que o <code>.mcp.json</code> pede (o Chrome, o Playwright MCP e o Context7 MCP) e troca uma skill do impeccable ou do TLC que esteja noutra versão. A chave do Context7 é opcional e de cada pessoa, e fica em <code>~/.dev/config</code>; o <code>gh auth login</code> dá ao Claude Code acesso às issues e aos pull requests.</p>
+<span class="pr">$</span> <span class="in">dev up</span></div>
+  <p>O <code>dev up</code> baixa a versão fixada da aplicação, cria o banco, instala a aplicação com o código do repositório já no lugar e mostra a senha do admin.</p>
   <p>Quem já tinha o plugin da aplicação instalado antes de atualizar o dev roda também <code>dev plugin update &lt;app&gt;</code>: o dev usa a cópia instalada da receita, e uma cópia antiga não conhece a versão fixada. O <code>dev up</code> e o <code>dev pin</code> avisam quando é o caso.</p>
 </section>
 
 <section id="tabela-comandos">
-  <h2>10. Tabela Completa de Comandos do Projeto</h2>
+  <h2>9. Tabela Completa de Comandos do Projeto</h2>
   <table>
     <tr><th>Comando</th><th>Onde Rodar</th><th>Descrição</th></tr>
     <tr><td><code>dev up</code></td><td>Projeto</td><td>Coloca o projeto no ar com banco, vhost, agenda e workers</td></tr>
@@ -469,17 +333,12 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev db import &lt;arq&gt;</code></td><td>Projeto</td><td>Importa um dump SQL para o banco do projeto</td></tr>
     <tr><td><code>dev passwd</code></td><td>Projeto</td><td>Redefine com segurança a senha do administrador da aplicação</td></tr>
     <tr><td><code>dev open [mail|db]</code></td><td>Projeto</td><td>Abre o site no navegador, ou as ferramentas Mailpit / Adminer</td></tr>
-    <tr><td><code>dev agent add</code></td><td>Projeto</td><td>Gera a skill do dev e as permissões dos comandos dele para o Claude Code; ferramentas opcionais: <code>--playwright</code>, <code>--context7</code>, <code>--impeccable</code>, <code>--tlc</code> (com os subagentes por fase) ou <code>--all</code></td></tr>
-    <tr><td><code>dev agent remove|update|list</code></td><td>Projeto</td><td>Remove a skill, os subagentes, as permissões, os servidores e o bloco do <code>CLAUDE.md</code> gerados pelo dev, regenera tudo após mudar o <code>dev.conf</code>, a aplicação ou as ferramentas (e, num clone, instala nesta máquina o que o <code>.mcp.json</code> pede), ou mostra o que está instalado</td></tr>
     <tr><td><code>dev test [suíte] [args]</code></td><td>Projeto</td><td>Lista as suítes de teste da aplicação ou roda uma, preparando-a na primeira vez</td></tr>
     <tr><td><code>dev test init &lt;suíte&gt;</code></td><td>Projeto</td><td>Prepara a suíte de novo, depois de atualizar a aplicação</td></tr>
     <tr><td><code>dev test user</code></td><td>Projeto</td><td>Cria o usuário de teste temporário (<code>--no-admin</code>, <code>--remove</code>)</td></tr>
     <tr><td><code>dev lint [alvo]</code></td><td>Projeto</td><td>Roda os linters da aplicação (o moodle-cs e o WPCS o dev instala sozinho); <code>--changed</code> só no que ainda não entrou num commit, <code>--since &lt;ref&gt;</code> no que mudou desde um ramo, <code>--fix</code> corrige o que der</td></tr>
-    <tr><td><code>dev gate &lt;nível&gt; [alvo]</code></td><td>Projeto</td><td>Portão de qualidade: <code>task</code> (lint e unitários), <code>phase</code> (suíte unitária inteira) ou <code>feature</code> (e o e2e completo), com saída curta</td></tr>
-    <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing e do Playwright MCP</td></tr>
-    <tr><td><code>dev context7 [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Context7 MCP</td></tr>
-    <tr><td><code>dev agent key [ferramenta]</code></td><td>Máquina</td><td>Grava a chave do Context7 em <code>~/.dev/config</code>, conferindo no serviço (<code>--remove</code> apaga); sem ferramenta, mostra a chave gravada, mascarada</td></tr>
-    <tr><td><code>dev plugin update [nome]</code></td><td>Máquina</td><td>Traz a versão atual da receita e das notas do agente para plugins instalados</td></tr>
+    <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing, o navegador do Behat e do Dusk</td></tr>
+    <tr><td><code>dev plugin update [nome]</code></td><td>Máquina</td><td>Traz a versão atual da receita para plugins instalados</td></tr>
   </table>
 </section>
 

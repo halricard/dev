@@ -175,18 +175,6 @@ recipe_gitignore() {
 !/dev.conf
 !/dev.schedule
 !/dev.workers
-!/.mcp.json
-!/.claude/
-/.claude/settings.local.json
-!/CLAUDE.md
-/CLAUDE.local.md
-/.claude/skills/impeccable/scripts/bin/
-!/.specs/
-!/PRODUCT.md
-!/DESIGN.md
-!/.impeccable/
-/.impeccable/config.local.json
-/.impeccable/hook.cache.json
 
 *:Zone.Identifier
 Thumbs.db
@@ -368,35 +356,7 @@ wp_run_e2e() {
     node_modules/.bin/playwright test "$@"
 }
 
-# ------------------------------------------------------------ lint e gate
-recipe_test_kind() {
-  case "$1" in
-    e2e) printf 'e2e\n' ;;
-    *)   printf 'unit\n' ;;
-  esac
-}
-
-# O diretório (alvo, de onde o comando foi chamado ou a raiz) com a
-# configuração da suíte.
-wp_gate_dir() {
-  local suite="$1" target="$2" dir
-  for dir in "$target" "${TEST_CALLER_DIR:-}" "$PROJECT_DIR"; do
-    [[ -n "$dir" && -d "$dir" ]] || continue
-    case "$suite" in
-      phpunit) [[ -f "$dir/phpunit.xml" || -f "$dir/phpunit.xml.dist" ]] ;;
-      e2e)     [[ -f "$dir/playwright.config.ts" || -f "$dir/playwright.config.js" ]] ;;
-      *)       false ;;
-    esac && { printf '%s\n' "$dir"; return 0; }
-    # Um alvo dado é o único lugar procurado.
-    [[ "$target" != "$PROJECT_DIR" ]] && return 1
-  done
-  return 1
-}
-
-recipe_gate_args() {
-  wp_gate_dir "$1" "$2" || return 3
-}
-
+# ------------------------------------------------------------ lint
 # O PHP_CodeSniffer com a configuração do plugin ou tema, ou a da raiz.
 wp_phpcs_config_dir() {
   local dir file

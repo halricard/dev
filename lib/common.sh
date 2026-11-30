@@ -103,7 +103,7 @@ ensure_tree() {
 nginx_prefix() {
   local version
   version="$(config_get NGINX_VERSION)"
-  [[ -n "$version" ]] || version="$(runtime_version nginx 2>/dev/null || echo "1.30.5")"
+  [[ -n "$version" ]] || version="$(runtime_version nginx 2>/dev/null || echo "1.30.8")"
   printf '%s\n' "$DEV_RUNTIME/nginx/$version"
 }
 mysql_prefix() {

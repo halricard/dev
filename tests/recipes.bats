@@ -100,9 +100,9 @@ EOF
     cmd_open() { :; }
     confirm() { return 0; }
     compile_runtime() {
-      mkdir -p "$DEV_RUNTIME/php/8.4.27/bin"
-      touch "$DEV_RUNTIME/php/8.4.27/bin/php"
-      chmod +x "$DEV_RUNTIME/php/8.4.27/bin/php"
+      mkdir -p "$DEV_RUNTIME/php/8.4.28/bin"
+      touch "$DEV_RUNTIME/php/8.4.28/bin/php"
+      chmod +x "$DEV_RUNTIME/php/8.4.28/bin/php"
       return 0
     }
 
@@ -144,14 +144,14 @@ EOF
 }
 
 @test "receita moodle configura php_cli com max_input_vars=5000 e PHPRC no install" {
-  mkdir -p "$DEV_RUNTIME/php/8.4.27/bin"
-  cat << 'EOF' > "$DEV_RUNTIME/php/8.4.27/bin/php"
+  mkdir -p "$DEV_RUNTIME/php/8.4.28/bin"
+  cat << 'EOF' > "$DEV_RUNTIME/php/8.4.28/bin/php"
 #!/usr/bin/env bash
 printf 'ARGS:%s\n' "$*"
 printf 'PHPRC:%s\n' "$PHPRC"
 printf 'SCAN:%s\n' "$PHP_INI_SCAN_DIR"
 EOF
-  chmod +x "$DEV_RUNTIME/php/8.4.27/bin/php"
+  chmod +x "$DEV_RUNTIME/php/8.4.28/bin/php"
 
   libraries '
     load_recipe moodle
@@ -174,8 +174,8 @@ EOF
     mkdir -p "$BATS_TEST_TMPDIR/proj"
     output="$(recipe_install "$BATS_TEST_TMPDIR/proj" "moodle-teste" "moodle_db" 2>&1 || true)"
     [[ "$output" == *"max_input_vars=5000"* ]]
-    [[ "$output" == *"PHPRC:"*"8.4.27"* ]]
-    [[ "$output" == *"SCAN:"*"8.4.27/conf.d"* ]]
+    [[ "$output" == *"PHPRC:"*"8.4.28"* ]]
+    [[ "$output" == *"SCAN:"*"8.4.28/conf.d"* ]]
   '
 }
 
