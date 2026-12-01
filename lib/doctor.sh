@@ -11,14 +11,52 @@ present() {
   fi
 }
 
+# A versão mais nova de um runtime instalado na máquina, opcionalmente só de uma
+# série (8.4, 1.30). Vazia quando não há nenhuma.
+runtime_installed_any() {
+  local comp="$1" series="${2:-}" dir version
+  for dir in "$DEV_RUNTIME/$comp"/*/; do
+    [[ -f "$dir/.installed" ]] || continue
+    version="$(basename "$dir")"
+    [[ -z "$series" || "$version" == "$series".* ]] || continue
+    printf '%s\n' "$version"
+  done | sort -V | tail -1 || true
+}
+
+# Uma versão antiga continua servindo os sites até o dev install trazer a
+# fixada; o doctor diz qual está e qual o dev fixa, em vez de "não instalado".
 runtime_line() {
-  local comp="$1" label="$2"
-  if runtime_installed "$comp"; then
-    ok "$(printf '%-10s %s' "$label" "$(runtime_version "$comp") (instalado)")"
+  local comp="$1" label="$2" series="${3:-}" pinned current
+  pinned="$(runtime_version "$comp" "$series")"
+  if runtime_installed "$comp" "$series"; then
+    ok "$(printf '%-10s %s' "$label" "$pinned (instalado)")"
+    return 0
+  fi
+  [[ "$comp" == php ]] && series="${pinned%.*}"
+  current="$(runtime_installed_any "$comp" "$series")"
+  if [[ -n "$current" ]]; then
+    warn "$(printf '%-10s %s' "$label" "$current instalado; o dev fixa o $pinned")"
+    hint "$DEV install   traz o $pinned (os sites seguem no $current até lá)"
   else
     warn "$(printf '%-10s %s' "$label" "não instalado")"
-    problems=$(( problems + 1 ))
   fi
+  problems=$(( problems + 1 ))
+}
+
+# Séries do PHP instaladas além da padrão (a 8.4 do Moodle, por exemplo).
+runtime_extra_php_lines() {
+  local default_series dir series seen=" "
+  default_series="$(runtime_version php)"
+  default_series="${default_series%.*}"
+  for dir in "$DEV_RUNTIME/php"/*/; do
+    [[ -f "$dir/.installed" ]] || continue
+    series="$(basename "$dir")"
+    series="${series%.*}"
+    [[ "$series" == "$default_series" || "$seen" == *" $series "* ]] && continue
+    seen+="$series "
+    runtime_line php "PHP $series" "$series"
+  done
+  return 0
 }
 
 # Compilar PHP depende destas ferramentas mesmo antes do primeiro install. Com
@@ -52,6 +90,7 @@ cmd_doctor() {
     return 1
   fi
   runtime_line php PHP
+  runtime_extra_php_lines
   runtime_line nginx nginx
   if runtime_installed nginx; then
     local nginx_bin
@@ -145,6 +184,12 @@ cmd_doctor() {
   else
     warn "certificado de site ausente"; hint "$DEV install"
     problems=$(( problems + 1 ))
+  fi
+
+  # O diagnóstico do Claude Code é à parte: consulta o claude e não o ambiente.
+  if has claude; then
+    blank
+    hint "ferramentas de IA do Claude Code: $DEV claude status (diz o próximo passo)"
   fi
 
   blank

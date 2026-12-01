@@ -138,10 +138,10 @@ load helper
 @test "ensure_php aceita versao quando binario ja esta instalado" {
   run libraries '
     source "$DEV_ROOT/lib/project.sh"
-    mkdir -p "$DEV_RUNTIME/php/8.4.27/bin"
-    touch "$DEV_RUNTIME/php/8.4.27/bin/php"
-    chmod +x "$DEV_RUNTIME/php/8.4.27/bin/php"
-    runtime_sha256 php 8.4 > "$DEV_RUNTIME/php/8.4.27/.installed"
+    mkdir -p "$DEV_RUNTIME/php/8.4.28/bin"
+    touch "$DEV_RUNTIME/php/8.4.28/bin/php"
+    chmod +x "$DEV_RUNTIME/php/8.4.28/bin/php"
+    runtime_sha256 php 8.4 > "$DEV_RUNTIME/php/8.4.28/.installed"
     install_runtime() { echo "install_runtime $*"; }
     ensure_php "8.4" "Moodle"
   '
@@ -173,6 +173,21 @@ load helper
   '
   [ "$status" -eq 0 ]
   [[ "$output" == *"não consegui atualizar o PHP 8.4 — o projeto segue com o 8.4.6"* ]]
+}
+
+@test "ensure_php avisa quando a serie do projeto nao e mais fornecida" {
+  run libraries '
+    source "$DEV_ROOT/lib/project.sh"
+    mkdir -p "$DEV_RUNTIME/php/8.3.20/bin"
+    touch "$DEV_RUNTIME/php/8.3.20/bin/php"
+    chmod +x "$DEV_RUNTIME/php/8.3.20/bin/php"
+    install_runtime() { echo "install_runtime $*"; }
+    ensure_php "8.3" "meu-site"
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"o dev não fornece mais o PHP 8.3 — o projeto segue com o 8.3.20"* ]]
+  [[ "$output" == *"8.5 8.4"* ]]
+  [[ "$output" != *"install_runtime"* ]]
 }
 
 @test "ensure_php respeita versao exata escolhida no dev.conf" {

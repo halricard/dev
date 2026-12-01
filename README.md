@@ -6,13 +6,13 @@ Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem com
 
 ## Características
 
-- **Core Enxuto**: Instala PHP 8.5 estático, Node.js LTS, nginx 1.30 estático, MySQL 8.4 LTS minimal, Composer, Mailpit, Adminer e mkcert sem compilar nada do código-fonte.
+- **Core Enxuto**: Instala PHP 8.5 estático (e o 8.4, sob demanda, para o Moodle), Node.js LTS, nginx 1.30 estático, MySQL 8.4 LTS minimal, Composer, Mailpit, Adminer e mkcert sem compilar nada do código-fonte.
 - **Aplicações via Plugins**: Suporte modular sob demanda para WordPress, Laravel e Moodle (`dev plugin install <nome>`). Instale apenas o que usa.
 - **Rápido e Idempotente**: Runtimes estáticos pré-compilados permitem provisionar o ambiente em minutos.
 - **Sem Docker e sem systemd**: Processos leves com supervisão de portas (`port_owner`) e encerramento gracioso (`take_over_ports`).
 - **HTTPS Local Automático**: Certificados SSL locais confiados no navegador via autoridade raiz própria gerada localmente.
-- **Testes e Portão de Qualidade**: As suítes oficiais de cada aplicação (`dev test`), os linters do projeto (`dev lint`) e um portão por tarefa, fase e feature (`dev gate`), com saída curta.
-- **Pronto para o Claude Code**: Skill do dev, permissões dos comandos, método spec-driven TLC com um subagente e um modelo por fase (`dev agent add`).
+- **Testes e Lint**: As suítes oficiais de cada aplicação (`dev test`) e os linters do projeto (`dev lint`), com saída curta.
+- **Claude Code**: `dev claude install` prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, cada uma pelo mecanismo oficial dela, com backup antes de qualquer mudança e reset do que veio de outras instalações.
 
 ---
 
@@ -27,6 +27,9 @@ dev plugin install wordpress    # ou moodle, ou laravel
 
 # 3. Criar e iniciar um novo projeto
 dev new wordpress meu-blog
+
+# 4. (Opcional) Preparar o Claude Code com as ferramentas de IA do dev
+dev claude install
 ```
 
 O site estará disponível imediatamente em `https://meu-blog.localhost`.
@@ -103,108 +106,107 @@ dev test user                          # conta temporária para testar no navega
 
 `dev test user` cria a conta `devtest` com senha nova a cada chamada; o `dev down` a apaga. A conta de administrador real nunca é usada nos testes.
 
-### Lint e portão de qualidade
+### Lint
 
-`dev lint` roda os linters que o projeto já tem configurados, e `dev gate` junta lint e testes num portão por nível de trabalho:
+`dev lint` roda os linters que o projeto já tem configurados:
 
-| Aplicação | Linters reconhecidos | Unitários | E2E |
-|---|---|---|---|
-| Laravel | Pint; PHPStan/Larastan com `phpstan.neon` | `pest` ou `phpunit` em `tests/Unit` e `tests/Feature` | `browser`, com `tests/Browser` |
-| WordPress | PHP_CodeSniffer com o WPCS, fornecido pelo dev; um `phpcs.xml` no plugin, no tema ou na raiz manda nas regras | `phpunit` do plugin ou tema | `e2e`, com `playwright.config` |
-| Moodle | moodle-cs (`phpcs --standard=moodle`), fornecido pelo dev | `phpunit` do plugin | `behat` do plugin |
-
-| Nível | Quando | O que roda |
-|---|---|---|
-| `dev gate task` | a cada tarefa | lint dos arquivos ainda fora de um commit e testes unitários (`--filter` restringe) |
-| `dev gate phase` | no fim de cada fase | lint do que mudou desde que o ramo saiu do principal e a suíte unitária inteira |
-| `dev gate feature` | uma vez, na entrega | o mesmo da fase e o e2e completo; o e2e só roda com o resto verde |
+| Aplicação | Linters reconhecidos |
+|---|---|
+| Laravel | Pint; PHPStan/Larastan com `phpstan.neon` |
+| WordPress | PHP_CodeSniffer com o WPCS, fornecido pelo dev; um `phpcs.xml` no plugin, no tema ou na raiz manda nas regras |
+| Moodle | moodle-cs (`phpcs --standard=moodle`), fornecido pelo dev, no plugin dado ou no de onde o comando foi chamado |
 
 ```bash
+dev lint                                 # o projeto inteiro (no Moodle, o plugin)
 dev lint --changed                       # só o que ainda não entrou num commit
+dev lint --since main                    # só o que mudou desde que o ramo saiu de main
 dev lint --changed --fix                 # corrige o que o phpcbf ou o Pint sabem corrigir
-dev gate task --filter=UserTest          # Laravel
-dev gate phase wp-content/plugins/meu    # WordPress: o plugin ou tema
-dev gate feature public/local/meuplugin  # Moodle: só o plugin; a suíte inteira leva horas
 ```
 
-A saída é curta: uma linha por passo e, quando algo falha, só as últimas 40 linhas (no PHP_CodeSniffer, uma linha por problema e o total). O relatório completo fica em `~/.dev/gate/<projeto>/`. O lint olha só os arquivos alterados, então código antigo fora do padrão não trava o portão. Avisos aparecem, mas só erros reprovam.
+A saída é curta: uma linha por linter e, quando algo falha, só as últimas 40 linhas (no PHP_CodeSniffer, uma linha por problema e o total). A saída completa fica em `~/.dev/lint/<projeto>/`. Com `--changed` ou `--since`, o lint olha só os arquivos alterados, então código antigo fora do padrão não atrapalha. Avisos aparecem, mas só erros reprovam.
 
-O Moodle e o WordPress não trazem um linter no `composer.json` do núcleo, e o dev não mexe nele: na primeira vez que o `dev lint` ou o `dev gate` precisa, o dev instala o padrão da aplicação (moodle-cs ou WPCS, com o PHP_CodeSniffer) em `~/.dev/runtime/lint`, na versão fixada em `versions.sh` (`MOODLE_CS_VERSION`, `WPCS_VERSION`, `PHPCS_VERSION`). Vale para qualquer projeto, inclusive os já criados, e é feito uma vez por máquina. Um projeto que traz o próprio `phpcs` usa o dele. No Laravel, o Pint vem no `composer.json` do esqueleto e entra com o `composer install`; o PHPStan entra quando o projeto tem `phpstan.neon`.
+O Moodle e o WordPress não trazem um linter no `composer.json` do núcleo, e o dev não mexe nele: na primeira vez que o `dev lint` precisa, o dev instala o padrão da aplicação (moodle-cs ou WPCS, com o PHP_CodeSniffer) em `~/.dev/runtime/lint`, na versão fixada em `versions.sh` (`MOODLE_CS_VERSION`, `WPCS_VERSION`, `PHPCS_VERSION`). Vale para qualquer projeto, inclusive os já criados, e é feito uma vez por máquina. Um projeto que traz o próprio `phpcs` usa o dele. No Laravel, o Pint vem no `composer.json` do esqueleto e entra com o `composer install`; o PHPStan entra quando o projeto tem `phpstan.neon`.
 
-O lint e o gate usam funções novas das receitas. Quem instalou o plugin da aplicação antes delas roda `dev plugin update <app>`; até lá, os dois comandos param com esse aviso.
+O lint usa funções novas das receitas. Quem instalou o plugin da aplicação antes delas roda `dev plugin update <app>`; até lá, o comando para com esse aviso.
+
+### Versões do PHP
+
+O dev fornece duas séries do PHP, cada uma na última correção de segurança:
+
+| Série | Versão | Quem usa |
+|---|---|---|
+| 8.5 | 8.5.13 | padrão do dev: WordPress, Laravel e projetos sem aplicação |
+| 8.4 | 8.4.28 | Moodle 5.3, que aceita do 8.3 ao 8.4; instalada no primeiro projeto que pede |
+
+O `PHP=` do `dev.conf` guarda a série, e o `dev install` e o `dev up` trazem a correção nova quando o tarball fixado muda. Um projeto com uma série que o dev não fornece mais (como a 8.3) segue com o PHP que já estava na máquina, sem correções, e o `dev up` avisa para trocar o `PHP=`.
 
 ### Claude Code
 
-`dev agent add` gera a skill do dev em `.claude/skills/dev/SKILL.md`. Ela ensina o Claude Code a rodar tudo pelo `dev`, a usar o `dev test` e o `dev gate` e a testar no navegador com o usuário temporário. O comando também grava no `.claude/settings.json` as permissões dos comandos do dev: libera os que só leem e testam (`dev gate`, `dev lint`, `dev test`, `dev logs`, `dev status`, `dev snapshot`…) e nega os destrutivos (`dev destroy`, `dev db import`, `dev passwd`, `dev uninstall`) e as chamadas diretas a `php`, `composer`, `mysql` e `wp`. O `dev exec` e o `dev db query` continuam pedindo aprovação, porque liberá-los liberaria qualquer comando ou SQL.
+`dev claude` cuida das ferramentas de IA na configuração global do Claude Code (`~/.claude`). Nada é gerado dentro dos projetos.
 
-Cada ferramenta é opcional e entra por uma flag com o nome dela:
-
-| Flag | O que entra no projeto |
-|---|---|
-| `--playwright` | servidor `dev-playwright` no `.mcp.json`: Playwright MCP em versão fixada, com o Chrome do dev, headless, sem perfil em disco e restrito ao site, ao endereço de teste e ao Mailpit |
-| `--context7` | servidor `dev-context7`: Context7 MCP em versão fixada; a chave (opcional) fica em `~/.dev/config`, gravada com `dev agent key context7` |
-| `--impeccable` | skill de direção de UI, pelo instalador oficial, na versão fixada em `versions.sh` (`IMPECCABLE_VERSION`), sem os hooks do detector de design |
-| `--tlc` | método spec-driven TLC na versão fixada em `versions.sh` (o pacote `@tech-leads-club/skills-catalog`, conferido pelo sha256), um subagente por fase em `.claude/agents/` e um bloco marcado no `CLAUDE.md` |
-| `--all` | todas as ferramentas e o TLC |
-
-```bash
-dev agent add                        # a skill do dev e as permissões
-dev agent add --playwright --tlc     # e essas duas ferramentas
-dev agent add --all                  # tudo
-dev agent list                       # o que está instalado neste projeto
-```
-
-Issues e pull requests ficam com o `gh`, que o Claude Code usa sem gastar contexto com um servidor MCP: rode `gh auth login` uma vez por máquina. O dev não configura mais os servidores do GitHub, do Figma e do Penpot. Num projeto antigo, o `dev agent update` tira do `.mcp.json` as entradas que o dev gravou e apaga desta máquina o `mcp-remote`, o bloco do `~/.bashrc` e as chaves `GITHUB_PAT` e `PENPOT_MCP_KEY`.
-
-#### O método TLC
-
-Com o TLC, o Claude Code trabalha numa feature em fases: contexto, especificar, desenhar, tarefas, executar, verificar e entregar. Ele para para a sua aprovação depois da especificação, do desenho e antes de abrir o pull request. O dev completa o método em três pontos.
-
-**Gates.** Os níveis do TLC viram o `dev gate`: `task` em cada tarefa (lint e unitários), `phase` no fim de cada fase (lint e a suíte unitária inteira) e `feature` uma vez, antes do verificador (e o e2e completo). Uma tarefa que escreve um teste e2e não o roda: o e2e roda só no gate da feature.
-
-**Modelo por fase.** A sessão principal conversa com você, especifica, desenha, revisa as tarefas e corrige o que o verificador aponta. O `.claude/settings.json` a põe no Opus com esforço alto (`model` e `effortLevel`), a não ser que você já tenha definido outro. O resto vai para subagentes definidos em `.claude/agents/`, cada um com o modelo e o esforço da fase:
-
-| Subagente | Fase | Modelo e esforço |
+| Componente | O que é | Como entra |
 |---|---|---|
-| `dev-scout` | contexto (só lê) | Sonnet, medium |
-| `dev-planner` | rascunho do `tasks.md` | Sonnet, high |
-| `dev-worker` | executar: padrão já existente (migrações, configuração, CRUD) | Sonnet, medium |
-| `dev-worker-plus` | executar: lógica nova da feature (regras de negócio, validações) | Sonnet, high |
-| `dev-worker-deep` | executar: risco (permissões, pagamentos, concorrência, integração nova) | Opus, high |
-| `dev-verifier` | verificar | Opus, high |
-| `dev-screens` | conferir as telas | Opus, medium |
-| `dev-scribe` | entregar (changelog, pull request, lições) | Sonnet, medium |
-
-A sessão principal escolhe o subagente de cada lote ao revisar as tarefas e anota o motivo no `tasks.md`. Um lote cujo gate falha duas vezes sobe de nível (`dev-worker`, depois `dev-worker-plus`, `dev-worker-deep` e a sessão principal), e nunca desce. Os arquivos gerados pelo dev levam a marca `generated-by: dev agent`; um subagente com o mesmo nome escrito por você fica como está.
-
-**Uma leitura da skill.** O bloco do `CLAUDE.md` manda carregar a skill do dev uma vez por sessão, não antes de cada fase.
-
-#### Manutenção e equipe
-
-A skill descreve só as ferramentas presentes no projeto, cada uma com as fases em que entra, e traz as notas de UI da aplicação que o impeccable segue. Rode `dev agent update` depois de mudar o `dev.conf`, atualizar a aplicação ou instalar e tirar ferramentas. Quando a versão fixada do impeccable ou do TLC muda, o `dev agent update` troca a skill do projeto e o `dev up` avisa. O `dev agent remove` tira a skill, os subagentes, as permissões, os servidores e o bloco do `CLAUDE.md` gerados pelo dev; o TLC e o impeccable ficam em `.claude/skills`.
-
-Nenhum arquivo gravado no projeto leva senha, chave, token ou caminho da máquina, então todos podem ir para o git. Os servidores `dev-playwright` e `dev-context7` só chamam `dev browser mcp <projeto>` e `dev context7 mcp`; o dev entrega a chave do Context7 por variável de ambiente.
-
-O `.gitignore` do projeto leva para o git o que é do time (`.mcp.json`, `.claude/`, `CLAUDE.md`, as especificações do TLC em `.specs/` e o contexto do impeccable em `PRODUCT.md`, `DESIGN.md` e `.impeccable/`) e deixa de fora o que é pessoal: `.claude/settings.local.json` (as permissões que você aprovou no Claude Code), `CLAUDE.local.md`, `.impeccable/config.local.json` e o cache do hook do impeccable (`.impeccable/hook.cache.json`). O binário do impeccable (`.claude/skills/impeccable/scripts/bin/`, 23 MB por sistema) também fica fora: a skill o baixa e confere na primeira execução. Projetos novos já nascem assim; num projeto antigo, o `dev agent add` e o `dev agent update` acrescentam as linhas que faltam e avisam se um arquivo pessoal já estiver no git.
-
-Quem clona um projeto com Claude Code prepara a própria máquina:
+| `dev` | plugin do próprio dev: `/dev:spec` (spec-driven enxuto), `/dev:status`, `/dev:doctor`, `/dev:help` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint`; e um bloco curto no `~/.claude/CLAUDE.md` que diz quando usar o Context7, o Impeccable, o Playwright e o dev | marketplace local (este repositório) |
+| `impeccable` | skill e subagentes de UI | instalador oficial, versão fixada, escopo do usuário, **sem o hook de design** |
+| `rtk` | reduz a saída dos comandos antes de chegar ao modelo | binário da release com sha256 em `~/.dev/runtime/rtk` e `rtk init -g` (hook, `RTK.md` e `@RTK.md`) |
+| `caveman` | respostas concisas, **ligado em toda sessão** | só as skills `caveman`, `ultracave` e `megacave`, pelo `npx skills`, fixadas na tag, e dois hooks do dev (`SessionStart` e `SubagentStart`) que injetam as regras da skill em toda sessão e subagente; sem o plugin completo, sem MCP |
+| `context7` | documentação atualizada de bibliotecas | plugin `context7` do marketplace oficial (MCP hospedado); o login OAuth é manual, pelo `/mcp` |
+| `playwright` | navegador para o Claude | `@playwright/mcp` fixado, com o Node e o Chrome for Testing do dev; sem janela e com perfil em memória |
+| `gh` | GitHub CLI | repositório apt oficial, só quando falta; o login (`gh auth login`) é manual |
 
 ```bash
-dev up                           # avisa se o projeto usa ferramentas que esta máquina não tem
-dev agent update                 # instala o Chrome, o Playwright MCP e o Context7 MCP que o .mcp.json pede
-dev agent key context7           # opcional: a chave é de cada pessoa e nunca vai para o git
-gh auth login                    # issues e pull requests
+dev claude install --plan                 # mostra o plano, não muda nada
+dev claude install                        # instala tudo; pergunta se quer resetar o que veio de outras instalações
+dev claude install --reset                # reseta antes de instalar, sem perguntar
+dev claude install --component rtk,caveman
+dev claude status                         # o que está instalado
+dev claude doctor                         # diagnóstico completo, com os comandos de correção
+dev claude reset                          # tira plugins, MCPs, skills, comandos, agentes, hooks, statusline e CLAUDE.md de terceiros
+dev claude reset --only skills,hooks      # só esses tipos
+dev claude restore                        # lista os backups; restore <id> volta a um deles
+dev claude update                         # aplica as versões fixadas e atualiza os plugins
+dev claude repair                         # reinstala só o que o dev instalou e quebrou
+dev claude backup                         # backup manual das configurações do Claude Code
+dev claude uninstall --component caveman  # remove só o que o dev instalou
+# Os comandos acima valem para a máquina inteira. O init e o clean valem só para o projeto da pasta onde você os roda.
+cd ~/Code/meu-projeto
+dev claude init                           # prepara o projeto: /init e /impeccable init
+dev claude clean --plan                   # o que o antigo dev agent deixou neste projeto
+dev claude clean                          # tira (com backup); --keep-impeccable mantém o Impeccable do projeto
+dev claude clean --all                    # leva este projeto ao zero, sem nada de IA, nem as sessões e a memória dele
 ```
 
-A chave do Context7 fica em `~/.dev/config` (permissão 600):
+**Projeto que usava o antigo `dev agent`:** rode `dev claude clean` na pasta dele. Saem a skill `.claude/skills/dev`, os subagentes `dev-*`, o TLC (`.claude/skills/tlc-spec-driven`), os servidores `dev-playwright` e `dev-context7` do `.mcp.json`, o bloco do `CLAUDE.md`, as permissões, o modelo e o esforço que o dev agent gravava no `.claude/settings.json` e a cópia do Impeccable do projeto, com o hook de design. Ficam `.specs/`, `.impeccable/`, `PRODUCT.md`, `DESIGN.md`, o resto do `CLAUDE.md` e tudo o que é seu. O backup fica em `~/.dev/claude/backups/<id>-clean-<projeto>`, e o `dev claude restore <id>` devolve os arquivos. Depois, nada precisa ser instalado no projeto: as ferramentas são globais. Commite a limpeza, já que esses arquivos estavam no git.
 
-```bash
-dev agent key context7           # pede a chave sem mostrar, confere no Context7 e grava
-dev agent key                    # mostra a chave gravada, mascarada
-dev agent key context7 --remove  # apaga
-```
+**Projeto do zero:** `dev claude clean --all` deixa o projeto como se nunca tivesse sido usado com IA. Vale só para o projeto da pasta onde você o roda: a configuração global do Claude Code (o que o `dev claude install` instalou) e os outros projetos não mudam. Saem `.claude/` inteiro (inclusive os worktrees de subagentes), `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.specs/`, `.impeccable/`, `PRODUCT.md`, `DESIGN.md`, os arquivos das skills do Matt Pocock (`GLOSSARY.md`, `docs/agents/`, `docs/adr/`, `.scratch/`) e os blocos do `.gitignore` que o dev agent e o Impeccable acrescentaram. Fora do projeto, sai o que o Claude Code guarda dele e das subpastas: sessões e memória (`~/.claude/projects/<pasta>`), a entrada no `~/.claude.json` (permissões aprovadas, MCPs locais e a confiança na pasta) e os prompts dele no `~/.claude/history.jsonl`. Ficam o código, `docs/`, os dados, o `dev.conf` e os outros projetos. Feche as sessões do Claude Code abertas no projeto antes. O backup guarda tudo, inclusive as sessões, e o `dev claude restore <id>` desfaz.
 
-Com o Context7, a skill informa a versão instalada da aplicação (lida de `vendor/`, `wp-includes/version.php` ou `version.php`) e os IDs do Context7 de cada uma: `/laravel/docs/<major>.x` e `/pestphp/docs` no Laravel, as referências e os handbooks de developer.wordpress.org no WordPress, `/websites/moodledev_io` no Moodle.
+**Preparar um projeto:** `dev claude init`, dentro dele. Primeiro, ele grava no `.gitignore` do projeto um bloco do dev (entre `# >>> dev claude` e `# <<< dev claude`) que diz o que vai para o git — `CLAUDE.md`, `.mcp.json`, `.specs/`, `PRODUCT.md`, `DESIGN.md`, `.claude/settings.json` e o que o Impeccable manda compartilhar em `.impeccable/` — e o que fica na máquina de cada um: `CLAUDE.local.md`, `.claude/settings.local.json`, `.claude/worktrees/` e o cache, as capturas e o estado do Impeccable, pela lista oficial dele. Os `!` do bloco liberam esses arquivos nos projetos cujo `.gitignore` ignora tudo e libera uma lista, como os do Moodle; o resto do arquivo não é tocado. Depois, os passos: Os dois passos são entrevistas do próprio Claude Code: `/init` (o `CLAUDE.md` do projeto) e `/impeccable init` (o `PRODUCT.md`, só em projeto com telas). O dev confere o que já foi feito pelos arquivos que cada passo grava, abre o Claude Code no projeto já com o comando do próximo passo e, quando você sai com `/exit`, confere de novo e segue. Rodar outra vez pula o que está feito; `--plan` só mostra; `--no-impeccable` pula o Impeccable em projeto sem telas. Fora o bloco do `.gitignore`, o dev não grava nada no projeto: quem grava são os passos, e você commita.
+
+**Feature nova: `/dev:spec <o que você quer>`**, no Claude Code. É uma versão enxuta do TLC Spec-Driven (Tech Leads Club, CC-BY-4.0), mantida no plugin do dev:
+
+1. **Mede o tamanho**: pequena (até 3 arquivos) vai direto; média ganha spec; grande e complexa ganham spec, design e tarefas.
+2. **Pergunta as decisões de produto em menus** no próprio CLI, com a recomendação primeiro. O que o código responde ele descobre sozinho; escolha pequena vira suposição escrita na spec.
+3. **Escreve `.specs/<feature>/spec.md`** com critérios EARS (`QUANDO <evento>, O SISTEMA DEVE <resposta>`), cada um com o teste que o prova, e para para você aprovar. Nas grandes, também `tasks.md`, com outra parada.
+4. **Executa tarefa a tarefa**: teste a partir do critério, implementação, gate com `dev test` e `dev lint --changed`, um commit por tarefa. Telas com a skill `impeccable` e conferência no Playwright.
+5. **Fecha** rodando os checks e preenchendo o resultado de cada critério.
+
+Sem subagentes, sem scripts e sem verificador: cerca de 1.200 tokens quando usada, ~60 fixos. Sem argumento, `/dev:spec` lista as features de `.specs/` para retomar de onde parou.
+
+Regras:
+
+- **Backup antes de mudar.** Install, update, repair, reset, restore e uninstall copiam para `~/.dev/claude/backups/<id>` (pasta `0700`) o `settings.json`, o `settings.local.json`, o `CLAUDE.md`, o `RTK.md`, a lista de plugins e marketplaces, as skills, os comandos, os agentes e os hooks, mais os servidores MCP do usuário (só a chave `mcpServers` do `~/.claude.json`) e o estado do dev. Um `MANIFEST` guarda o sha256 e o tamanho de cada arquivo. Sem backup, nada muda.
+- **O reset preserva** login (`.credentials.json`), sessões, histórico, projetos, configurações que o dev não reconhece e tudo o que o dev instalou. Nunca apaga o `~/.claude` inteiro.
+- **Sem terminal, só com `--yes`.** O dev nunca presume consentimento; o `--plan` não grava nada.
+- **Idempotente.** Rodar o install de novo não duplica plugin, MCP, hook nem skill.
+- **Binários que já existiam ficam.** Um `rtk` ou `gh` instalado antes do dev é usado como está e nunca é apagado pelo uninstall.
+- **Versões** em `versions.sh` (`RTK_VERSION`, `IMPECCABLE_VERSION`, `CAVEMAN_VERSION`, `SKILLS_CLI_VERSION`, `PLAYWRIGHT_MCP_VERSION`). Os plugins do marketplace oficial seguem o commit que o marketplace fixa.
+- **Log** das operações em `~/.dev/claude/log/claude.log`: comandos e saídas, nunca o conteúdo das configurações.
+
+Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. No `CLAUDE.md` global (`~/.claude/CLAUDE.md`, que vale para todos os projetos), o dev mantém um bloco de quatro linhas entre as marcas `<!-- >>> dev claude -->` e `<!-- <<< dev claude -->`: Context7 para documentação de bibliotecas, a skill `impeccable` para telas, o Playwright para conferir a interface e o `dev` para rodar comandos nos projetos. O bloco também pede respostas em português, inclusive nas perguntas e menus de skills escritas em inglês; e o dev grava `"language": "Brazilian Portuguese"` no `settings.json`, a configuração oficial de idioma do Claude Code, quando ela ainda não existe (um idioma que você escolheu fica). O resto do arquivo não é tocado, e o RTK acrescenta o `@RTK.md` dele. As ferramentas continuam sendo escolha do modelo; o bloco só orienta quando usá-las. O `CLAUDE.md` de cada projeto, o que o `/init` cria, é outro arquivo e fica com o projeto. O PRD pedia o Caveman só com as skills e sem hooks; ele ganhou dois hooks do dev para ficar sempre ligado.
+
+O Caveman começa toda sessão no modo `caveman` (a voz padrão): o hook `SessionStart` imprime as regras da skill, que entram no contexto em toda sessão nova, retomada, depois do `/clear` e da compactação, e o `SubagentStart` as entrega a cada subagente. Os dois chamam `~/.dev/claude/bin/caveman-hook`, que o dev gera. Para desligar numa sessão, diga "stop caveman"; `/caveman ultra` e `/caveman wenyan` são os modos mais fortes. O plugin completo do Caveman faz o mesmo, mas traz 23 skills, 3 subagentes e reforço a cada prompt, cerca do dobro de contexto por sessão; o `dev claude install` troca uma instalação dele por esta. O reset mantém os hooks do dev e o uninstall os tira.
+
+Limites conhecidos: o dev não sabe se o login do Context7 foi feito (não lê credenciais), então o Context7 aparece sempre como ação manual. O `restore` não apaga o que não existia no backup, e um plugin restaurado que não está no cache do Claude Code volta pelo `/plugin`. O Playwright MCP usa um Chrome for Testing diferente do build que o Playwright fixa; funciona, mas convém conferir ao subir uma das duas versões.
 
 ---
 
@@ -246,10 +248,8 @@ dev open                abre o site, mailpit ou adminer no navegador
 dev autostart           sobe a pilha no início do sistema
 dev test                suítes de teste da aplicação e usuário de teste temporário (test user)
 dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
-dev gate                portão de qualidade: task (lint e unitários), phase (suíte unitária) ou feature (e e2e)
-dev browser             navegador do dev para testes e para o Claude Code (status, install, remove)
-dev agent               skill do dev e ferramentas do Claude Code (add, remove, update, list, key; --playwright, --context7, --impeccable, --tlc, --all)
-dev context7            Context7 MCP para o Claude Code (status, install, remove); a chave: dev agent key context7
+dev browser             navegador de testes do dev, para Behat e Dusk (status, install, remove)
+dev claude              ferramentas de IA do Claude Code (install, status, doctor, update, repair, backup, restore, reset, uninstall)
 ```
 
 ---

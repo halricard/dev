@@ -16,12 +16,12 @@ setup() {
   export PATH="$STUBS_BIN:$PATH"
 
   source "$ROOT/lib/common.sh"
-  config_set DEFAULT_PHP "8.5.11"
+  config_set DEFAULT_PHP "8.5.13"
 }
 
 @test "errors on e off gerenciam estado de exibição de erros" {
   cd "$TEST_PROJECT"
-  project_conf APP="" PHP="8.5.11" DOCROOT="." DATABASE=""
+  project_conf APP="" PHP="8.5.13" DOCROOT="." DATABASE=""
 
   run in_project '
     source "$DEV_ROOT/lib/errors.sh"
@@ -38,7 +38,7 @@ setup() {
 
 @test "clean lista arquivos de lixo e clean trash --plan simula remoção" {
   cd "$TEST_PROJECT"
-  project_conf APP="" PHP="8.5.11" DOCROOT="." DATABASE=""
+  project_conf APP="" PHP="8.5.13" DOCROOT="." DATABASE=""
 
   touch "$TEST_PROJECT/Thumbs.db"
   touch "$TEST_PROJECT/desktop.ini"
@@ -63,7 +63,7 @@ setup() {
 
 @test "track e untrack manipulam .gitignore com escada de diretórios" {
   cd "$TEST_PROJECT"
-  project_conf APP="wordpress" PHP="8.5.11" DOCROOT="." DATABASE=""
+  project_conf APP="wordpress" PHP="8.5.13" DOCROOT="." DATABASE=""
 
   cat > "$TEST_PROJECT/.gitignore" << 'EOF'
 /*
@@ -94,7 +94,7 @@ EOF
 
 @test "snapshot, snapshots e restore criam e recuperam backups de arquivos" {
   cd "$TEST_PROJECT"
-  project_conf APP="" PHP="8.5.11" DOCROOT="." DATABASE=""
+  project_conf APP="" PHP="8.5.13" DOCROOT="." DATABASE=""
 
   echo "versao 1" > "$TEST_PROJECT/app.txt"
 

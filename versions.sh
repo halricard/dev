@@ -29,27 +29,23 @@ PHPCS_VERSION="3.13.6"           # https://github.com/PHPCSStandards/PHP_CodeSni
 MOODLE_CS_VERSION="3.9.2"        # https://github.com/moodlehq/moodle-cs/releases
 WPCS_VERSION="3.4.1"             # https://github.com/WordPress/WordPress-Coding-Standards/releases
 
-# Navegador de testes e do Claude Code, instalado sob demanda (dev browser install).
+# Navegador das suítes de teste, instalado sob demanda (dev browser install).
 # O Chrome for Testing não publica sha256; os valores abaixo foram conferidos no download.
 CHROME_VERSION="157.0.8103.38"   # https://googlechromelabs.github.io/chrome-for-testing/
 CHROME_SHA256="8cdeb344e9b2cefe59f4aea8d1d93d5d93054c03cde217665c16fc1f62e72a66"
 CHROMEDRIVER_SHA256="329525fa0bf02be19794de1e9475772ef64695e0456f142888bd70df3147dc1e"
-PLAYWRIGHT_MCP_VERSION="0.0.83"  # https://www.npmjs.com/package/@playwright/mcp
 
-# Servidor MCP do Claude Code, instalado sob demanda (dev context7 install, dev agent add).
-CONTEXT7_MCP_VERSION="4.4.4"     # https://www.npmjs.com/package/@upstash/context7-mcp
-
-# Skill de direção de UI do Claude Code (dev agent add --impeccable). Ao subir a
-# versão, o dev agent update de cada projeto troca a skill pela nova.
-IMPECCABLE_VERSION="4.10.0"      # https://www.npmjs.com/package/impeccable
-
-# Método spec-driven do Claude Code (dev agent add --tlc): a skill tlc-spec-driven
-# vem do catálogo de skills do Tech Leads Club no npm, o mesmo que o instalador
-# oficial baixa. O dev fixa o pacote e confere o sha256; ao subir a versão, o
-# dev agent update de cada projeto troca a skill pela nova.
-TLC_CATALOG_VERSION="0.17.23"    # https://www.npmjs.com/package/@tech-leads-club/skills-catalog
-TLC_CATALOG_SHA256="86ea4305adaab093ea61765f5e02568085f424843bdd248277e2b96ecf4f56e5"
-TLC_VERSION="4.1.0"              # versão da skill tlc-spec-driven nesse pacote
+# Ferramentas de IA do Claude Code (dev claude install). Os plugins do marketplace
+# oficial (Context7) seguem a versão que o marketplace fixa; o resto
+# fica fixado aqui. Ao subir uma versão, o dev claude update a aplica.
+RTK_VERSION="1.3.0"              # https://github.com/rtk-ai/rtk/releases (checksums.txt da release)
+RTK_SHA256_X86_64="cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163"
+RTK_SHA256_AARCH64="82c3f2e3e60dc11f7e2c55656ca262fd52108ebe521f5cd3cae90c6a17691dc9"
+IMPECCABLE_VERSION="4.12.1"      # https://www.npmjs.com/package/impeccable
+SKILLS_CLI_VERSION="1.9.1"       # https://www.npmjs.com/package/skills (instala as skills do Caveman)
+CAVEMAN_VERSION="v5.1.0"         # https://github.com/JuliusBrussee/caveman/releases
+CAVEMAN_SKILLS="caveman ultracave megacave"   # só as skills de voz; os hooks do dev ligam o modo em toda sessão
+PLAYWRIGHT_MCP_VERSION="0.0.86"  # https://www.npmjs.com/package/@playwright/mcp
 
 # Portas padrão.
 # Portas altas para serviços auxiliares evitam colisão com instâncias do sistema.

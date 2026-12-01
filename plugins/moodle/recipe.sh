@@ -10,17 +10,6 @@ recipe_docroot() {
   printf 'app\n'
 }
 
-# Versão do Moodle instalado, lida do $release de version.php (sem rodar PHP).
-recipe_version() {
-  local file
-  for file in "$1/app/version.php" "$1/app/public/version.php"; do
-    [[ -f "$file" ]] || continue
-    sed -n "/^\$release *= *'/{s/^\$release *= *'\([^ ']*\).*/\1/p;q;}" "$file"
-    return 0
-  done
-  return 1
-}
-
 # ------------------------------------------------------------ versão fixada
 # O dev.conf guarda MOODLE_VERSION e, para quem não está numa release,
 # MOODLE_COMMIT: o commit do github.com/moodle/moodle com o mesmo código.
@@ -311,18 +300,6 @@ recipe_gitignore() {
 !/dev.conf
 !/dev.schedule
 !/dev.workers
-!/.mcp.json
-!/.claude/
-/.claude/settings.local.json
-!/CLAUDE.md
-/CLAUDE.local.md
-/.claude/skills/impeccable/scripts/bin/
-!/.specs/
-!/PRODUCT.md
-!/DESIGN.md
-!/.impeccable/
-/.impeccable/config.local.json
-/.impeccable/hook.cache.json
 
 *:Zone.Identifier
 Thumbs.db
@@ -485,56 +462,19 @@ recipe_test_run() {
   esac
 }
 
-# ------------------------------------------------------------ lint e gate
-recipe_test_kind() {
-  case "$1" in
-    behat) printf 'e2e\n' ;;
-    *)     printf 'unit\n' ;;
-  esac
-}
-
+# ------------------------------------------------------------ lint
 # O plugin em trabalho: o alvo dado ou, sem ele, o plugin de onde o comando foi
-# chamado. As suítes inteiras do Moodle levam horas; o gate roda só as dele.
-moodle_gate_plugin() {
+# chamado. O núcleo inteiro do Moodle não passa no padrão; o lint checa só o plugin.
+moodle_target_plugin() {
   local target="$1" root dir
   root="$(moodle_root "$PROJECT_DIR")"
-  for dir in "$target" "${TEST_CALLER_DIR:-}"; do
+  for dir in "$target" "${LINT_CALLER_DIR:-${TEST_CALLER_DIR:-}}"; do
     [[ -n "$dir" && -f "$dir/version.php" ]] || continue
     [[ "$dir" != "$root" && "$dir" != "$root/public" && "$dir" == "$root"/* ]] || continue
     printf '%s\n' "$dir"
     return 0
   done
   return 1
-}
-
-# O componente do plugin (local_foo, theme_bar), lido do version.php.
-moodle_component() {
-  sed -nE '/^[[:space:]]*\$plugin->component[[:space:]]*=/{s/^[^=]*=[[:space:]]*["'"'"']([a-z][a-z0-9_]*)["'"'"'].*/\1/p;q}' "$1/version.php" 2>/dev/null
-}
-
-# O PHPUnit só acha os *_test.php do Moodle pela suíte que o phpunit.xml
-# declara para cada plugin (<componente>_testsuite, com suffix="_test.php"):
-# dado um diretório, ele procura *Test.php, não acha nada e aprova.
-recipe_gate_args() {
-  local suite="$1" plugin component
-  plugin="$(moodle_gate_plugin "$2")" || {
-    printf 'diga qual plugin checar: %s gate <nível> <caminho do plugin>\n' "$DEV" >&2
-    return 1
-  }
-  case "$suite" in
-    phpunit)
-      [[ -n "$(find "$plugin/tests" -name '*_test.php' -not -path "$plugin/tests/fixtures/*" \
-                 -not -path "$plugin/tests/classes/*" -print -quit 2>/dev/null)" ]] || return 3
-      component="$(moodle_component "$plugin")"
-      [[ -n "$component" ]] || {
-        printf 'o %s/version.php não declara $plugin->component\n' "${plugin#"$PROJECT_DIR"/}" >&2
-        return 1
-      }
-      printf '%s\n' --testsuite "${component}_testsuite" ;;
-    behat)
-      [[ -n "$(find "$plugin/tests/behat" -name '*.feature' -print -quit 2>/dev/null)" ]] || return 3
-      printf '%s\n' "$plugin/tests/behat" ;;
-  esac
 }
 
 # A suíte de um plugin criado ou ganho de testes depois do preparo ainda não
@@ -588,7 +528,7 @@ recipe_lint() {
   bin="$(moodle_phpcs_bin)"
   for file in "$@"; do files+=("$PROJECT_DIR/$file"); done
   if (( ${#files[@]} == 0 )); then
-    plugin="$(moodle_gate_plugin "$target")" \
+    plugin="$(moodle_target_plugin "$target")" \
       || { printf 'diga qual plugin checar: %s lint <caminho do plugin>\n' "$DEV"; return 1; }
     files=("$plugin")
   fi

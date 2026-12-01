@@ -23,9 +23,9 @@ missing() {
 shopt -s nullglob
 files=(dev versions.sh)
 [[ -f runtimes/manifest.sh ]] && files+=(runtimes/manifest.sh)
-files+=(lib/*.sh plugins/*/*.sh tools/*.sh)
+files+=(lib/*.sh lib/claude/*.sh plugins/*/*.sh tools/*.sh)
 sources=(dev)
-[[ -d lib ]] && sources+=(lib/*.sh)
+[[ -d lib ]] && sources+=(lib/*.sh lib/claude/*.sh)
 [[ -d plugins ]] && sources+=(plugins/*/*.sh)
 
 syntax_files=("${files[@]}")

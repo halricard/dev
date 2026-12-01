@@ -15,12 +15,12 @@ setup() {
   mkdir -p "$STUBS_BIN"
   export PATH="$STUBS_BIN:$PATH"
 
-  local php_dir="$DEV_HOME/runtime/php/8.5.11"
+  local php_dir="$DEV_HOME/runtime/php/8.5.13"
   mkdir -p "$php_dir/bin" "$php_dir/sbin"
   printf '#!/bin/sh\necho "PHP mock $*"\n' > "$php_dir/bin/php"
   chmod +x "$php_dir/bin/php"
   source "$ROOT/lib/common.sh"
-  config_set DEFAULT_PHP "8.5.11"
+  config_set DEFAULT_PHP "8.5.13"
 }
 
 # Um plugin de mentira, instalado no sandbox, com usuário de teste.
@@ -54,7 +54,7 @@ RECIPE
 }
 
 @test "dev test lista phpunit e behat no Moodle com o endereço de teste" {
-  project_conf APP=moodle PHP=8.5.11
+  project_conf APP=moodle PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test
   [ "$status" -eq 0 ]
@@ -63,7 +63,7 @@ RECIPE
 }
 
 @test "dev test lista pest no Laravel com Pest e phpunit sem ele" {
-  project_conf APP=laravel PHP=8.5.11
+  project_conf APP=laravel PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test
   [[ "$output" == *"phpunit"* ]]
@@ -76,7 +76,7 @@ RECIPE
 }
 
 @test "dev test lista phpunit e e2e no WordPress" {
-  project_conf APP=wordpress PHP=8.5.11 DATABASE=blog
+  project_conf APP=wordpress PHP=8.5.13 DATABASE=blog
   cd "$TEST_PROJECT"
   run dev_cmd test
   [ "$status" -eq 0 ]
@@ -85,7 +85,7 @@ RECIPE
 }
 
 @test "dev test com suíte desconhecida falha e mostra as conhecidas" {
-  project_conf APP=moodle PHP=8.5.11
+  project_conf APP=moodle PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test cypress
   [ "$status" -ne 0 ]
@@ -94,7 +94,7 @@ RECIPE
 }
 
 @test "projeto sem aplicação roda o PHPUnit do projeto com os argumentos" {
-  project_conf PHP=8.5.11
+  project_conf PHP=8.5.13
   mkdir -p "$TEST_PROJECT/vendor/bin"
   printf '#!/bin/sh\necho "phpunit chamado com: $*"\n' > "$TEST_PROJECT/vendor/bin/phpunit"
   chmod +x "$TEST_PROJECT/vendor/bin/phpunit"
@@ -107,7 +107,7 @@ RECIPE
 
 @test "dev test prepara a suíte só na primeira vez e repassa o código de saída" {
   fake_app
-  project_conf APP=fakeapp PHP=8.5.11
+  project_conf APP=fakeapp PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test unit a b
   [ "$status" -eq 0 ]
@@ -122,7 +122,7 @@ RECIPE
 
 @test "dev test user cria a conta temporária, marca e remove" {
   fake_app
-  project_conf APP=fakeapp PHP=8.5.11
+  project_conf APP=fakeapp PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test user
   [ "$status" -eq 0 ]
@@ -143,7 +143,7 @@ RECIPE
 
 @test "dev test user não toma conta de um usuário que o dev não criou" {
   fake_app
-  project_conf APP=fakeapp PHP=8.5.11
+  project_conf APP=fakeapp PHP=8.5.13
   touch "$TEST_PROJECT/existing-user"
   cd "$TEST_PROJECT"
   run dev_cmd test user
@@ -153,7 +153,7 @@ RECIPE
 }
 
 @test "dev test user recusa aplicação sem contas" {
-  project_conf PHP=8.5.11
+  project_conf PHP=8.5.13
   cd "$TEST_PROJECT"
   run dev_cmd test user
   [ "$status" -ne 0 ]
@@ -162,7 +162,7 @@ RECIPE
 
 @test "dev down apaga o usuário de teste do site" {
   fake_app
-  project_conf APP=fakeapp PHP=8.5.11
+  project_conf APP=fakeapp PHP=8.5.13
   mkdir -p "$DEV_HOME/sites" "$DEV_HOME/test-users"
   printf '%s\n' "$TEST_PROJECT" > "$DEV_HOME/sites/test-site"
   date +%s > "$DEV_HOME/test-users/test-site"

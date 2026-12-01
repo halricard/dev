@@ -11,9 +11,8 @@
 #   dev start | stop | status
 #   dev fix                     recupera o ambiente meio de pé
 #   dev doctor
-#   dev agent add               gera a skill do dev para o Claude Code
-#   dev context7                documentação atualizada para o Claude Code (Context7)
 #   dev test                    suítes de teste da aplicação e usuário de teste temporário
+#   dev claude install          ferramentas de IA do Claude Code, na configuração do usuário
 #
 # Nomes em inglês, prosa em português (contrato do CLAUDE.md).
 
@@ -70,7 +69,7 @@ usage() {
   ${C_BOLD:-}PLUGINS${C_RESET:-}
     plugin list         lista plugins disponíveis e instalados
     plugin install <n>  instala ferramentas de uma aplicação (wordpress, moodle, laravel)
-    plugin update [n]   traz a versão atual do plugin (receita, notas do agente)
+    plugin update [n]   traz a versão atual do plugin (receita)
     plugin remove <n>   remove o plugin e suas ferramentas adicionais
 
   ${C_BOLD:-}PROJETO${C_RESET:-}
@@ -107,24 +106,18 @@ usage() {
     test init <suíte>   prepara a suíte de novo, depois de atualizar a aplicação
     test user           cria um usuário de teste temporário (--remove apaga)
     lint [alvo]         os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
-    gate <nível>        portão de qualidade: task (lint e unitários), phase (suíte unitária inteira)
-                        ou feature (lint, unitários e e2e completo); saída curta, relatório em ~/.dev/gate
-    browser             estado do navegador do dev (Chrome for Testing e Playwright MCP)
-    browser install     instala o navegador para testes e para o Claude Code
+    browser             estado do navegador de testes do dev (Chrome for Testing)
+    browser install     instala o navegador para as suítes de navegador (Behat, Dusk)
 
   ${C_BOLD:-}CLAUDE CODE${C_RESET:-}
-    agent add           gera a skill do dev para o Claude Code no projeto; cada ferramenta é opcional:
-                        --playwright  navegador restrito ao projeto
-                        --context7    documentação atualizada da aplicação
-                        --impeccable  direção de UI (instalador oficial)
-                        --tlc         método spec-driven TLC (instalador oficial)
-                        --all         todas as ferramentas e o TLC
-    agent remove        remove a skill, os servidores MCP e o bloco do CLAUDE.md gerados pelo dev
-    agent update        regenera a skill; num clone, instala nesta máquina o que o .mcp.json pede
-    agent list          mostra a skill e as ferramentas instaladas no projeto
-    agent key [nome]    grava a chave do Context7 em ~/.dev/config (--remove apaga)
-    context7            estado do Context7 MCP e da chave de API
-    context7 install    instala o servidor MCP do Context7
+    claude install      instala as ferramentas de IA do Claude Code (--plan mostra e não instala)
+    claude status       o que está instalado; claude doctor diagnostica
+    claude update       aplica as versões fixadas; claude repair conserta o que quebrou
+    claude reset        tira plugins, MCPs, skills e hooks de outras instalações (com backup)
+    claude restore [id] lista os backups ou restaura um
+    claude uninstall    remove o que o dev instalou no Claude Code
+    claude init         prepara este projeto no Claude Code: /init e /impeccable init
+    claude clean        só neste projeto: limpa a IA que o dev gerava nele (--all: do zero)
 
   ${C_BOLD:-}PRIMEIROS PASSOS${C_RESET:-}
     → dev install
@@ -226,10 +219,6 @@ case "$subcommand" in
     source "$DEV_ROOT/lib/passwd.sh"
     cmd_passwd "$@"
     ;;
-  agent)
-    source "$DEV_ROOT/lib/agent.sh"
-    cmd_agent "$@"
-    ;;
   test)
     source "$DEV_ROOT/lib/test.sh"
     cmd_test "$@"
@@ -238,17 +227,13 @@ case "$subcommand" in
     source "$DEV_ROOT/lib/lint.sh"
     cmd_lint "$@"
     ;;
-  gate)
-    source "$DEV_ROOT/lib/gate.sh"
-    cmd_gate "$@"
-    ;;
   browser)
     source "$DEV_ROOT/lib/browser.sh"
     cmd_browser "$@"
     ;;
-  context7)
-    source "$DEV_ROOT/lib/context7.sh"
-    cmd_context7 "$@"
+  claude)
+    source "$DEV_ROOT/lib/claude.sh"
+    cmd_claude "$@"
     ;;
   autostart)
     source "$DEV_ROOT/lib/autostart.sh"

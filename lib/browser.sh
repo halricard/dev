@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Navegador gerenciado pelo dev: Chrome for Testing, chromedriver e o servidor
-# MCP do Playwright. Atende as suítes de teste de navegador (Behat, Dusk) e dá
-# ao Claude Code um navegador restrito aos endereços do projeto.
+# Navegador gerenciado pelo dev: Chrome for Testing e chromedriver. Atende as
+# suítes de teste de navegador (Behat, Dusk).
 #
 # Tudo é opcional e fica em ~/.dev/runtime; nada vai para o projeto.
 
@@ -22,7 +21,6 @@ cmd_browser() {
     status)     browser_status ;;
     install)    browser_install_all ;;
     remove|rm)  browser_remove ;;
-    mcp)        browser_mcp "$@" ;;
     *)          die "uso: ${DEV_COMMAND:-$DEV browser} [status|install|remove]" ;;
   esac
 }
@@ -30,11 +28,8 @@ cmd_browser() {
 browser_prefix()        { printf '%s\n' "$DEV_RUNTIME/chrome/$CHROME_VERSION"; }
 chrome_bin()            { printf '%s\n' "$(browser_prefix)/chrome-linux64/chrome"; }
 chromedriver_bin()      { printf '%s\n' "$(browser_prefix)/chromedriver-linux64/chromedriver"; }
-playwright_mcp_prefix() { printf '%s\n' "$DEV_RUNTIME/playwright-mcp/$PLAYWRIGHT_MCP_VERSION"; }
-playwright_mcp_cli()    { printf '%s\n' "$(playwright_mcp_prefix)/node_modules/@playwright/mcp/cli.js"; }
 
-browser_installed()        { [[ -x "$(chrome_bin)" && -x "$(chromedriver_bin)" ]]; }
-playwright_mcp_installed() { [[ -f "$(playwright_mcp_cli)" ]]; }
+browser_installed() { [[ -x "$(chrome_bin)" && -x "$(chromedriver_bin)" ]]; }
 
 # O sandbox do Chrome depende de namespaces de usuário. Onde o sistema os
 # bloqueia, BROWSER_NO_SANDBOX=1 em ~/.dev/config desliga o sandbox.
@@ -100,26 +95,6 @@ install_browser() {
   ok "Chrome for Testing $CHROME_VERSION  com chromedriver"
 }
 
-install_playwright_mcp() {
-  if playwright_mcp_installed; then
-    ok "Playwright MCP $PLAYWRIGHT_MCP_VERSION  já instalado"
-    return 0
-  fi
-  local node prefix
-  node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
-  prefix="$(playwright_mcp_prefix)"
-  mkdir -p "$prefix"
-  # --ignore-scripts: nenhum script de instalação de terceiros roda na máquina.
-  # O Playwright também não baixa navegador próprio; usa o Chrome acima.
-  if ! with_progress "instalando o Playwright MCP $PLAYWRIGHT_MCP_VERSION" \
-      env PATH="$(dirname "$node"):$PATH" PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
-      "$(dirname "$node")/npm" install --prefix "$prefix" --ignore-scripts \
-      --no-audit --no-fund --save-exact "@playwright/mcp@$PLAYWRIGHT_MCP_VERSION"; then
-    rm -rf "$prefix"
-    return 1
-  fi
-}
-
 # Garante o navegador antes de uma suíte de teste; pergunta antes de baixar.
 ensure_browser() {
   browser_installed && return 0
@@ -135,18 +110,16 @@ browser_install_all() {
   step "NAVEGADOR DO DEV"
   install_browser
   browser_install_deps || true
-  install_playwright_mcp || die "a instalação do Playwright MCP falhou"
   blank
-  hint "suítes de navegador: $DEV test      Claude Code com navegador: $DEV agent add --playwright"
+  hint "suítes de navegador: $DEV test"
   blank
 }
 
 browser_remove() {
   step "REMOVENDO O NAVEGADOR DO DEV"
   stop_chromedriver
-  rm -rf "$DEV_RUNTIME/chrome" "$DEV_RUNTIME/playwright-mcp" "$DEV_CACHE/browser"
-  ok "Chrome for Testing e Playwright MCP removidos"
-  hint "as configurações de MCP nos projetos continuam; tire com: $DEV agent remove"
+  rm -rf "$DEV_RUNTIME/chrome" "$DEV_CACHE/browser"
+  ok "Chrome for Testing removido"
   blank
 }
 
@@ -156,10 +129,8 @@ browser_status() {
   if browser_installed; then mark="${C_GREEN}✔${C_RESET}"; else mark="${C_DIM}○${C_RESET}"; fi
   printf '  %b  %-16s %s\n' "$mark" "Chrome" "for Testing $CHROME_VERSION"
   printf '  %b  %-16s %s\n' "$mark" "chromedriver" "porta $CHROMEDRIVER_PORT, só durante os testes"
-  if playwright_mcp_installed; then mark="${C_GREEN}✔${C_RESET}"; else mark="${C_DIM}○${C_RESET}"; fi
-  printf '  %b  %-16s %s\n' "$mark" "Playwright MCP" "$PLAYWRIGHT_MCP_VERSION  navegador do Claude Code"
   blank
-  if ! browser_installed || ! playwright_mcp_installed; then
+  if ! browser_installed; then
     hint "instale com: $DEV browser install"
   else
     local missing=()
@@ -207,48 +178,4 @@ stop_chromedriver() {
   pid="$(cat "$file" 2>/dev/null || true)"
   [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
   rm -f "$file"
-}
-
-# ---------------------------------------------------------- MCP para o agente
-# Origens que o navegador do agente pode visitar: o site, o endereço de teste e
-# o Mailpit. Fora delas, o Playwright recusa as requisições.
-browser_allowed_origins() {
-  local name="$1"
-  printf 'https://%s.localhost;https://%s;https://mail.localhost\n' "$name" "$(test_host "$name")"
-}
-
-# Argumentos do servidor MCP, um por linha. Sem estado em disco (--isolated),
-# sem janela (--headless) e com o Chrome fixado pelo dev.
-browser_mcp_args() {
-  local name="$1"
-  printf '%s\n' \
-    --executable-path "$(chrome_bin)" \
-    --headless \
-    --isolated \
-    --allowed-origins "$(browser_allowed_origins "$name")" \
-    --output-dir "$DEV_CACHE/browser/$name" \
-    --viewport-size 1366x900
-  browser_no_sandbox && printf '%s\n' --no-sandbox
-  return 0
-}
-
-# Ponto de entrada do servidor MCP, chamado pelo agente pelo comando
-# "dev browser mcp <projeto>". A saída padrão pertence ao protocolo MCP:
-# nenhuma mensagem pode ir para ela.
-browser_mcp() {
-  local name="${1:-}"
-  if [[ -z "$name" ]]; then
-    load_project >/dev/null 2>&1 || die "uso: $DEV browser mcp <projeto>"
-    name="$PROJECT_NAME"
-  fi
-  site_exists "$name" || die "não há projeto chamado \"$name\" — veja $DEV sites"
-  browser_installed && playwright_mcp_installed \
-    || die "o navegador do dev não está instalado — rode: $DEV browser install"
-  local node args=()
-  node="$(node_bin)" || die "o Node do dev não está instalado — rode $DEV install"
-  mapfile -t args < <(browser_mcp_args "$name")
-  mkdir -p "$DEV_CACHE/browser/$name"
-  export_node_env
-  rm -rf "$DEV_TMP"
-  exec "$node" "$(playwright_mcp_cli)" "${args[@]}"
 }
