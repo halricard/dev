@@ -147,6 +147,12 @@ cmd_doctor() {
     problems=$(( problems + 1 ))
   fi
 
+  # O diagnóstico do Claude Code é à parte: consulta o claude e não o ambiente.
+  if has claude; then
+    blank
+    hint "ferramentas de IA do Claude Code: $DEV claude doctor"
+  fi
+
   blank
   problems=$(( problems + missing_command ))
   if (( problems == 0 )); then

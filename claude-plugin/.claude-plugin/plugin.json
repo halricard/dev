@@ -1,0 +1,8 @@
+{
+  "name": "dev",
+  "version": "0.1.0",
+  "description": "Estado e diagnóstico das ferramentas de IA do dev, e como usar os comandos do dev nos projetos.",
+  "author": {
+    "name": "dev"
+  }
+}

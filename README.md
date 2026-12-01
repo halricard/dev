@@ -12,6 +12,7 @@ Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem com
 - **Sem Docker e sem systemd**: Processos leves com supervisão de portas (`port_owner`) e encerramento gracioso (`take_over_ports`).
 - **HTTPS Local Automático**: Certificados SSL locais confiados no navegador via autoridade raiz própria gerada localmente.
 - **Testes e Lint**: As suítes oficiais de cada aplicação (`dev test`) e os linters do projeto (`dev lint`), com saída curta.
+- **Claude Code**: `dev claude install` prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, cada uma pelo mecanismo oficial dela, com backup antes de qualquer mudança e reset do que veio de outras instalações.
 
 ---
 
@@ -26,6 +27,9 @@ dev plugin install wordpress    # ou moodle, ou laravel
 
 # 3. Criar e iniciar um novo projeto
 dev new wordpress meu-blog
+
+# 4. (Opcional) Preparar o Claude Code com as ferramentas de IA do dev
+dev claude install
 ```
 
 O site estará disponível imediatamente em `https://meu-blog.localhost`.
@@ -136,6 +140,55 @@ O dev fornece duas séries do PHP, cada uma na última correção de segurança:
 
 O `PHP=` do `dev.conf` guarda a série, e o `dev install` e o `dev up` trazem a correção nova quando o tarball fixado muda. Um projeto com uma série que o dev não fornece mais (como a 8.3) segue com o PHP que já estava na máquina, sem correções, e o `dev up` avisa para trocar o `PHP=`.
 
+### Claude Code
+
+`dev claude` cuida das ferramentas de IA na configuração global do Claude Code (`~/.claude`). Nada é gerado dentro dos projetos.
+
+| Componente | O que é | Como entra |
+|---|---|---|
+| `dev` | plugin do próprio dev: `/dev:status`, `/dev:doctor`, `/dev:help` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint` | marketplace local (este repositório) |
+| `mattpocock` | skills de engenharia do Matt Pocock (`to-spec`, `to-tickets`, `implement`, `tdd`, `code-review`, `ask-matt`…) | plugin `mattpocock-skills` do marketplace oficial |
+| `impeccable` | skill e subagentes de UI | instalador oficial, versão fixada, escopo do usuário, **sem o hook de design** |
+| `rtk` | reduz a saída dos comandos antes de chegar ao modelo | binário da release com sha256 em `~/.dev/runtime/rtk` e `rtk init -g` (hook, `RTK.md` e `@RTK.md`) |
+| `caveman` | respostas concisas | só as skills `caveman`, `ultracave` e `megacave`, pelo `npx skills`, fixadas na tag; nada de hook, MCP, statusline ou runtime |
+| `context7` | documentação atualizada de bibliotecas | plugin `context7` do marketplace oficial (MCP hospedado); o login OAuth é manual, pelo `/mcp` |
+| `playwright` | navegador para o Claude | `@playwright/mcp` fixado, com o Node e o Chrome for Testing do dev; sem janela e com perfil em memória |
+| `gh` | GitHub CLI | repositório apt oficial, só quando falta; o login (`gh auth login`) é manual |
+
+```bash
+dev claude install --plan                 # mostra o plano, não muda nada
+dev claude install                        # instala tudo; pergunta se quer resetar o que veio de outras instalações
+dev claude install --reset                # reseta antes de instalar, sem perguntar
+dev claude install --component rtk,caveman
+dev claude status                         # o que está instalado
+dev claude doctor                         # diagnóstico completo, com os comandos de correção
+dev claude reset                          # tira plugins, MCPs, skills, comandos, agentes, hooks, statusline e CLAUDE.md de terceiros
+dev claude reset --only skills,hooks      # só esses tipos
+dev claude restore                        # lista os backups; restore <id> volta a um deles
+dev claude update                         # aplica as versões fixadas e atualiza os plugins
+dev claude repair                         # reinstala só o que o dev instalou e quebrou
+dev claude backup                         # backup manual das configurações do Claude Code
+dev claude uninstall --component caveman  # remove só o que o dev instalou
+dev claude clean --plan                   # no projeto: o que o antigo dev agent deixou nele
+dev claude clean                          # tira (com backup); --keep-impeccable mantém o Impeccable do projeto
+```
+
+**Projeto que usava o antigo `dev agent`:** rode `dev claude clean` na pasta dele. Saem a skill `.claude/skills/dev`, os subagentes `dev-*`, o TLC (`.claude/skills/tlc-spec-driven`), os servidores `dev-playwright` e `dev-context7` do `.mcp.json`, o bloco do `CLAUDE.md`, as permissões, o modelo e o esforço que o dev agent gravava no `.claude/settings.json` e a cópia do Impeccable do projeto, com o hook de design. Ficam `.specs/`, `.impeccable/`, `PRODUCT.md`, `DESIGN.md`, o resto do `CLAUDE.md` e tudo o que é seu. O backup fica em `~/.dev/claude/backups/<id>-clean-<projeto>`, e o `dev claude restore <id>` devolve os arquivos. Depois, nada precisa ser instalado no projeto: as ferramentas são globais. Commite a limpeza, já que esses arquivos estavam no git.
+
+Regras:
+
+- **Backup antes de mudar.** Install, update, repair, reset, restore e uninstall copiam para `~/.dev/claude/backups/<id>` (pasta `0700`) o `settings.json`, o `settings.local.json`, o `CLAUDE.md`, o `RTK.md`, a lista de plugins e marketplaces, as skills, os comandos, os agentes e os hooks, mais os servidores MCP do usuário (só a chave `mcpServers` do `~/.claude.json`) e o estado do dev. Um `MANIFEST` guarda o sha256 e o tamanho de cada arquivo. Sem backup, nada muda.
+- **O reset preserva** login (`.credentials.json`), sessões, histórico, projetos, configurações que o dev não reconhece e tudo o que o dev instalou. Nunca apaga o `~/.claude` inteiro.
+- **Sem terminal, só com `--yes`.** O dev nunca presume consentimento; o `--plan` não grava nada.
+- **Idempotente.** Rodar o install de novo não duplica plugin, MCP, hook nem skill.
+- **Binários que já existiam ficam.** Um `rtk` ou `gh` instalado antes do dev é usado como está e nunca é apagado pelo uninstall.
+- **Versões** em `versions.sh` (`RTK_VERSION`, `IMPECCABLE_VERSION`, `CAVEMAN_VERSION`, `SKILLS_CLI_VERSION`, `PLAYWRIGHT_MCP_VERSION`). Os plugins do marketplace oficial seguem o commit que o marketplace fixa.
+- **Log** das operações em `~/.dev/claude/log/claude.log`: comandos e saídas, nunca o conteúdo das configurações.
+
+Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. O dev não cria um bloco no `CLAUDE.md` global: só o RTK acrescenta o `@RTK.md` dele.
+
+Limites conhecidos: o dev não sabe se o login do Context7 foi feito (não lê credenciais), então o Context7 aparece sempre como ação manual. O `restore` não apaga o que não existia no backup, e um plugin restaurado que não está no cache do Claude Code volta pelo `/plugin`. O Playwright MCP usa um Chrome for Testing diferente do build que o Playwright fixa; funciona, mas convém conferir ao subir uma das duas versões.
+
 ---
 
 ## Comandos
@@ -177,6 +230,7 @@ dev autostart           sobe a pilha no início do sistema
 dev test                suítes de teste da aplicação e usuário de teste temporário (test user)
 dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
 dev browser             navegador de testes do dev, para Behat e Dusk (status, install, remove)
+dev claude              ferramentas de IA do Claude Code (install, status, doctor, update, repair, backup, restore, reset, uninstall)
 ```
 
 ---

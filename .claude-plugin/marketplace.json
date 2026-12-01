@@ -1,0 +1,16 @@
+{
+  "name": "dev",
+  "owner": {
+    "name": "dev"
+  },
+  "metadata": {
+    "description": "Plugin do dev para o Claude Code, instalado pelo dev claude install."
+  },
+  "plugins": [
+    {
+      "name": "dev",
+      "source": "./claude-plugin",
+      "description": "Estado e diagnóstico das ferramentas de IA do dev, e como usar os comandos do dev nos projetos."
+    }
+  ]
+}

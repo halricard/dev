@@ -12,6 +12,7 @@
 #   dev fix                     recupera o ambiente meio de pé
 #   dev doctor
 #   dev test                    suítes de teste da aplicação e usuário de teste temporário
+#   dev claude install          ferramentas de IA do Claude Code, na configuração do usuário
 #
 # Nomes em inglês, prosa em português (contrato do CLAUDE.md).
 
@@ -107,6 +108,15 @@ usage() {
     lint [alvo]         os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
     browser             estado do navegador de testes do dev (Chrome for Testing)
     browser install     instala o navegador para as suítes de navegador (Behat, Dusk)
+
+  ${C_BOLD:-}CLAUDE CODE${C_RESET:-}
+    claude install      instala as ferramentas de IA do Claude Code (--plan mostra e não instala)
+    claude status       o que está instalado; claude doctor diagnostica
+    claude update       aplica as versões fixadas; claude repair conserta o que quebrou
+    claude reset        tira plugins, MCPs, skills e hooks de outras instalações (com backup)
+    claude restore [id] lista os backups ou restaura um
+    claude uninstall    remove o que o dev instalou no Claude Code
+    claude clean        no projeto: limpa a configuração de IA que o dev gerava nele antes (com backup)
 
   ${C_BOLD:-}PRIMEIROS PASSOS${C_RESET:-}
     → dev install
@@ -219,6 +229,10 @@ case "$subcommand" in
   browser)
     source "$DEV_ROOT/lib/browser.sh"
     cmd_browser "$@"
+    ;;
+  claude)
+    source "$DEV_ROOT/lib/claude.sh"
+    cmd_claude "$@"
     ;;
   autostart)
     source "$DEV_ROOT/lib/autostart.sh"

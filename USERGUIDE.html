@@ -88,6 +88,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <li><b>Arquitetura de Plugins</b>: Aplicações pesadas (WordPress, Laravel, Moodle) não poluem o core. Instale incrementalmente apenas o que você precisa.</li>
     <li><b>Sem Docker nem systemd</b>: Inicialização instantânea em segundos, baixo consumo de memória e supervisão inteligente de portas.</li>
     <li><b>Testes e lint</b>: As suítes oficiais de cada aplicação (<code>dev test</code>) e os linters do projeto (<code>dev lint</code>), com saída curta.</li>
+    <li><b>Claude Code</b>: O <code>dev claude</code> instala um conjunto pequeno de ferramentas de IA na configuração global do Claude Code, com backup antes de qualquer mudança e reset do que veio de outras instalações (veja a <a href="#claude">seção 9</a>).</li>
   </ul>
 </section>
 
@@ -306,8 +307,42 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>Quem já tinha o plugin da aplicação instalado antes de atualizar o dev roda também <code>dev plugin update &lt;app&gt;</code>: o dev usa a cópia instalada da receita, e uma cópia antiga não conhece a versão fixada. O <code>dev up</code> e o <code>dev pin</code> avisam quando é o caso.</p>
 </section>
 
+<section id="claude">
+  <h2>9. Claude Code</h2>
+  <p>O <code>dev claude</code> prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, na configuração global do usuário (<code>~/.claude</code>). Cada ferramenta entra pelo mecanismo oficial dela, e nada é gerado dentro dos projetos.</p>
+  <table>
+    <tr><th>Componente</th><th>O que faz</th></tr>
+    <tr><td><code>dev</code></td><td>Plugin do dev: <code>/dev:status</code>, <code>/dev:doctor</code>, <code>/dev:help</code> e a skill que ensina o Claude a usar <code>dev exec</code>, <code>dev test</code> e <code>dev lint</code></td></tr>
+    <tr><td><code>mattpocock</code></td><td>Skills de engenharia do Matt Pocock, pelo plugin do marketplace oficial</td></tr>
+    <tr><td><code>impeccable</code></td><td>Skill e subagentes de UI, na versão fixada e sem o hook de design</td></tr>
+    <tr><td><code>rtk</code></td><td>Reduz a saída dos comandos; binário com sha256 e hook oficial (<code>rtk init -g</code>)</td></tr>
+    <tr><td><code>caveman</code></td><td>Só as skills de voz; nada de hook, MCP ou runtime</td></tr>
+    <tr><td><code>context7</code></td><td>Documentação atualizada, pelo plugin oficial; login OAuth manual pelo <code>/mcp</code></td></tr>
+    <tr><td><code>playwright</code></td><td>Servidor MCP fixado, com o Chrome for Testing do dev, sem janela e com perfil em memória</td></tr>
+    <tr><td><code>gh</code></td><td>GitHub CLI pelo repositório apt oficial; login manual com <code>gh auth login</code></td></tr>
+  </table>
+  <p class="scope machine">na máquina</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev claude install --plan</span>
+<span class="pr">$</span> <span class="in">dev claude install</span>
+<span class="out">  CONFIGURAÇÃO DE OUTRAS INSTALAÇÕES
+  •  skill old-skill
+  •  hook Stop: echo foreign  (settings.json)
+  ?  resetar antes de instalar? (backup antes; login, sessões e histórico ficam) [s/N]</span>
+<span class="pr">$</span> <span class="in">dev claude status</span>
+<span class="pr">$</span> <span class="in">dev claude doctor</span></div>
+  <h3>Reset, backup e restauração</h3>
+  <p>O <code>dev claude reset</code> tira o que veio de outras instalações: plugins e marketplaces de terceiros, servidores MCP do usuário, skills, comandos, agentes, hooks, statusline e o <code>CLAUDE.md</code> global. O <code>--only</code> escolhe os tipos. Login, sessões, histórico, projetos e o que o dev instalou ficam. O <code>dev claude install</code> oferece o reset quando encontra configuração antiga, e o <code>--reset</code> o faz sem perguntar.</p>
+  <p>Toda operação que muda o <code>~/.claude</code> faz antes um backup em <code>~/.dev/claude/backups</code>, só legível pelo usuário e com sha256 de cada arquivo. O <code>dev claude restore</code> lista os backups, e o <code>dev claude restore &lt;id&gt;</code> volta a um deles, guardando antes a configuração atual. Sem terminal, os comandos que mudam algo só rodam com <code>--yes</code>.</p>
+  <h3>Projeto que usava o antigo dev agent</h3>
+  <p>Na pasta do projeto, o <code>dev claude clean</code> tira o que o antigo <code>dev agent</code> gerou: a skill <code>.claude/skills/dev</code>, os subagentes <code>dev-*</code>, o TLC, os servidores <code>dev-playwright</code> e <code>dev-context7</code> do <code>.mcp.json</code>, o bloco do <code>CLAUDE.md</code>, as permissões do <code>.claude/settings.json</code> e a cópia do Impeccable do projeto (<code>--keep-impeccable</code> a mantém). Ficam <code>.specs/</code>, <code>.impeccable/</code>, <code>PRODUCT.md</code> e tudo o que é seu. O <code>--plan</code> mostra antes, e o backup permite desfazer com <code>dev claude restore</code>.</p>
+  <p class="scope project">no diretório do projeto</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev claude clean --plan</span>
+<span class="pr">$</span> <span class="in">dev claude clean</span></div>
+  <p>As versões ficam fixadas em <code>versions.sh</code>, e o <code>dev claude update</code> as aplica. O <code>dev claude uninstall</code> remove o que o dev instalou; um <code>rtk</code> ou <code>gh</code> que já existia antes fica.</p>
+</section>
+
 <section id="tabela-comandos">
-  <h2>9. Tabela Completa de Comandos do Projeto</h2>
+  <h2>10. Tabela Completa de Comandos do Projeto</h2>
   <table>
     <tr><th>Comando</th><th>Onde Rodar</th><th>Descrição</th></tr>
     <tr><td><code>dev up</code></td><td>Projeto</td><td>Coloca o projeto no ar com banco, vhost, agenda e workers</td></tr>
@@ -339,6 +374,13 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev lint [alvo]</code></td><td>Projeto</td><td>Roda os linters da aplicação (o moodle-cs e o WPCS o dev instala sozinho); <code>--changed</code> só no que ainda não entrou num commit, <code>--since &lt;ref&gt;</code> no que mudou desde um ramo, <code>--fix</code> corrige o que der</td></tr>
     <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing, o navegador do Behat e do Dusk</td></tr>
     <tr><td><code>dev plugin update [nome]</code></td><td>Máquina</td><td>Traz a versão atual da receita para plugins instalados</td></tr>
+    <tr><td><code>dev claude install</code></td><td>Máquina</td><td>Instala as ferramentas de IA do Claude Code (<code>--plan</code>, <code>--component</code>, <code>--reset</code>)</td></tr>
+    <tr><td><code>dev claude status|doctor</code></td><td>Máquina</td><td>Estado e diagnóstico, sem mudar nada</td></tr>
+    <tr><td><code>dev claude update|repair</code></td><td>Máquina</td><td>Aplica as versões fixadas; reinstala o que quebrou</td></tr>
+    <tr><td><code>dev claude reset</code></td><td>Máquina</td><td>Tira do Claude Code o que veio de outras instalações, com backup</td></tr>
+    <tr><td><code>dev claude backup|restore [id]</code></td><td>Máquina</td><td>Backup das configurações do Claude Code e restauração</td></tr>
+    <tr><td><code>dev claude uninstall</code></td><td>Máquina</td><td>Remove o que o dev instalou no Claude Code</td></tr>
+    <tr><td><code>dev claude clean</code></td><td>Projeto</td><td>Tira do projeto o que o antigo <code>dev agent</code> gerou, com backup</td></tr>
   </table>
 </section>
 

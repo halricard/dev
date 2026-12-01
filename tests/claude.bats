@@ -1,0 +1,788 @@
+#!/usr/bin/env bats
+# Testes do dev claude: componentes de IA na configuração global do Claude Code,
+# backup, reset e restauração. O claude, o rtk, o gh, o npx e o npm são falsos:
+# nada sai para a rede e o ~/.claude é o do sandbox do teste.
+
+load helper
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export DEV_HOME="$BATS_TEST_TMPDIR/sandbox"
+  export DEV_CACHE="$BATS_TEST_TMPDIR/cache"
+  export NO_COLOR=1
+  unset DEV_YES CLAUDE_CONFIG_DIR FAKE_NPX_FAIL FAKE_GH_AUTH
+  export CALLS="$BATS_TEST_TMPDIR/calls"
+  export FAKE_CLAUDE="$BATS_TEST_TMPDIR/fake-claude"
+  TEST_PROJECT="$BATS_TEST_TMPDIR/project"
+  mkdir -p "$HOME/.claude" "$DEV_HOME" "$TEST_PROJECT" "$FAKE_CLAUDE"
+  STUBS_BIN="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$STUBS_BIN"
+  # Só os falsos e o sistema: nenhum rtk, gh ou claude de verdade da máquina.
+  export PATH="$STUBS_BIN:/usr/bin:/bin"
+  fake_claude
+  fake_rtk
+  fake_gh
+  fake_node
+  fake_browser
+  printf '#!/bin/sh\nexit 1\n' > "$STUBS_BIN/pgrep"; chmod +x "$STUBS_BIN/pgrep"
+}
+
+fake_claude() {
+  cat > "$STUBS_BIN/claude" <<'SH'
+#!/usr/bin/env bash
+printf 'claude %s\n' "$*" >> "$CALLS"
+state="$FAKE_CLAUDE"
+[[ -f "$state/plugins.json" ]] || echo '[]' > "$state/plugins.json"
+[[ -f "$state/markets.json" ]] || echo '[]' > "$state/markets.json"
+cj="$HOME/.claude.json"
+edit() { local f="$1"; shift; jq "$@" "$f" > "$f.tmp" && mv "$f.tmp" "$f"; }
+case "$1" in
+  --version) echo "2.1.333 (Claude Code)"; exit 0 ;;
+  plugin)
+    case "$2" in
+      list) cat "$state/plugins.json" ;;
+      install) edit "$state/plugins.json" --arg id "$3" \
+                 '. + [{id: $id, version: "0.1.0", scope: "user", enabled: true, installPath: ""}]' ;;
+      uninstall) edit "$state/plugins.json" --arg id "$3" 'map(select(.id != $id))' ;;
+      update) ;;
+      marketplace)
+        case "$3" in
+          list) cat "$state/markets.json" ;;
+          add)
+            if [[ -f "$4/.claude-plugin/marketplace.json" ]]; then
+              name="$(jq -r .name "$4/.claude-plugin/marketplace.json")"
+            else
+              name="${4##*/}"
+            fi
+            edit "$state/markets.json" --arg n "$name" '. + [{name: $n}]' ;;
+          remove) edit "$state/markets.json" --arg n "$4" 'map(select(.name != $n))' ;;
+          update) ;;
+        esac ;;
+    esac ;;
+  mcp)
+    case "$2" in
+      add)
+        shift 2
+        while [[ "$1" == --* && "$1" != -- ]]; do shift 2; done
+        name="$1"; shift
+        [[ "$1" == -- ]] && shift
+        command="$1"; shift
+        [[ -f "$cj" ]] || echo '{}' > "$cj"
+        list="$(printf '%s\n' "$@" | jq -R . | jq -sc .)"
+        edit "$cj" --arg n "$name" --arg c "$command" --argjson a "$list" \
+          '.mcpServers[$n] = {type: "stdio", command: $c, args: $a}' ;;
+      remove)
+        [[ -f "$cj" ]] && edit "$cj" --arg n "$3" 'del(.mcpServers[$n])' ;;
+    esac ;;
+esac
+exit 0
+SH
+  chmod +x "$STUBS_BIN/claude"
+}
+
+# rtk falso que imita o rtk init -g: hook no settings.json, RTK.md e @RTK.md.
+fake_rtk() {
+  cat > "$STUBS_BIN/rtk" <<'SH'
+#!/usr/bin/env bash
+printf 'rtk %s\n' "$*" >> "$CALLS"
+settings="$HOME/.claude/settings.json"
+case "$1" in
+  --version) echo "rtk ${FAKE_RTK_VERSION:-1.3.0}" ;;
+  gain) echo "saved" ;;
+  init)
+    if [[ " $* " == *" --show "* ]]; then
+      grep -q 'rtk hook claude' "$settings" 2>/dev/null && echo "[ok] Hook: rtk hook claude"
+      exit 0
+    fi
+    if [[ " $* " == *" --uninstall "* ]]; then
+      jq '.hooks.PreToolUse |= map(select(.hooks[0].command != "rtk hook claude"))' "$settings" > "$settings.tmp" \
+        && mv "$settings.tmp" "$settings"
+      rm -f "$HOME/.claude/RTK.md"
+      sed -i '/^@RTK.md$/d' "$HOME/.claude/CLAUDE.md" 2>/dev/null
+      exit 0
+    fi
+    [[ -f "$settings" ]] || echo '{}' > "$settings"
+    if ! grep -q 'rtk hook claude' "$settings"; then
+      jq '.hooks.PreToolUse += [{matcher: "Bash", hooks: [{type: "command", command: "rtk hook claude"}]}]' \
+        "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
+    fi
+    echo "rtk" > "$HOME/.claude/RTK.md"
+    grep -qx '@RTK.md' "$HOME/.claude/CLAUDE.md" 2>/dev/null || echo '@RTK.md' >> "$HOME/.claude/CLAUDE.md" ;;
+esac
+SH
+  chmod +x "$STUBS_BIN/rtk"
+}
+
+fake_gh() {
+  cat > "$STUBS_BIN/gh" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  --version) echo "gh version 2.46.0 (2026-01-01)" ;;
+  auth) exit "${FAKE_GH_AUTH:-1}" ;;
+esac
+SH
+  chmod +x "$STUBS_BIN/gh"
+}
+
+# Node do dev falso, com npx e npm que imitam os instaladores.
+fake_node() {
+  local bin="$DEV_HOME/runtime/node/$NODE_VERSION/bin"
+  mkdir -p "$bin"
+  printf 'DEFAULT_NODE=%s\n' "$NODE_VERSION" > "$DEV_HOME/config"
+  cat > "$bin/node" <<'SH'
+#!/usr/bin/env bash
+printf 'node %s\n' "$*" >> "$CALLS"
+SH
+  cat > "$bin/npx" <<'SH'
+#!/usr/bin/env bash
+printf 'npx %s\n' "$*" >> "$CALLS"
+args=" $* "
+[[ -n "${FAKE_NPX_FAIL:-}" && "$args" == *"$FAKE_NPX_FAIL"* ]] && { echo "falha simulada" >&2; exit 1; }
+case "$args" in
+  *" impeccable@"*" install "*)
+    version="${args#* impeccable@}"; version="${version%% *}"
+    mkdir -p "$HOME/.claude/skills/impeccable" "$HOME/.claude/agents"
+    printf -- '---\nname: impeccable\nversion: %s\n---\n' "$version" > "$HOME/.claude/skills/impeccable/SKILL.md"
+    touch "$HOME/.claude/agents/impeccable-documenter.md" ;;
+  *" skills@"*" add "*)
+    collect=0
+    for arg in "$@"; do
+      if [[ "$arg" == --skill ]]; then collect=1; continue; fi
+      [[ "$arg" == -* ]] && collect=0
+      if (( collect )); then
+        mkdir -p "$HOME/.claude/skills/$arg"
+        printf -- '---\nname: %s\n---\n' "$arg" > "$HOME/.claude/skills/$arg/SKILL.md"
+      fi
+    done ;;
+esac
+SH
+  cat > "$bin/npm" <<'SH'
+#!/usr/bin/env bash
+printf 'npm %s\n' "$*" >> "$CALLS"
+prefix=""
+while [[ $# -gt 0 ]]; do [[ "$1" == --prefix ]] && prefix="$2"; shift; done
+mkdir -p "$prefix/node_modules/@playwright/mcp"
+touch "$prefix/node_modules/@playwright/mcp/cli.js"
+SH
+  chmod +x "$bin/node" "$bin/npx" "$bin/npm"
+}
+
+fake_browser() {
+  local prefix="$DEV_HOME/runtime/chrome/$CHROME_VERSION"
+  mkdir -p "$prefix/chrome-linux64" "$prefix/chromedriver-linux64"
+  printf '#!/bin/sh\n' > "$prefix/chrome-linux64/chrome"
+  printf '#!/bin/sh\n' > "$prefix/chromedriver-linux64/chromedriver"
+  chmod +x "$prefix/chrome-linux64/chrome" "$prefix/chromedriver-linux64/chromedriver"
+}
+
+# O lock em ~/.dev/claude é só um marcador de operação em andamento.
+snapshot() {
+  find "$HOME" "$DEV_HOME" \( -type d -printf '%p/\n' \) -o -printf '%p %s %T@\n' 2>/dev/null \
+    | grep -v -e "^$DEV_HOME/claude/$" -e "^$DEV_HOME/claude/lock " | sort
+}
+
+calls_count() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
+
+hook_count() {
+  jq '[.hooks // {} | .[] | .[] | .hooks[] | select(.command == "rtk hook claude")] | length' \
+    "$HOME/.claude/settings.json"
+}
+
+# Configuração de outras instalações, mais login, histórico e projetos.
+foreign_config() {
+  mkdir -p "$HOME/.claude/skills/old-skill" "$HOME/.claude/skills/synced" \
+           "$HOME/.claude/commands" "$HOME/.claude/agents" "$HOME/.claude/hooks" \
+           "$HOME/.claude/projects/p1"
+  echo x > "$HOME/.claude/skills/old-skill/SKILL.md"
+  echo x > "$HOME/.claude/skills/synced/keep"
+  echo x > "$HOME/.claude/commands/old.md"
+  echo x > "$HOME/.claude/agents/old-agent.md"
+  echo x > "$HOME/.claude/hooks/old-hook.sh"
+  echo '{"token":"t"}' > "$HOME/.claude/.credentials.json"
+  echo '{"h":1}' > "$HOME/.claude/history.jsonl"
+  echo x > "$HOME/.claude/projects/p1/session.jsonl"
+  printf 'Regra antiga\n' > "$HOME/.claude/CLAUDE.md"
+  cat > "$HOME/.claude/settings.json" <<'JSON'
+{"theme":"dark","model":"opus",
+ "hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo foreign"}]}]},
+ "statusLine":{"type":"command","command":"~/.claude/statusline.sh"},
+ "extraKnownMarketplaces":{"other":{"source":{"source":"github","repo":"x/other"}}}}
+JSON
+  echo '{"oauthAccount":{"x":1},"mcpServers":{"old":{"type":"stdio","command":"old-mcp","args":[]}}}' \
+    > "$HOME/.claude.json"
+  echo '[{"id":"thing@other","version":"1","scope":"user","enabled":true},{"id":"x@builtin","version":"unknown","scope":"user","enabled":true}]' \
+    > "$FAKE_CLAUDE/plugins.json"
+  echo '[{"name":"other"},{"name":"claude-plugins-official"}]' > "$FAKE_CLAUDE/markets.json"
+}
+
+# ------------------------------------------------------------------- comandos
+
+@test "dev claude sem subcomando mostra o estado; subcomando desconhecido erra" {
+  run dev_cmd claude
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"CLAUDE CODE"* ]]
+  [[ "$output" == *"mattpocock"* ]]
+  run dev_cmd claude voar
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"uso:"* ]]
+}
+
+@test "a ajuda do dev lista o dev claude" {
+  run dev_cmd help
+  [[ "$output" == *"claude install"* ]]
+  [[ "$output" == *"claude reset"* ]]
+}
+
+@test "componente desconhecido é recusado" {
+  run dev_cmd claude install --component foo --plan
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"componente desconhecido: foo"* ]]
+}
+
+@test "sem o Claude Code, o install para e aponta a instalação oficial" {
+  rm "$STUBS_BIN/claude"
+  run dev_cmd claude install --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"o Claude Code não está instalado"* ]]
+  [[ "$output" == *"docs.anthropic.com"* ]]
+}
+
+# ------------------------------------------------------------------- install
+
+@test "install --plan mostra o plano e não muda nada" {
+  foreign_config
+  local before
+  before="$(snapshot)"
+  run dev_cmd claude install --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PLANO"* ]]
+  [[ "$output" == *"apenas simulação"* ]]
+  [[ "$output" == *"skill old-skill"* ]]
+  [ "$(snapshot)" == "$before" ]
+  [ "$(calls_count 'plugin install')" -eq 0 ]
+  [ "$(calls_count 'mcp add')" -eq 0 ]
+}
+
+@test "install sem terminal e sem --yes não muda nada" {
+  local before
+  before="$(snapshot)"
+  run dev_cmd claude install
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"repita com --yes"* ]]
+  [ "$(snapshot)" == "$before" ]
+}
+
+@test "install --yes instala os componentes e registra o que é do dev" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"RESULTADO"* ]]
+  [[ "$output" == *"backup"* ]]
+  grep -q 'plugin install dev@dev' "$CALLS"
+  grep -q 'plugin install mattpocock-skills@claude-plugins-official' "$CALLS"
+  grep -q 'plugin install context7@claude-plugins-official' "$CALLS"
+  grep -q "plugin marketplace add $ROOT" "$CALLS"
+  [ "$(jq -r '.mcpServers.playwright.command' "$HOME/.claude.json")" == "$ROOT/dev" ]
+  [ "$(jq -r '.mcpServers.playwright.args | join(" ")' "$HOME/.claude.json")" == "claude mcp playwright" ]
+  [ "$(hook_count)" -eq 1 ]
+  [ -f "$HOME/.claude/skills/impeccable/SKILL.md" ]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
+  for id in dev mattpocock impeccable rtk caveman context7 playwright; do
+    [ -f "$DEV_HOME/claude/state/$id" ]
+  done
+  grep -qx 'preexisting=1' "$DEV_HOME/claude/state/rtk"
+  ls -d "$DEV_HOME"/claude/backups/*-install
+}
+
+@test "context7 e gh sem login aparecem como ação manual, sem declarar sucesso" {
+  run dev_cmd claude install --yes --component context7,gh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"context7"*"ação manual"* ]]
+  [[ "$output" == *"gh"*"ação manual"*"sem login"* ]]
+  [[ "$output" == *"/mcp"* ]]
+  [[ "$output" == *"gh auth login"* ]]
+}
+
+@test "segunda execução do install não duplica plugin, MCP, hook nem skill" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  local installs adds npx
+  installs="$(calls_count 'plugin install')"
+  adds="$(calls_count 'mcp add')"
+  npx="$(calls_count '^npx')"
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nada a instalar"* ]]
+  [ "$(calls_count 'plugin install')" -eq "$installs" ]
+  [ "$(calls_count 'mcp add')" -eq "$adds" ]
+  [ "$(calls_count '^npx')" -eq "$npx" ]
+  [ "$(hook_count)" -eq 1 ]
+  [ "$(jq 'length' "$FAKE_CLAUDE/plugins.json")" -eq 3 ]
+}
+
+@test "caveman entra só com as skills de voz, fixado e restrito ao Claude Code" {
+  run dev_cmd claude install --yes --component caveman
+  [ "$status" -eq 0 ]
+  run grep '^npx' "$CALLS"
+  [[ "$output" == *"skills@$SKILLS_CLI_VERSION add JuliusBrussee/caveman@$CAVEMAN_VERSION"* ]]
+  [[ "$output" == *"--skill caveman ultracave megacave"* ]]
+  [[ "$output" == *"-a claude-code"* ]]
+  [[ "$output" == *" -g "* ]]
+  for skill in caveman ultracave megacave; do
+    [ -f "$HOME/.claude/skills/$skill/SKILL.md" ]
+  done
+  ! grep -qi caveman "$HOME/.claude/settings.json" 2>/dev/null
+  ! grep -qi caveman "$HOME/.claude.json" 2>/dev/null
+  ! grep -q 'plugin install caveman' "$CALLS"
+}
+
+@test "impeccable entra no escopo do usuário sem hook, e os subagentes dele são do dev" {
+  run dev_cmd claude install --yes --component impeccable
+  [ "$status" -eq 0 ]
+  run grep '^npx' "$CALLS"
+  [[ "$output" == *"impeccable@$IMPECCABLE_VERSION install -y --providers=claude --scope=user --no-hooks"* ]]
+  grep -q 'impeccable-documenter.md' "$DEV_HOME/claude/state/impeccable"
+  run dev_cmd claude reset --plan
+  [[ "$output" != *"impeccable-documenter"* ]]
+}
+
+@test "a falha de um componente não impede os outros e o install sai com erro" {
+  export FAKE_NPX_FAIL="impeccable@"
+  run dev_cmd claude install --yes --no-reset --component impeccable,caveman,context7
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"impeccable"*"falhou"* ]]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
+  grep -q 'plugin install context7@claude-plugins-official' "$CALLS"
+  [ ! -f "$DEV_HOME/claude/state/impeccable" ]
+}
+
+@test "install troca, com --yes, um servidor playwright de outra instalação" {
+  echo '{"mcpServers":{"playwright":{"type":"stdio","command":"npx","args":["@playwright/mcp@latest"]}}}' > "$HOME/.claude.json"
+  run dev_cmd claude install --yes --no-reset --component playwright
+  [ "$status" -eq 0 ]
+  grep -q 'mcp remove playwright --scope user' "$CALLS"
+  [ "$(jq -r '.mcpServers.playwright.command' "$HOME/.claude.json")" == "$ROOT/dev" ]
+}
+
+@test "o servidor Playwright usa o Chrome do dev, sem janela e com perfil em memória" {
+  run dev_cmd claude install --yes --component playwright
+  [ "$status" -eq 0 ]
+  : > "$CALLS"
+  run dev_cmd claude mcp playwright
+  run grep '^node' "$CALLS"
+  [[ "$output" == *"@playwright/mcp/cli.js"* ]]
+  [[ "$output" == *"--executable-path $DEV_HOME/runtime/chrome/$CHROME_VERSION/chrome-linux64/chrome"* ]]
+  [[ "$output" == *"--headless"* ]]
+  [[ "$output" == *"--isolated"* ]]
+  [[ "$output" != *"--no-sandbox"* ]]
+  echo 'BROWSER_NO_SANDBOX=1' >> "$DEV_HOME/config"
+  : > "$CALLS"
+  run dev_cmd claude mcp playwright
+  grep -q -- '--no-sandbox' "$CALLS"
+}
+
+@test "o servidor Playwright não sobe sem o pacote e não escreve na saída padrão" {
+  run --separate-stderr dev_cmd claude mcp playwright
+  [ "$status" -ne 0 ]
+  [ -z "$output" ]
+}
+
+@test "o rtk baixado pelo dev fica no runtime, com link no PATH, e sai no uninstall" {
+  rm "$STUBS_BIN/rtk"
+  mkdir -p "$BATS_TEST_TMPDIR/rtkpkg" "$HOME/.local/bin"
+  cp "$BATS_TEST_TMPDIR/bin/gh" /dev/null
+  # O tarball falso traz o mesmo rtk falso dos outros testes.
+  fake_rtk
+  mv "$STUBS_BIN/rtk" "$BATS_TEST_TMPDIR/rtkpkg/rtk"
+  tar -czf "$BATS_TEST_TMPDIR/rtk.tgz" -C "$BATS_TEST_TMPDIR/rtkpkg" rtk
+  run libraries '
+    source "$DEV_ROOT/lib/claude.sh"
+    download() { printf "%s\n" "'"$BATS_TEST_TMPDIR"'/rtk.tgz"; }
+    PATH="$HOME/.local/bin:$PATH"
+    CLAUDE_YES=1
+    claude_rtk_install
+    readlink -f "$HOME/.local/bin/rtk"
+    claude_state_get rtk preexisting
+    claude_rtk_remove
+    [[ -e "$HOME/.local/bin/rtk" ]] && echo "link ficou"
+    true
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"$DEV_HOME/runtime/rtk/$RTK_VERSION/rtk"* ]]
+  [[ "$output" != *"link ficou"* ]]
+  [ ! -d "$DEV_HOME/runtime/rtk" ]
+}
+
+@test "um rtk que não responde ao rtk gain não recebe o hook" {
+  cat > "$STUBS_BIN/rtk" <<'SH'
+#!/bin/sh
+[ "$1" = "--version" ] && echo "rtk 0.3.0" && exit 0
+exit 2
+SH
+  chmod +x "$STUBS_BIN/rtk"
+  run dev_cmd claude install --yes --component rtk
+  [[ "$output" == *"não é o Rust Token Killer"* ]]
+  [ ! -f "$HOME/.claude/settings.json" ] || [ "$(hook_count)" -eq 0 ]
+}
+
+@test "status e doctor não instalam nada" {
+  local before
+  before="$(snapshot)"
+  run dev_cmd claude status
+  [ "$status" -eq 0 ]
+  run dev_cmd claude doctor
+  [[ "$output" == *"SISTEMA"* ]]
+  [[ "$output" == *"COMPONENTES"* ]]
+  [ "$(snapshot)" == "$before" ]
+  [ "$(calls_count 'install')" -eq 0 ]
+}
+
+@test "doctor aponta MCP duplicado e configuração de outras instalações" {
+  foreign_config
+  echo '{"mcpServers":{"context7":{"type":"http","url":"https://mcp.context7.com/mcp"}}}' > "$HOME/.claude.json"
+  echo '[{"id":"context7@claude-plugins-official","version":"1","scope":"user","enabled":true}]' > "$FAKE_CLAUDE/plugins.json"
+  run dev_cmd claude doctor
+  [[ "$output" == *"context7 aparece duas vezes"* ]]
+  [[ "$output" == *"de outras instalações"* ]]
+  [[ "$output" == *"dev claude reset"* ]]
+}
+
+@test "operações simultâneas são bloqueadas pelo lock" {
+  mkdir -p "$DEV_HOME/claude"
+  exec 8>"$DEV_HOME/claude/lock"
+  flock 8
+  run dev_cmd claude install --yes
+  exec 8>&-
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"outra operação do dev claude está em andamento"* ]]
+}
+
+# --------------------------------------------------------------------- reset
+
+@test "reset tira o que veio de outras instalações e preserva login, histórico e projetos" {
+  foreign_config
+  run dev_cmd claude reset --yes
+  [ "$status" -eq 0 ]
+  grep -q 'plugin uninstall thing@other --scope user' "$CALLS"
+  grep -q 'plugin marketplace remove other' "$CALLS"
+  grep -q 'mcp remove old --scope user' "$CALLS"
+  ! grep -q 'x@builtin' "$CALLS"
+  ! grep -q 'marketplace remove claude-plugins-official' "$CALLS"
+  [ ! -e "$HOME/.claude/skills/old-skill" ]
+  [ -f "$HOME/.claude/skills/synced/keep" ]
+  [ ! -e "$HOME/.claude/commands/old.md" ]
+  [ ! -e "$HOME/.claude/agents/old-agent.md" ]
+  [ ! -e "$HOME/.claude/hooks/old-hook.sh" ]
+  [ ! -e "$HOME/.claude/CLAUDE.md" ]
+  run jq -c '{theme, model, hooks, statusLine, extraKnownMarketplaces}' "$HOME/.claude/settings.json"
+  [ "$output" == '{"theme":"dark","model":"opus","hooks":null,"statusLine":null,"extraKnownMarketplaces":{}}' ]
+  [ "$(cat "$HOME/.claude/.credentials.json")" == '{"token":"t"}' ]
+  [ -f "$HOME/.claude/history.jsonl" ]
+  [ -f "$HOME/.claude/projects/p1/session.jsonl" ]
+  [ "$(jq -c .oauthAccount "$HOME/.claude.json")" == '{"x":1}' ]
+}
+
+@test "reset preserva o que o dev instalou: hook do rtk, @RTK.md, skills e MCP" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  foreign_config
+  # foreign_config reescreve o settings.json e o CLAUDE.md: devolve o que é do rtk.
+  rtk init -g --auto-patch
+  echo '{"oauthAccount":{"x":1},"mcpServers":{"old":{"command":"old"},"playwright":{"type":"stdio","command":"'"$ROOT"'/dev","args":["claude","mcp","playwright"]}}}' > "$HOME/.claude.json"
+  run dev_cmd claude reset --yes
+  [ "$status" -eq 0 ]
+  [ "$(hook_count)" -eq 1 ]
+  [ "$(jq '[.hooks[][] | .hooks[]] | length' "$HOME/.claude/settings.json")" -eq 1 ]
+  [ "$(cat "$HOME/.claude/CLAUDE.md")" == "@RTK.md" ]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
+  [ -f "$HOME/.claude/skills/impeccable/SKILL.md" ]
+  [ -f "$HOME/.claude/agents/impeccable-documenter.md" ]
+  ! grep -q 'mcp remove playwright' "$CALLS"
+  ! grep -q 'plugin uninstall dev@dev' "$CALLS"
+}
+
+@test "reset sem terminal e sem --yes não remove nada" {
+  foreign_config
+  local before
+  before="$(snapshot)"
+  run dev_cmd claude reset
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"só com --yes"* ]]
+  [ "$(snapshot)" == "$before" ]
+}
+
+@test "reset --only escolhe os tipos" {
+  foreign_config
+  run dev_cmd claude reset --yes --only skills,commands
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/.claude/skills/old-skill" ]
+  [ ! -e "$HOME/.claude/commands/old.md" ]
+  [ -f "$HOME/.claude/agents/old-agent.md" ]
+  [ -f "$HOME/.claude/CLAUDE.md" ]
+  jq -e '.hooks' "$HOME/.claude/settings.json"
+  ! grep -q 'plugin uninstall' "$CALLS"
+  run dev_cmd claude reset --yes --only nada
+  [ "$status" -ne 0 ]
+}
+
+@test "sem backup, o reset não remove nada" {
+  foreign_config
+  mkdir -p "$DEV_HOME/claude"
+  : > "$DEV_HOME/claude/backups"
+  run dev_cmd claude reset --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"o backup falhou"* ]]
+  [ -e "$HOME/.claude/skills/old-skill" ]
+  ! grep -q 'plugin uninstall' "$CALLS"
+}
+
+@test "install --reset tira as configurações antigas antes de instalar" {
+  foreign_config
+  run dev_cmd claude install --yes --reset --component caveman
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"RESET"* ]]
+  [ ! -e "$HOME/.claude/skills/old-skill" ]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
+}
+
+@test "install sem --reset e sem terminal só aponta o reset" {
+  foreign_config
+  run dev_cmd claude install --yes --component caveman
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"dev claude reset"* ]]
+  [ -e "$HOME/.claude/skills/old-skill" ]
+}
+
+# ---------------------------------------------------------- backup e restore
+
+@test "backup fica só com o usuário e confere com o MANIFEST" {
+  foreign_config
+  run dev_cmd claude backup
+  [ "$status" -eq 0 ]
+  local dir
+  dir="$(ls -d "$DEV_HOME"/claude/backups/*-manual)"
+  [ "$(stat -c %a "$dir")" == 700 ]
+  [ "$(stat -c %a "$DEV_HOME/claude/backups")" == 700 ]
+  [ "$(stat -c %a "$dir/MANIFEST")" == 600 ]
+  [ -z "$(find "$dir" -perm /077 -type f)" ]
+  [ -f "$dir/files/claude/settings.json" ]
+  [ -f "$dir/files/claude/skills/old-skill/SKILL.md" ]
+  [ ! -e "$dir/files/claude/.credentials.json" ]
+  [ ! -e "$dir/files/claude/history.jsonl" ]
+  [ "$(jq -c 'keys' "$dir/files/mcp.json")" == '["mcpServers"]' ]
+  grep -q '^reason=manual' "$dir/MANIFEST"
+  grep -q 'files/claude/settings.json' "$dir/MANIFEST"
+  (cd "$dir" && sed -n '/^files:$/,$p' MANIFEST | tail -n +2 | sha256sum -c --quiet -)
+}
+
+@test "restore devolve a configuração e guarda a atual antes" {
+  foreign_config
+  run dev_cmd claude reset --yes
+  [ "$status" -eq 0 ]
+  local id
+  id="$(basename "$(ls -d "$DEV_HOME"/claude/backups/*-reset)")"
+  run dev_cmd claude restore
+  [[ "$output" == *"$id"* ]]
+  run dev_cmd claude restore "$id" --yes
+  [ "$status" -eq 0 ]
+  [ -f "$HOME/.claude/skills/old-skill/SKILL.md" ]
+  [ "$(cat "$HOME/.claude/CLAUDE.md")" == "Regra antiga" ]
+  [ "$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")" == "echo foreign" ]
+  [ "$(jq -r '.mcpServers.old.command' "$HOME/.claude.json")" == "old-mcp" ]
+  [ "$(jq -c .oauthAccount "$HOME/.claude.json")" == '{"x":1}' ]
+  ls -d "$DEV_HOME"/claude/backups/*-pre-restore
+}
+
+@test "restore recusa backup corrompido e backup inexistente" {
+  foreign_config
+  run dev_cmd claude backup
+  local dir
+  dir="$(ls -d "$DEV_HOME"/claude/backups/*-manual)"
+  echo mudou >> "$dir/files/claude/settings.json"
+  run dev_cmd claude restore "$(basename "$dir")" --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"corrompido"* ]]
+  run dev_cmd claude restore nao-existe --yes
+  [ "$status" -ne 0 ]
+}
+
+# ----------------------------------------------------------------- uninstall
+
+@test "uninstall seletivo tira só o componente e não apaga o rtk que já existia" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  run dev_cmd claude uninstall --component caveman,rtk --yes
+  [ "$status" -eq 0 ]
+  [ ! -e "$HOME/.claude/skills/caveman" ]
+  [ -f "$HOME/.claude/skills/impeccable/SKILL.md" ]
+  [ -x "$STUBS_BIN/rtk" ]
+  [ "$(hook_count)" -eq 0 ]
+  [ ! -f "$DEV_HOME/claude/state/caveman" ]
+  [ ! -f "$DEV_HOME/claude/state/rtk" ]
+  [ -f "$DEV_HOME/claude/state/impeccable" ]
+}
+
+@test "uninstall remove plugins, MCP e subagentes do dev" {
+  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude uninstall --yes
+  [ "$status" -eq 0 ]
+  grep -q 'plugin uninstall dev@dev' "$CALLS"
+  grep -q 'plugin marketplace remove dev' "$CALLS"
+  grep -q 'mcp remove playwright --scope user' "$CALLS"
+  [ ! -e "$HOME/.claude/agents/impeccable-documenter.md" ]
+  [ ! -d "$DEV_HOME/runtime/playwright-mcp" ]
+  [ -x "$DEV_HOME/runtime/chrome/$CHROME_VERSION/chrome-linux64/chrome" ]
+}
+
+# ------------------------------------------------------------ edição de JSON
+
+@test "json_edit não trunca o arquivo quando o jq falha" {
+  printf '{"a": 1,,}\n' > "$HOME/.claude/settings.json"
+  run libraries '
+    source "$DEV_ROOT/lib/claude.sh"
+    json_edit "$HOME/.claude/settings.json" "del(.x)"
+  '
+  [ "$status" -ne 0 ]
+  [ "$(cat "$HOME/.claude/settings.json")" == '{"a": 1,,}' ]
+}
+
+@test "o plugin do dev e o marketplace são válidos" {
+  jq -e '.name == "dev" and .plugins[0].source == "./claude-plugin"' "$ROOT/.claude-plugin/marketplace.json"
+  jq -e '.name == "dev" and (.version | length > 0)' "$ROOT/claude-plugin/.claude-plugin/plugin.json"
+  for command in status doctor help; do
+    [ -f "$ROOT/claude-plugin/commands/$command.md" ]
+  done
+  grep -q '^name: dev-environment' "$ROOT/claude-plugin/skills/dev-environment/SKILL.md"
+}
+
+@test "as versões das ferramentas de IA estão fixadas" {
+  [[ "$RTK_SHA256_X86_64" =~ ^[0-9a-f]{64}$ ]]
+  [[ "$RTK_SHA256_AARCH64" =~ ^[0-9a-f]{64}$ ]]
+  [[ "$PLAYWRIGHT_MCP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [[ "$IMPECCABLE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [[ "$CAVEMAN_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [[ "$SKILLS_CLI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+}
+
+# ------------------------------------------------------- limpeza do dev agent
+
+# Projeto como o antigo dev agent deixava, mais o que é do usuário.
+legacy_project() {
+  local p="$TEST_PROJECT"
+  project_conf "APP=moodle"
+  mkdir -p "$p/.claude/skills/dev" "$p/.claude/skills/tlc-spec-driven" "$p/.claude/skills/minha-skill" \
+           "$p/.claude/skills/impeccable" "$p/.claude/agents" "$p/.specs" "$p/.impeccable"
+  printf -- '---\nname: dev\n---\n<!-- generated-by: dev agent -->\n' > "$p/.claude/skills/dev/SKILL.md"
+  echo x > "$p/.claude/skills/tlc-spec-driven/SKILL.md"
+  echo x > "$p/.claude/skills/minha-skill/SKILL.md"
+  echo x > "$p/.claude/skills/impeccable/SKILL.md"
+  printf -- '---\nname: dev-worker\n---\n<!-- generated-by: dev agent -->\n' > "$p/.claude/agents/dev-worker.md"
+  echo x > "$p/.claude/agents/meu-agente.md"
+  echo x > "$p/.claude/agents/impeccable-documenter.md"
+  echo spec > "$p/.specs/STATE.md"
+  echo '{}' > "$p/.impeccable/config.json"
+  echo produto > "$p/PRODUCT.md"
+  printf '<!-- >>> dev agent -->\n## Feature workflow\nUse o TLC.\n<!-- <<< dev agent -->\n\n# Regras do time\nUse PSR-12.\n' > "$p/CLAUDE.md"
+  cat > "$p/.mcp.json" <<'JSON'
+{"mcpServers":{"dev-playwright":{"command":"dev","args":["browser","mcp","x"]},
+ "dev-context7":{"command":"dev","args":["context7","mcp"]},
+ "meu-mcp":{"command":"node","args":["s.js"]}}}
+JSON
+  cat > "$p/.claude/settings.json" <<'JSON'
+{"permissions":{"allow":["Bash(dev gate *)","Bash(dev test *)","Bash(make *)"],"deny":["Bash(php *)"]},
+ "model":"opus","effortLevel":"high","env":{"A":"1"}}
+JSON
+  cat > "$p/.claude/settings.local.json" <<'JSON'
+{"enabledMcpjsonServers":["dev-playwright","dev-context7","meu-mcp","github"],
+ "hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/impeccable\" hook"}]},
+                  {"hooks":[{"type":"command","command":"echo meu"}]}]}}
+JSON
+}
+
+@test "clean --plan lista o que o dev agent gerou e não muda nada" {
+  legacy_project
+  local before
+  before="$(snapshot)"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *".claude/skills/dev"* ]]
+  [[ "$output" == *"tlc-spec-driven"* ]]
+  [[ "$output" == *"dev-worker.md"* ]]
+  [[ "$output" == *"dev-playwright"* ]]
+  [[ "$output" != *"meu-agente"* ]]
+  [[ "$output" != *"minha-skill"* ]]
+  [ "$(snapshot)" == "$before" ]
+}
+
+@test "clean tira só o que o dev agent gerou e preserva o que é do usuário" {
+  legacy_project
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --yes
+  [ "$status" -eq 0 ]
+  local p="$TEST_PROJECT"
+  [ ! -e "$p/.claude/skills/dev" ]
+  [ ! -e "$p/.claude/skills/tlc-spec-driven" ]
+  [ ! -e "$p/.claude/agents/dev-worker.md" ]
+  [ ! -e "$p/.claude/skills/impeccable" ]
+  [ ! -e "$p/.claude/agents/impeccable-documenter.md" ]
+  [ -f "$p/.claude/skills/minha-skill/SKILL.md" ]
+  [ -f "$p/.claude/agents/meu-agente.md" ]
+  [ -f "$p/.specs/STATE.md" ]
+  [ -f "$p/.impeccable/config.json" ]
+  [ -f "$p/PRODUCT.md" ]
+  [ "$(cat "$p/CLAUDE.md")" == "$(printf '\n# Regras do time\nUse PSR-12.')" ]
+  [ "$(jq -c '.mcpServers | keys' "$p/.mcp.json")" == '["meu-mcp"]' ]
+  [ "$(jq -c . "$p/.claude/settings.json")" == '{"permissions":{"allow":["Bash(make *)"]},"env":{"A":"1"}}' ]
+  [ "$(jq -c '.enabledMcpjsonServers' "$p/.claude/settings.local.json")" == '["meu-mcp"]' ]
+  [ "$(jq -c '[.hooks.Stop[].hooks[].command]' "$p/.claude/settings.local.json")" == '["echo meu"]' ]
+  ls -d "$DEV_HOME"/claude/backups/*-clean-test-site
+}
+
+@test "clean --keep-impeccable mantém a cópia do Impeccable no projeto" {
+  legacy_project
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --yes --keep-impeccable
+  [ "$status" -eq 0 ]
+  [ -f "$TEST_PROJECT/.claude/skills/impeccable/SKILL.md" ]
+  [ -f "$TEST_PROJECT/.claude/agents/impeccable-documenter.md" ]
+  grep -q 'impeccable/scripts/impeccable' "$TEST_PROJECT/.claude/settings.local.json"
+  [ ! -e "$TEST_PROJECT/.claude/skills/dev" ]
+}
+
+@test "restore devolve ao projeto os arquivos que o clean tirou" {
+  legacy_project
+  local copy="$BATS_TEST_TMPDIR/original"
+  cp -a "$TEST_PROJECT" "$copy"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --yes
+  [ "$status" -eq 0 ]
+  local id
+  id="$(basename "$(ls -d "$DEV_HOME"/claude/backups/*-clean-test-site)")"
+  run dev_cmd claude restore "$id" --yes
+  [ "$status" -eq 0 ]
+  diff -r "$copy/.claude" "$TEST_PROJECT/.claude"
+  diff "$copy/.mcp.json" "$TEST_PROJECT/.mcp.json"
+  diff "$copy/CLAUDE.md" "$TEST_PROJECT/CLAUDE.md"
+}
+
+@test "clean fora de um projeto e sem terminal recusa" {
+  run dev_cmd claude clean --yes
+  [ "$status" -ne 0 ]
+  legacy_project
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"só com --yes"* ]]
+  [ -e "$TEST_PROJECT/.claude/skills/dev" ]
+}
+
+@test "clean num projeto sem o dev agent não faz nada" {
+  project_conf "APP=laravel"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nada do antigo dev agent"* ]]
+  [ ! -d "$DEV_HOME/claude/backups" ]
+}

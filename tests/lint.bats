@@ -105,7 +105,8 @@ feature_repo() {
   [[ "$output" != *"gate"* ]]
   [[ "$output" != *"agent"* ]]
   [[ "$output" != *"context7"* ]]
-  [[ "$output" != *"Claude"* ]]
+  # A IA voltou como dev claude, global por máquina, não como o antigo dev agent.
+  [[ "$output" == *"claude install"* ]]
 }
 
 @test "os comandos de IA não existem mais" {
