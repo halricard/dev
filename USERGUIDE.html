@@ -312,11 +312,10 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>O <code>dev claude</code> prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, na configuração global do usuário (<code>~/.claude</code>). Cada ferramenta entra pelo mecanismo oficial dela, e nada é gerado dentro dos projetos.</p>
   <table>
     <tr><th>Componente</th><th>O que faz</th></tr>
-    <tr><td><code>dev</code></td><td>Plugin do dev: <code>/dev:status</code>, <code>/dev:doctor</code>, <code>/dev:help</code> e a skill que ensina o Claude a usar <code>dev exec</code>, <code>dev test</code> e <code>dev lint</code></td></tr>
-    <tr><td><code>mattpocock</code></td><td>Skills de engenharia do Matt Pocock, pelo plugin do marketplace oficial</td></tr>
+    <tr><td><code>dev</code></td><td>Plugin do dev: <code>/dev:spec</code> (spec-driven enxuto), <code>/dev:status</code>, <code>/dev:doctor</code>, <code>/dev:help</code> e a skill que ensina o Claude a usar <code>dev exec</code>, <code>dev test</code> e <code>dev lint</code>; e um bloco curto no <code>~/.claude/CLAUDE.md</code> global que diz quando usar o Context7, o Impeccable, o Playwright e o dev (o resto do arquivo não é tocado; o <code>CLAUDE.md</code> do projeto, o do <code>/init</code>, é outro arquivo)</td></tr>
     <tr><td><code>impeccable</code></td><td>Skill e subagentes de UI, na versão fixada e sem o hook de design</td></tr>
     <tr><td><code>rtk</code></td><td>Reduz a saída dos comandos; binário com sha256 e hook oficial (<code>rtk init -g</code>)</td></tr>
-    <tr><td><code>caveman</code></td><td>Só as skills de voz; nada de hook, MCP ou runtime</td></tr>
+    <tr><td><code>caveman</code></td><td>Respostas concisas, ligado em toda sessão e subagente: só as skills de voz e dois hooks do dev, sem o plugin completo; diga "stop caveman" para desligar numa sessão</td></tr>
     <tr><td><code>context7</code></td><td>Documentação atualizada, pelo plugin oficial; login OAuth manual pelo <code>/mcp</code></td></tr>
     <tr><td><code>playwright</code></td><td>Servidor MCP fixado, com o Chrome for Testing do dev, sem janela e com perfil em memória</td></tr>
     <tr><td><code>gh</code></td><td>GitHub CLI pelo repositório apt oficial; login manual com <code>gh auth login</code></td></tr>
@@ -330,6 +329,33 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   ?  resetar antes de instalar? (backup antes; login, sessões e histórico ficam) [s/N]</span>
 <span class="pr">$</span> <span class="in">dev claude status</span>
 <span class="pr">$</span> <span class="in">dev claude doctor</span></div>
+  <h3>Preparar um projeto</h3>
+  <p>Dentro do projeto, o <code>dev claude init</code> conduz os dois passos que deixam o projeto pronto para o Claude Code. Cada um é uma entrevista do próprio Claude Code e grava arquivos no projeto, que você commita:</p>
+  <table>
+    <tr><th>Passo</th><th>Grava</th><th>Feito quando</th></tr>
+    <tr><td><code>/init</code></td><td>o <code>CLAUDE.md</code> do projeto</td><td>existe <code>CLAUDE.md</code></td></tr>
+    <tr><td><code>/impeccable init</code></td><td>o contexto de produto e design (<code>PRODUCT.md</code>), só em projeto com telas</td><td>existe <code>PRODUCT.md</code></td></tr>
+  </table>
+  <p>Antes dos passos, o dev grava no <code>.gitignore</code> do projeto um bloco próprio, entre <code># &gt;&gt;&gt; dev claude</code> e <code># &lt;&lt;&lt; dev claude</code>, que diz o que vai para o git (<code>CLAUDE.md</code>, <code>.mcp.json</code>, <code>.specs/</code>, <code>PRODUCT.md</code>, <code>DESIGN.md</code>, <code>.claude/settings.json</code> e o que o Impeccable manda compartilhar em <code>.impeccable/</code>) e o que fica na máquina de cada um (<code>CLAUDE.local.md</code>, <code>.claude/settings.local.json</code>, <code>.claude/worktrees/</code> e o cache e as capturas do Impeccable). O resto do arquivo não é tocado, e o <code>dev claude clean --all</code> tira o bloco.</p>
+  <p>O dev mostra o que falta, abre o Claude Code no projeto já com o comando do próximo passo e, quando você sai com <code>/exit</code>, confere e segue para o seguinte. Rodar de novo pula o que está feito; <code>--plan</code> só mostra; <code>--no-impeccable</code> pula o Impeccable em projeto sem telas.</p>
+  <p class="scope project">no diretório do projeto</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev claude init</span>
+<span class="out">  ✔  /init                        CLAUDE.md do projeto
+  ○  /impeccable init             contexto de produto e design (PRODUCT.md), para projetos com telas</span></div>
+
+  <h3>Fluxo de uma feature nova</h3>
+  <p>No Claude Code, <code>/dev:spec &lt;o que você quer&gt;</code>. É uma versão enxuta do TLC Spec-Driven (Tech Leads Club, CC-BY-4.0), mantida no plugin do dev, sem subagentes, scripts nem verificador:</p>
+  <table>
+    <tr><th>Etapa</th><th>O que acontece</th></tr>
+    <tr><td>Medir</td><td>Pequena (até 3 arquivos) vai direto; média ganha spec; grande e complexa ganham spec, design e tarefas</td></tr>
+    <tr><td>Perguntar</td><td>As decisões de produto aparecem como menu no CLI, com a recomendação primeiro; o que o código responde ele descobre sozinho</td></tr>
+    <tr><td>Especificar</td><td><code>.specs/&lt;feature&gt;/spec.md</code> com critérios EARS (<code>QUANDO &lt;evento&gt;, O SISTEMA DEVE &lt;resposta&gt;</code>) e o teste de cada um; para para você aprovar</td></tr>
+    <tr><td>Tarefas</td><td>Só nas grandes: <code>tasks.md</code>, com outra aprovação</td></tr>
+    <tr><td>Executar</td><td>Teste a partir do critério, implementação, gate com <code>dev test</code> e <code>dev lint --changed</code>, um commit por tarefa; telas com o Impeccable e conferência no Playwright</td></tr>
+    <tr><td>Fechar</td><td>Roda os checks e preenche o resultado de cada critério</td></tr>
+  </table>
+  <p>Sem argumento, <code>/dev:spec</code> lista as features de <code>.specs/</code> para retomar de onde parou.</p>
+
   <h3>Reset, backup e restauração</h3>
   <p>O <code>dev claude reset</code> tira o que veio de outras instalações: plugins e marketplaces de terceiros, servidores MCP do usuário, skills, comandos, agentes, hooks, statusline e o <code>CLAUDE.md</code> global. O <code>--only</code> escolhe os tipos. Login, sessões, histórico, projetos e o que o dev instalou ficam. O <code>dev claude install</code> oferece o reset quando encontra configuração antiga, e o <code>--reset</code> o faz sem perguntar.</p>
   <p>Toda operação que muda o <code>~/.claude</code> faz antes um backup em <code>~/.dev/claude/backups</code>, só legível pelo usuário e com sha256 de cada arquivo. O <code>dev claude restore</code> lista os backups, e o <code>dev claude restore &lt;id&gt;</code> volta a um deles, guardando antes a configuração atual. Sem terminal, os comandos que mudam algo só rodam com <code>--yes</code>.</p>
@@ -337,7 +363,9 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>Na pasta do projeto, o <code>dev claude clean</code> tira o que o antigo <code>dev agent</code> gerou: a skill <code>.claude/skills/dev</code>, os subagentes <code>dev-*</code>, o TLC, os servidores <code>dev-playwright</code> e <code>dev-context7</code> do <code>.mcp.json</code>, o bloco do <code>CLAUDE.md</code>, as permissões do <code>.claude/settings.json</code> e a cópia do Impeccable do projeto (<code>--keep-impeccable</code> a mantém). Ficam <code>.specs/</code>, <code>.impeccable/</code>, <code>PRODUCT.md</code> e tudo o que é seu. O <code>--plan</code> mostra antes, e o backup permite desfazer com <code>dev claude restore</code>.</p>
   <p class="scope project">no diretório do projeto</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev claude clean --plan</span>
-<span class="pr">$</span> <span class="in">dev claude clean</span></div>
+<span class="pr">$</span> <span class="in">dev claude clean</span>
+<span class="pr">$</span> <span class="in">dev claude clean --all</span></div>
+  <p>Para começar do zero, como se o projeto nunca tivesse sido usado com IA, use <code>dev claude clean --all</code>. Ele vale só para o projeto da pasta onde você o roda: a configuração global do Claude Code, instalada pelo <code>dev claude install</code>, e os outros projetos não mudam. Além do que o <code>dev agent</code> gerou, saem <code>.claude/</code> inteiro, <code>.mcp.json</code>, <code>CLAUDE.md</code>, <code>.specs/</code>, <code>.impeccable/</code>, <code>PRODUCT.md</code>, <code>DESIGN.md</code>, os arquivos das skills do Matt Pocock (<code>GLOSSARY.md</code>, <code>docs/agents/</code>, <code>docs/adr/</code>, <code>.scratch/</code>), os blocos de IA do <code>.gitignore</code> e o que o Claude Code guarda do projeto: sessões, memória, a entrada no <code>~/.claude.json</code> e os prompts no histórico. Ficam o código, <code>docs/</code>, os dados e o <code>dev.conf</code>. Feche as sessões do Claude Code abertas no projeto antes; o backup guarda tudo e o <code>dev claude restore</code> desfaz.</p>
   <p>As versões ficam fixadas em <code>versions.sh</code>, e o <code>dev claude update</code> as aplica. O <code>dev claude uninstall</code> remove o que o dev instalou; um <code>rtk</code> ou <code>gh</code> que já existia antes fica.</p>
 </section>
 
@@ -380,7 +408,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev claude reset</code></td><td>Máquina</td><td>Tira do Claude Code o que veio de outras instalações, com backup</td></tr>
     <tr><td><code>dev claude backup|restore [id]</code></td><td>Máquina</td><td>Backup das configurações do Claude Code e restauração</td></tr>
     <tr><td><code>dev claude uninstall</code></td><td>Máquina</td><td>Remove o que o dev instalou no Claude Code</td></tr>
-    <tr><td><code>dev claude clean</code></td><td>Projeto</td><td>Tira do projeto o que o antigo <code>dev agent</code> gerou, com backup</td></tr>
+    <tr><td><code>dev claude init</code></td><td>Projeto</td><td>Prepara o projeto no Claude Code: <code>/init</code> e <code>/impeccable init</code>, um de cada vez, conferindo cada um</td></tr>
+    <tr><td><code>dev claude clean</code></td><td>Projeto</td><td>Tira do projeto o que o antigo <code>dev agent</code> gerou, com backup; <code>--all</code> leva o projeto ao zero, sem nada de IA</td></tr>
   </table>
 </section>
 

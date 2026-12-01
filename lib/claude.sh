@@ -4,10 +4,9 @@
 # (~/.claude), cada uma pelo mecanismo oficial dela. Nada é gerado nos projetos.
 #
 #   dev          plugin do próprio dev: /dev:status, /dev:doctor, /dev:help
-#   mattpocock   skills de engenharia do Matt Pocock (plugin do marketplace oficial)
 #   impeccable   skill de UI, instalada sem o hook de design
 #   rtk          binário fixado com sha256 e o hook oficial (rtk init -g)
-#   caveman      só as skills de voz: nada de hook, MCP, statusline ou runtime
+#   caveman      só as skills de voz e dois hooks do dev que ligam o modo em toda sessão e subagente
 #   context7     documentação atualizada (plugin oficial, MCP hospedado, login OAuth)
 #   playwright   servidor MCP fixado, com o Chrome for Testing do dev
 #   gh           GitHub CLI pelo repositório apt oficial; o login é manual
@@ -32,7 +31,11 @@ CLAUDE_SETTINGS="$CLAUDE_HOME/settings.json"
 DEV_CLAUDE="$DEV_HOME/claude"
 CLAUDE_LOG="$DEV_CLAUDE/log/claude.log"
 
-CLAUDE_COMPONENTS=(dev mattpocock impeccable rtk caveman context7 playwright gh)
+CLAUDE_COMPONENTS=(dev impeccable rtk caveman context7 playwright gh)
+
+# Plugins que o dev já instalou e deixou de oferecer: o install os tira, se
+# foram instalados pelo dev. id do componente antigo:plugin.
+CLAUDE_RETIRED=("mattpocock:mattpocock-skills@claude-plugins-official")
 CLAUDE_OFFICIAL_MARKETPLACE="claude-plugins-official"
 CLAUDE_OFFICIAL_SOURCE="anthropics/claude-plugins-official"
 
@@ -59,7 +62,7 @@ done
 unset claude_component_file
 
 claude_usage() {
-  printf 'uso: %s install | status | doctor | update | repair | backup | restore [id] | reset | uninstall | clean\n' \
+  printf 'uso: %s install | status | doctor | update | repair | backup | restore [id] | reset | uninstall | init | clean\n' \
     "${DEV_COMMAND:-$DEV claude}"
 }
 
@@ -77,6 +80,7 @@ cmd_claude() {
     reset)            claude_reset_cmd "$@" ;;
     uninstall|remove) claude_uninstall "$@" ;;
     clean)            claude_clean_cmd "$@" ;;
+    init)             claude_init_cmd "$@" ;;
     mcp)              claude_mcp_serve "$@" ;;
     help|-h|--help)   claude_help ;;
     *)                die "$(claude_usage)" ;;
@@ -102,10 +106,17 @@ claude_help() {
     reset               tira plugins, MCPs, skills, hooks e instruções de outras instalações
       --only a,b        só esses tipos: ${CLAUDE_RESET_KINDS[*]}
     uninstall           remove os componentes do dev (--component escolhe quais)
-    clean               no projeto: tira o que o antigo dev agent gerou (skill, subagentes, TLC, MCPs, bloco do CLAUDE.md)
-      --keep-impeccable mantém a cópia do Impeccable do projeto
 
-  ${C_DIM}Login, sessões, histórico e projetos do Claude Code nunca são apagados.${C_RESET}
+  ${C_BOLD}No projeto${C_RESET} ${C_DIM}(os comandos acima valem para a máquina inteira)${C_RESET}
+    init                prepara este projeto: abre o Claude Code em cada passo que falta
+                        (/init e /impeccable init) e confere o resultado
+      --no-impeccable   projeto sem telas: pula o /impeccable init (--impeccable volta a perguntar)
+    clean               só no projeto da pasta atual: tira o que o antigo dev agent gerou nele
+      --keep-impeccable mantém a cópia do Impeccable do projeto
+      --all             leva este projeto ao zero: toda a IA dele, inclusive as sessões e a memória
+                        que o Claude Code guarda dele; a configuração global e os outros projetos ficam
+
+  ${C_DIM}Login nunca é apagado. Sessões, memória e histórico só saem com o clean --all, do projeto.${C_RESET}
   ${C_DIM}Estado e backups em ~/.dev/claude.${C_RESET}
 
 TXT
@@ -311,6 +322,10 @@ claude_owned_mcps() {
 
 claude_owned_hooks() {
   claude_recorded rtk && printf '%s\n' "$RTK_HOOK_COMMAND"
+  if claude_recorded caveman; then
+    claude_caveman_hook_command SessionStart
+    claude_caveman_hook_command SubagentStart
+  fi
   return 0
 }
 
@@ -469,6 +484,60 @@ claude_check_line() {
   printf '  %s  %-12s %s\n' "$(claude_mark "$CHECK_STATE")" "$id" "${CHECK_DETAIL:-não instalado}"
 }
 
+# Componentes aposentados que o dev instalou e ainda estão no Claude Code, um
+# por linha: id<TAB>plugin.
+claude_retired_items() {
+  local entry id plugin
+  for entry in "${CLAUDE_RETIRED[@]}"; do
+    id="${entry%%:*}"; plugin="${entry#*:}"
+    claude_recorded "$id" || continue
+    claude_plugin_installed "$plugin" && printf '%s\t%s\n' "$id" "$plugin"
+  done
+  return 0
+}
+
+# Tira os aposentados que o dev instalou; o estado deles sai junto.
+claude_retired_apply() {
+  local item id plugin
+  for item in "$@"; do
+    IFS=$'\t' read -r id plugin <<<"$item"
+    claude_plugin_remove "$plugin" || return 1
+    claude_state_clear "$id"
+  done
+  return 0
+}
+
+# Estado dos aposentados que não estão mais instalados: some sem barulho.
+claude_retired_forget() {
+  local entry id plugin
+  for entry in "${CLAUDE_RETIRED[@]}"; do
+    id="${entry%%:*}"; plugin="${entry#*:}"
+    claude_recorded "$id" && ! claude_plugin_installed "$plugin" && claude_state_clear "$id"
+  done
+  return 0
+}
+
+# Última linha do status e do doctor: o único comando a rodar agora, ou que
+# está tudo em dia. Recebe os estados conferidos, um por argumento.
+claude_next_step() {
+  local state work=0 manual=0
+  for state in "$@"; do
+    case "$state" in
+      missing|outdated|broken) work=1 ;;
+      action)                  manual=1 ;;
+    esac
+  done
+  step "PRÓXIMO PASSO"
+  if (( work )); then
+    info "rode: $DEV claude install   (mostra o plano, pede confirmação e faz só o que falta)"
+  elif (( manual )); then
+    ok "tudo instalado; só faltam as ações manuais apontadas acima (logins), se ainda não fez"
+  else
+    ok "tudo em dia; nada a fazer"
+  fi
+  blank
+}
+
 # O que o install faz com cada estado.
 claude_needs_work() { [[ "$CHECK_STATE" == missing || "$CHECK_STATE" == outdated || "$CHECK_STATE" == broken ]]; }
 
@@ -485,16 +554,24 @@ claude_status() {
   label "versão" "$(claude_version)"
   label "configuração" "${CLAUDE_HOME/#$HOME/\~}"
   blank
-  local id hints=()
+  local id hints=() states=()
   for id in "${CLAUDE_SELECTED[@]}"; do
     claude_check "$id"
     claude_check_line "$id"
+    states+=("$CHECK_STATE")
     [[ -n "$CHECK_HINT" ]] && hints+=("$CHECK_HINT")
   done
+  local item id plugin
+  while IFS= read -r item; do
+    [[ -n "$item" ]] || continue
+    IFS=$'\t' read -r id plugin <<<"$item"
+    printf '  %s  %-12s %s\n' "$(claude_mark outdated)" "$id" "saiu do dev; o install desinstala o $plugin"
+    states+=(outdated)
+  done < <(claude_retired_items)
   blank
   local text
   for text in "${hints[@]}"; do hint "$text"; done
-  (( ${#hints[@]} )) && blank
+  claude_next_step "${states[@]}"
   return 0
 }
 
@@ -542,7 +619,12 @@ claude_install() {
     node_missing=1
   fi
 
-  if (( ${#todo[@]} == 0 && ! do_reset )); then
+  local retired=()
+  mapfile -t retired < <(claude_retired_items)
+  [[ -n "${retired[0]:-}" ]] || retired=()
+  (( CLAUDE_PLAN )) || claude_retired_forget
+
+  if (( ${#todo[@]} == 0 && ! do_reset && ${#retired[@]} == 0 )); then
     blank
     ok "nada a instalar: os componentes escolhidos estão em dia"
     claude_print_hints "${hints[@]}"
@@ -551,6 +633,10 @@ claude_install() {
 
   step "PLANO"
   (( do_reset )) && info "reset: tira os ${#foreign[@]} itens acima (backup antes)"
+  local item
+  for item in "${retired[@]}"; do
+    info "${item%%$'\t'*}: saiu do dev; desinstala o ${item#*$'\t'}"
+  done
   (( node_missing )) && info "Node $NODE_VERSION do dev em ~/.dev/runtime/node (impeccable, caveman e playwright rodam nele)"
   for id in "${todo[@]}"; do
     claude_check "$id"
@@ -567,15 +653,20 @@ claude_install() {
   claude_confirm "aplicar o plano?" || { info "nada foi modificado"; return 0; }
   claude_warn_running
 
+  local rc=0
   claude_backup_create "install" >/dev/null || die "o backup falhou — nada foi modificado"
   (( do_reset )) && { claude_reset_apply "${foreign[@]}" || die "o reset falhou — veja $CLAUDE_LOG"; }
+  if (( ${#retired[@]} )); then
+    step "SAEM DO DEV"
+    claude_retired_apply "${retired[@]}" || rc=1
+  fi
 
   if (( node_missing )); then
     step "NODE DO DEV"
     claude_node_install || warn "sem o Node do dev, impeccable, caveman e playwright não instalam"
   fi
 
-  local results=() rc=0
+  local results=()
   for id in "${CLAUDE_SELECTED[@]}"; do
     if ! line_in "$id" < <(printf '%s\n' "${todo[@]}"); then
       claude_check "$id"
@@ -839,16 +930,25 @@ claude_doctor() {
   has jq || { blank; return 1; }
 
   step "COMPONENTES"
-  local id hints=()
+  local id hints=() states=()
   for id in "${CLAUDE_SELECTED[@]}"; do
     claude_check "$id"
     claude_check_line "$id"
+    states+=("$CHECK_STATE")
     case "$CHECK_STATE" in
       broken)        problems=$(( problems + 1 )) ;;
       action|warn|outdated) actions=$(( actions + 1 )) ;;
     esac
     [[ -n "$CHECK_HINT" ]] && hints+=("$id: $CHECK_HINT")
   done
+  local item retired_id retired_plugin
+  while IFS= read -r item; do
+    [[ -n "$item" ]] || continue
+    IFS=$'\t' read -r retired_id retired_plugin <<<"$item"
+    printf '  %s  %-12s %s\n' "$(claude_mark outdated)" "$retired_id" "saiu do dev; o install desinstala o $retired_plugin"
+    states+=(outdated)
+    actions=$(( actions + 1 ))
+  done < <(claude_retired_items)
   claude_print_hints "${hints[@]}"
 
   step "CONFIGURAÇÃO"
@@ -871,16 +971,11 @@ claude_doctor() {
   blank
   if (( problems )); then
     bad "$problems problema(s); $actions aviso(s) ou ação(ões) manual(is)"
-    hint "$DEV claude repair   reinstala o que é do dev e está quebrado"
-    blank
-    return 1
-  fi
-  if (( actions )); then
+  elif (( actions )); then
     warn "$actions aviso(s) ou ação(ões) manual(is)"
-  else
-    ok "tudo em ordem"
   fi
-  blank
+  claude_next_step "${states[@]}"
+  (( problems == 0 ))
 }
 
 # Mesma ferramenta por dois caminhos aparece duas vezes para o modelo.

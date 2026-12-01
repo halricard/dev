@@ -15,6 +15,9 @@ setup() {
   unset DEV_YES CLAUDE_CONFIG_DIR FAKE_NPX_FAIL FAKE_GH_AUTH
   export CALLS="$BATS_TEST_TMPDIR/calls"
   export FAKE_CLAUDE="$BATS_TEST_TMPDIR/fake-claude"
+  export FAKE_CAVEMAN_VERSION="${CAVEMAN_VERSION#v}"
+  FAKE_DEV_PLUGIN_VERSION="$(jq -r .version "$ROOT/claude-plugin/.claude-plugin/plugin.json")"
+  export FAKE_DEV_PLUGIN_VERSION
   TEST_PROJECT="$BATS_TEST_TMPDIR/project"
   mkdir -p "$HOME/.claude" "$DEV_HOME" "$TEST_PROJECT" "$FAKE_CLAUDE"
   STUBS_BIN="$BATS_TEST_TMPDIR/bin"
@@ -40,23 +43,33 @@ cj="$HOME/.claude.json"
 edit() { local f="$1"; shift; jq "$@" "$f" > "$f.tmp" && mv "$f.tmp" "$f"; }
 case "$1" in
   --version) echo "2.1.333 (Claude Code)"; exit 0 ;;
+  /init) [[ -n "${FAKE_INIT_FAIL:-}" ]] || echo "# Projeto" > CLAUDE.md; exit 0 ;;
+  /setup-matt-pocock-skills)
+    printf '\n## Agent skills\n' >> CLAUDE.md; mkdir -p docs/agents; echo github > docs/agents/issue-tracker.md; exit 0 ;;
+  "/impeccable init") echo "# Produto" > PRODUCT.md; exit 0 ;;
   plugin)
     case "$2" in
       list) cat "$state/plugins.json" ;;
-      install) edit "$state/plugins.json" --arg id "$3" \
-                 '. + [{id: $id, version: "0.1.0", scope: "user", enabled: true, installPath: ""}]' ;;
+      install)
+        version="0.1.0"
+        [[ "$3" == caveman@caveman ]] && version="${FAKE_CAVEMAN_VERSION:-0.1.0}"
+        [[ "$3" == dev@dev ]] && version="${FAKE_DEV_PLUGIN_VERSION:-0.1.0}"
+        edit "$state/plugins.json" --arg id "$3" --arg v "$version" \
+          '. + [{id: $id, version: $v, scope: "user", enabled: true, installPath: ""}]' ;;
       uninstall) edit "$state/plugins.json" --arg id "$3" 'map(select(.id != $id))' ;;
       update) ;;
       marketplace)
         case "$3" in
           list) cat "$state/markets.json" ;;
           add)
-            if [[ -f "$4/.claude-plugin/marketplace.json" ]]; then
-              name="$(jq -r .name "$4/.claude-plugin/marketplace.json")"
+            source="${4%%#*}"; ref=""
+            [[ "$4" == *"#"* ]] && ref="${4#*#}"
+            if [[ -f "$source/.claude-plugin/marketplace.json" ]]; then
+              name="$(jq -r .name "$source/.claude-plugin/marketplace.json")"
             else
-              name="${4##*/}"
+              name="${source##*/}"
             fi
-            edit "$state/markets.json" --arg n "$name" '. + [{name: $n}]' ;;
+            edit "$state/markets.json" --arg n "$name" --arg r "$ref" '. + [{name: $n, ref: $r}]' ;;
           remove) edit "$state/markets.json" --arg n "$4" 'map(select(.name != $n))' ;;
           update) ;;
         esac ;;
@@ -223,7 +236,7 @@ JSON
   run dev_cmd claude
   [ "$status" -eq 0 ]
   [[ "$output" == *"CLAUDE CODE"* ]]
-  [[ "$output" == *"mattpocock"* ]]
+  [[ "$output" == *"impeccable"* ]]
   run dev_cmd claude voar
   [ "$status" -ne 0 ]
   [[ "$output" == *"uso:"* ]]
@@ -280,7 +293,6 @@ JSON
   [[ "$output" == *"RESULTADO"* ]]
   [[ "$output" == *"backup"* ]]
   grep -q 'plugin install dev@dev' "$CALLS"
-  grep -q 'plugin install mattpocock-skills@claude-plugins-official' "$CALLS"
   grep -q 'plugin install context7@claude-plugins-official' "$CALLS"
   grep -q "plugin marketplace add $ROOT" "$CALLS"
   [ "$(jq -r '.mcpServers.playwright.command' "$HOME/.claude.json")" == "$ROOT/dev" ]
@@ -288,7 +300,7 @@ JSON
   [ "$(hook_count)" -eq 1 ]
   [ -f "$HOME/.claude/skills/impeccable/SKILL.md" ]
   [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
-  for id in dev mattpocock impeccable rtk caveman context7 playwright; do
+  for id in dev impeccable rtk caveman context7 playwright; do
     [ -f "$DEV_HOME/claude/state/$id" ]
   done
   grep -qx 'preexisting=1' "$DEV_HOME/claude/state/rtk"
@@ -318,23 +330,93 @@ JSON
   [ "$(calls_count 'mcp add')" -eq "$adds" ]
   [ "$(calls_count '^npx')" -eq "$npx" ]
   [ "$(hook_count)" -eq 1 ]
-  [ "$(jq 'length' "$FAKE_CLAUDE/plugins.json")" -eq 3 ]
+  [ "$(jq 'length' "$FAKE_CLAUDE/plugins.json")" -eq 2 ]
 }
 
-@test "caveman entra só com as skills de voz, fixado e restrito ao Claude Code" {
+caveman_hooks() {
+  jq -r '[.hooks.SessionStart[]?.hooks[]?.command, .hooks.SubagentStart[]?.hooks[]?.command] | map(select(contains("caveman-hook"))) | .[]' \
+    "$HOME/.claude/settings.json" 2>/dev/null || true
+}
+
+@test "caveman entra com as skills de voz e dois hooks do dev, sem o plugin completo" {
   run dev_cmd claude install --yes --component caveman
   [ "$status" -eq 0 ]
   run grep '^npx' "$CALLS"
   [[ "$output" == *"skills@$SKILLS_CLI_VERSION add JuliusBrussee/caveman@$CAVEMAN_VERSION"* ]]
   [[ "$output" == *"--skill caveman ultracave megacave"* ]]
   [[ "$output" == *"-a claude-code"* ]]
-  [[ "$output" == *" -g "* ]]
+  ! grep -q 'plugin install caveman' "$CALLS"
+  ! grep -qi caveman "$HOME/.claude.json" 2>/dev/null
   for skill in caveman ultracave megacave; do
     [ -f "$HOME/.claude/skills/$skill/SKILL.md" ]
   done
-  ! grep -qi caveman "$HOME/.claude/settings.json" 2>/dev/null
-  ! grep -qi caveman "$HOME/.claude.json" 2>/dev/null
-  ! grep -q 'plugin install caveman' "$CALLS"
+  local script="$DEV_HOME/claude/bin/caveman-hook"
+  [ -x "$script" ]
+  [ "$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$HOME/.claude/settings.json")" == "\"$script\" session" ]
+  [ "$(jq -r '.hooks.SubagentStart[0].hooks[0].command' "$HOME/.claude/settings.json")" == "\"$script\" subagent" ]
+  run dev_cmd claude status --component caveman
+  [[ "$output" == *"ligado em toda sessão e subagente"* ]]
+}
+
+@test "o hook do caveman entrega as regras da skill na sessão e, em JSON, ao subagente" {
+  run dev_cmd claude install --yes --component caveman
+  [ "$status" -eq 0 ]
+  printf -- '---\nname: caveman\ndescription: x\n---\n# caveman\nRespond terse.\n' > "$HOME/.claude/skills/caveman/SKILL.md"
+  local script="$DEV_HOME/claude/bin/caveman-hook"
+  run "$script" session </dev/null
+  [ "$status" -eq 0 ]
+  [ "$output" == "$(printf 'CAVEMAN MODE ACTIVE — mode: caveman\n# caveman\nRespond terse.')" ]
+  run "$script" subagent </dev/null
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.hookSpecificOutput.hookEventName' <<<"$output")" == SubagentStart ]
+  [[ "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$output")" == *"Respond terse."* ]]
+  rm -rf "$HOME/.claude/skills/caveman"
+  run "$script" session </dev/null
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "segunda instalação do caveman não duplica os hooks" {
+  run dev_cmd claude install --yes --component caveman
+  run dev_cmd claude update --yes --component caveman
+  [ "$status" -eq 0 ]
+  [ "$(caveman_hooks | wc -l)" -eq 2 ]
+}
+
+@test "o plugin completo do Caveman é trocado pelas skills e hooks do dev" {
+  echo '[{"name":"caveman","ref":"v5.1.0"}]' > "$FAKE_CLAUDE/markets.json"
+  echo '[{"id":"caveman@caveman","version":"5.1.0","scope":"user","enabled":true}]' > "$FAKE_CLAUDE/plugins.json"
+  mkdir -p "$HOME/.claude/hooks" "$HOME/.claude/.caveman-sessions"
+  echo x > "$HOME/.claude/hooks/caveman-statusline.sh"
+  echo 1 > "$HOME/.claude/.caveman-active"
+  echo '{"theme":"dark","statusLine":{"type":"command","command":"bash ~/.claude/hooks/caveman-statusline.sh"}}' > "$HOME/.claude/settings.json"
+  run dev_cmd claude install --yes --no-reset --component caveman
+  [ "$status" -eq 0 ]
+  grep -q 'plugin uninstall caveman@caveman' "$CALLS"
+  grep -q 'plugin marketplace remove caveman' "$CALLS"
+  [ ! -e "$HOME/.claude/hooks/caveman-statusline.sh" ]
+  [ ! -e "$HOME/.claude/.caveman-active" ]
+  [ ! -e "$HOME/.claude/.caveman-sessions" ]
+  ! jq -e '.statusLine' "$HOME/.claude/settings.json"
+  [ "$(jq -r .theme "$HOME/.claude/settings.json")" == dark ]
+  [ "$(caveman_hooks | wc -l)" -eq 2 ]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
+}
+
+@test "o reset preserva os hooks do caveman e o uninstall os tira" {
+  run dev_cmd claude install --yes --component caveman
+  [ "$status" -eq 0 ]
+  jq '.hooks.Stop = [{hooks: [{type: "command", command: "echo outro"}]}]' "$HOME/.claude/settings.json" > "$BATS_TEST_TMPDIR/s.json"
+  mv "$BATS_TEST_TMPDIR/s.json" "$HOME/.claude/settings.json"
+  run dev_cmd claude reset --yes
+  [ "$status" -eq 0 ]
+  [ "$(caveman_hooks | wc -l)" -eq 2 ]
+  ! jq -e '.hooks.Stop' "$HOME/.claude/settings.json"
+  run dev_cmd claude uninstall --yes --component caveman
+  [ "$status" -eq 0 ]
+  [ -z "$(caveman_hooks)" ]
+  [ ! -e "$DEV_HOME/claude/bin/caveman-hook" ]
+  [ ! -e "$HOME/.claude/skills/caveman" ]
 }
 
 @test "impeccable entra no escopo do usuário sem hook, e os subagentes dele são do dev" {
@@ -495,9 +577,9 @@ SH
   [ "$(hook_count)" -eq 1 ]
   [ "$(jq '[.hooks[][] | .hooks[]] | length' "$HOME/.claude/settings.json")" -eq 1 ]
   [ "$(cat "$HOME/.claude/CLAUDE.md")" == "@RTK.md" ]
-  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
   [ -f "$HOME/.claude/skills/impeccable/SKILL.md" ]
   [ -f "$HOME/.claude/agents/impeccable-documenter.md" ]
+  [ -f "$HOME/.claude/skills/caveman/SKILL.md" ]
   ! grep -q 'mcp remove playwright' "$CALLS"
   ! grep -q 'plugin uninstall dev@dev' "$CALLS"
 }
@@ -785,4 +867,361 @@ JSON
   [ "$status" -eq 0 ]
   [[ "$output" == *"nada do antigo dev agent"* ]]
   [ ! -d "$DEV_HOME/claude/backups" ]
+}
+
+# ------------------------------------------------------------ clean --all
+
+# Dados que o Claude Code guarda do projeto, de uma subpasta e de um vizinho.
+claude_project_data() {
+  local p="$TEST_PROJECT" key
+  key="$(printf '%s' "$p" | sed 's/[^A-Za-z0-9]/-/g')"
+  mkdir -p "$HOME/.claude/projects/$key/memory" "$HOME/.claude/projects/$key-app" "$HOME/.claude/projects/outro"
+  echo s > "$HOME/.claude/projects/$key/s.jsonl"
+  echo m > "$HOME/.claude/projects/$key/memory/MEMORY.md"
+  echo s > "$HOME/.claude/projects/$key-app/s.jsonl"
+  echo o > "$HOME/.claude/projects/outro/o.jsonl"
+  jq -n --arg p "$p" '{oauthAccount: {x: 1},
+    projects: {($p): {allowedTools: ["a"]}, ($p + "/app"): {}, ($p + "-vizinho"): {keep: 1}}}' > "$HOME/.claude.json"
+  printf '%s\n' "{\"display\":\"a\",\"project\":\"$p\"}" '{"display":"b","project":"/outro"}' \
+    "{\"display\":\"c\",\"project\":\"$p/app\"}" > "$HOME/.claude/history.jsonl"
+  printf '# Escrito pelo dev.\n/*\n!/dev.conf\n\n# Claude Code — acrescentado pelo dev agent\n!/.claude/\n!/CLAUDE.md\n\n# impeccable: contexto\n!/PRODUCT.md\n\n# docs\n!/docs/\n' \
+    > "$p/.gitignore"
+  mkdir -p "$p/app" "$p/docs/agents" "$p/docs/adr" "$p/.scratch/feature/issues" "$p/.claude/worktrees/agent-x/.specs"
+  echo code > "$p/app/x.php"
+  echo doc > "$p/docs/d.md"
+  echo github > "$p/docs/agents/issue-tracker.md"
+  echo adr > "$p/docs/adr/0001.md"
+  echo issue > "$p/.scratch/feature/issues/1.md"
+  echo glossario > "$p/GLOSSARY.md"
+}
+
+@test "clean --all leva o projeto ao zero e preserva código, docs e os outros projetos" {
+  legacy_project
+  claude_project_data
+  local key
+  key="$(printf '%s' "$TEST_PROJECT" | sed 's/[^A-Za-z0-9]/-/g')"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --all --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"DO ZERO, SEM NADA DE IA"* ]]
+  [[ "$output" == *"só este projeto"* ]]
+  [[ "$output" == *"2 prompt(s)"* ]]
+  [ -d "$TEST_PROJECT/.specs" ]
+  run dev_cmd claude clean --all --yes
+  [ "$status" -eq 0 ]
+  for path in .claude .mcp.json CLAUDE.md .specs .impeccable PRODUCT.md GLOSSARY.md docs/agents docs/adr .scratch; do
+    [ ! -e "$TEST_PROJECT/$path" ]
+  done
+  [ -f "$TEST_PROJECT/app/x.php" ]
+  [ -f "$TEST_PROJECT/docs/d.md" ]
+  [ -f "$TEST_PROJECT/dev.conf" ]
+  [ "$(cat "$TEST_PROJECT/.gitignore")" == "$(printf '# Escrito pelo dev.\n/*\n!/dev.conf\n\n# docs\n!/docs/')" ]
+  [ ! -e "$HOME/.claude/projects/$key" ]
+  [ ! -e "$HOME/.claude/projects/$key-app" ]
+  [ -f "$HOME/.claude/projects/outro/o.jsonl" ]
+  [ "$(jq -c '.projects | keys' "$HOME/.claude.json")" == "[\"$TEST_PROJECT-vizinho\"]" ]
+  [ "$(jq -c .oauthAccount "$HOME/.claude.json")" == '{"x":1}' ]
+  [ "$(cat "$HOME/.claude/history.jsonl")" == '{"display":"b","project":"/outro"}' ]
+}
+
+@test "restore desfaz o clean --all, inclusive sessões, ~/.claude.json e histórico" {
+  legacy_project
+  claude_project_data
+  local copy="$BATS_TEST_TMPDIR/copia"
+  mkdir -p "$copy"
+  cp -a "$TEST_PROJECT" "$copy/project"
+  cp -a "$HOME" "$copy/home"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude clean --all --yes
+  [ "$status" -eq 0 ]
+  local id
+  id="$(basename "$(ls -d "$DEV_HOME"/claude/backups/*-clean-test-site)")"
+  run dev_cmd claude restore "$id" --yes
+  [ "$status" -eq 0 ]
+  diff -r "$copy/project" "$TEST_PROJECT"
+  diff -r "$copy/home/.claude/projects" "$HOME/.claude/projects"
+  diff <(jq -S . "$copy/home/.claude.json") <(jq -S . "$HOME/.claude.json")
+  diff <(sort "$copy/home/.claude/history.jsonl") <(sort "$HOME/.claude/history.jsonl")
+}
+
+# ------------------------------------------- instruções no CLAUDE.md global
+
+dev_block_count() { grep -c '^<!-- >>> dev claude -->$' "$HOME/.claude/CLAUDE.md" || true; }
+
+@test "install cria o CLAUDE.md global com o bloco do dev quando ele não existe" {
+  [ ! -e "$HOME/.claude/CLAUDE.md" ]
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  [ "$(dev_block_count)" -eq 1 ]
+  grep -q 'Context7' "$HOME/.claude/CLAUDE.md"
+  grep -q 'impeccable' "$HOME/.claude/CLAUDE.md"
+  grep -q 'Playwright' "$HOME/.claude/CLAUDE.md"
+}
+
+@test "o bloco do dev entra no fim do CLAUDE.md global sem tocar no resto e não duplica" {
+  printf '# Minhas regras\nResponda em português.\n@RTK.md\n' > "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nada a instalar"* ]]
+  [ "$(dev_block_count)" -eq 1 ]
+  [ "$(head -3 "$HOME/.claude/CLAUDE.md")" == "$(printf '# Minhas regras\nResponda em português.\n@RTK.md')" ]
+}
+
+@test "um bloco do dev desatualizado é trocado pelo atual" {
+  run dev_cmd claude install --yes --component dev
+  printf '# Minhas regras\n<!-- >>> dev claude -->\nvelho\n<!-- <<< dev claude -->\n' > "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude status --component dev
+  [[ "$output" == *"sem as instruções atuais"* ]]
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  ! grep -q '^velho$' "$HOME/.claude/CLAUDE.md"
+  [ "$(dev_block_count)" -eq 1 ]
+  grep -q '^# Minhas regras$' "$HOME/.claude/CLAUDE.md"
+}
+
+@test "o reset mantém o bloco do dev e o @RTK.md e tira o resto do CLAUDE.md global" {
+  run dev_cmd claude install --yes --no-reset --component dev,rtk
+  [ "$status" -eq 0 ]
+  printf 'Regra antiga\n%s\n' "$(cat "$HOME/.claude/CLAUDE.md")" > "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude reset --yes --only instructions
+  [ "$status" -eq 0 ]
+  ! grep -q 'Regra antiga' "$HOME/.claude/CLAUDE.md"
+  grep -qx '@RTK.md' "$HOME/.claude/CLAUDE.md"
+  [ "$(dev_block_count)" -eq 1 ]
+  run dev_cmd claude reset --plan
+  [[ "$output" != *"CLAUDE.md"* ]]
+}
+
+@test "o uninstall do dev tira só o bloco dele; o CLAUDE.md do projeto não é tocado" {
+  echo '# Projeto' > "$TEST_PROJECT/CLAUDE.md"
+  printf '# Minhas regras\n' > "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude install --yes --component dev
+  run dev_cmd claude uninstall --yes --component dev
+  [ "$status" -eq 0 ]
+  [ "$(cat "$HOME/.claude/CLAUDE.md")" == "# Minhas regras" ]
+  [ "$(cat "$TEST_PROJECT/CLAUDE.md")" == "# Projeto" ]
+  rm "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude install --yes --component dev
+  run dev_cmd claude uninstall --yes --component dev
+  [ ! -e "$HOME/.claude/CLAUDE.md" ]
+}
+
+# ------------------------------------------------------------ próximo passo
+
+@test "status e doctor terminam dizendo o próximo passo" {
+  run dev_cmd claude status
+  [[ "$output" == *"PRÓXIMO PASSO"* ]]
+  [[ "$output" == *"dev claude install   (mostra o plano"* ]]
+  run dev_cmd claude install --yes --no-reset --component dev,impeccable,rtk,caveman,playwright
+  [ "$status" -eq 0 ]
+  run dev_cmd claude status --component dev,impeccable,rtk,caveman,playwright
+  [[ "$output" == *"tudo em dia; nada a fazer"* ]]
+  run dev_cmd claude doctor --component dev,context7
+  [[ "$output" == *"dev claude install   (mostra o plano"* ]]
+  run dev_cmd claude install --yes --component context7
+  run dev_cmd claude doctor --component dev,context7
+  [[ "$output" == *"só faltam as ações manuais"* ]]
+}
+
+# ------------------------------------------------------------------ init
+
+# Roda o dev num terminal de mentira (script), respondendo às perguntas.
+dev_tty() {
+  local answers="$1"; shift
+  printf '%b' "$answers" | PATH="$(guard_ports):$PATH" script -qec "$ROOT/dev $*" /dev/null
+}
+
+init_ready() {
+  run dev_cmd claude install --yes --no-reset --component impeccable
+  [ "$status" -eq 0 ]
+  project_conf "APP=moodle"
+  cd "$TEST_PROJECT"
+}
+
+@test "init pede as ferramentas globais antes e só roda num projeto" {
+  run dev_cmd claude init
+  [ "$status" -ne 0 ]
+  project_conf "APP=moodle"
+  cd "$TEST_PROJECT"
+  run dev_cmd claude init
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dev claude install"* ]]
+}
+
+@test "init sem terminal lista o que falta e os comandos, sem abrir nada" {
+  init_ready
+  run dev_cmd claude init
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"○  /init"* ]]
+  [[ "$output" == *"/impeccable init"* ]]
+  [[ "$output" != *"setup-matt-pocock"* ]]
+  ! grep -q '^claude /init' "$CALLS"
+  [ ! -e "$TEST_PROJECT/CLAUDE.md" ]
+}
+
+@test "init reconhece os passos feitos pelos arquivos que cada um grava" {
+  init_ready
+  printf '# Projeto\n' > CLAUDE.md
+  echo x > PRODUCT.md
+  run dev_cmd claude init
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"projeto pronto"* ]]
+  [[ "$output" == *"✔  /init"* ]]
+  [[ "$output" == *"✔  /impeccable init"* ]]
+}
+
+@test "init num terminal abre o Claude Code em cada passo, na ordem, e confere" {
+  command -v script >/dev/null || skip "sem o script do util-linux"
+  init_ready
+  run dev_tty 's\ns\ns\n' claude init
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"projeto pronto"* ]]
+  run grep -E '^claude /' "$CALLS"
+  [ "${lines[0]}" == "claude /init" ]
+  [ "${lines[1]}" == "claude /impeccable init" ]
+  [ "${#lines[@]}" -eq 2 ]
+  [ -f "$TEST_PROJECT/PRODUCT.md" ]
+}
+
+@test "init de projeto sem telas pula o Impeccable e lembra a escolha" {
+  command -v script >/dev/null || skip "sem o script do util-linux"
+  init_ready
+  run dev_tty 's\nn\n' claude init
+  [ "$status" -eq 0 ]
+  [ ! -e "$TEST_PROJECT/PRODUCT.md" ]
+  run dev_cmd claude init
+  [[ "$output" == *"projeto pronto"* ]]
+  [[ "$output" == *"pulado: sem telas"* ]]
+  run dev_cmd claude init --impeccable --plan
+  [[ "$output" == *"pulado"* ]]
+  run dev_cmd claude init --impeccable
+  [[ "$output" == *"○  /impeccable init"* ]]
+}
+
+@test "init para no passo que não terminou e retoma dele depois" {
+  command -v script >/dev/null || skip "sem o script do util-linux"
+  init_ready
+  export FAKE_INIT_FAIL=1
+  run dev_tty 's\ns\n' claude init
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"/init não terminou"* ]]
+  ! grep -q '^claude /impeccable init' "$CALLS"
+}
+
+# ----------------------------------------------------------- aposentados
+
+@test "o Matt Pocock instalado pelo dev sai no próximo install" {
+  echo '[{"id":"mattpocock-skills@claude-plugins-official","version":"1.3.1","scope":"user","enabled":true}]' > "$FAKE_CLAUDE/plugins.json"
+  mkdir -p "$DEV_HOME/claude/state"
+  printf 'method=plugin\nplugin=mattpocock-skills@claude-plugins-official\n' > "$DEV_HOME/claude/state/mattpocock"
+  run dev_cmd claude status --component dev
+  [[ "$output" == *"mattpocock"*"saiu do dev"* ]]
+  [[ "$output" == *"dev claude install   (mostra o plano"* ]]
+  run dev_cmd claude install --yes --no-reset --component dev
+  [ "$status" -eq 0 ]
+  grep -q 'plugin uninstall mattpocock-skills@claude-plugins-official' "$CALLS"
+  [ ! -f "$DEV_HOME/claude/state/mattpocock" ]
+}
+
+@test "um Matt Pocock que o usuário instalou sozinho não é tocado pelo install" {
+  echo '[{"id":"mattpocock-skills@claude-plugins-official","version":"1.3.1","scope":"user","enabled":true}]' > "$FAKE_CLAUDE/plugins.json"
+  run dev_cmd claude install --yes --no-reset --component dev
+  [ "$status" -eq 0 ]
+  ! grep -q 'plugin uninstall mattpocock' "$CALLS"
+}
+
+# -------------------------------------------------------------- /dev:spec
+
+@test "a skill spec do plugin do dev segue o TLC enxuto e dá o crédito" {
+  local skill="$ROOT/claude-plugin/skills/spec/SKILL.md"
+  grep -q '^name: spec$' "$skill"
+  grep -q 'TLC Spec-Driven (Tech Leads Club, Felipe Rodrigues, CC-BY-4.0)' "$skill"
+  grep -q 'AskUserQuestion' "$skill"
+  grep -q 'QUANDO <evento>, O SISTEMA DEVE' "$skill"
+  grep -q 'dev test' "$skill"
+  ! grep -qiE 'sub-?agente|python' "$skill"
+  [ "$(wc -c < "$skill")" -lt 6000 ]
+}
+
+@test "o bloco do CLAUDE.md global aponta o /dev:spec para features" {
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  grep -q '/dev:spec' "$HOME/.claude/CLAUDE.md"
+  grep -q 'português do Brasil' "$HOME/.claude/CLAUDE.md"
+}
+
+@test "uma versão nova do plugin do dev é aplicada pelo install" {
+  run dev_cmd claude install --yes --component dev
+  jq '(.[] | select(.id == "dev@dev") | .version) = "0.0.1"' "$FAKE_CLAUDE/plugins.json" > "$BATS_TEST_TMPDIR/p.json"
+  mv "$BATS_TEST_TMPDIR/p.json" "$FAKE_CLAUDE/plugins.json"
+  run dev_cmd claude status --component dev
+  [[ "$output" == *"este repositório traz o"* ]]
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  grep -q 'plugin update dev@dev' "$CALLS"
+}
+
+@test "o dev deixa as respostas em português pela chave language, sem trocar uma escolha do usuário" {
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .language "$HOME/.claude/settings.json")" == "Brazilian Portuguese" ]
+  run dev_cmd claude uninstall --yes --component dev
+  [ "$(jq -r '.language // "nenhum"' "$HOME/.claude/settings.json")" == nenhum ]
+  echo '{"language":"spanish"}' > "$HOME/.claude/settings.json"
+  run dev_cmd claude install --yes --component dev
+  [ "$(jq -r .language "$HOME/.claude/settings.json")" == spanish ]
+  run dev_cmd claude uninstall --yes --component dev
+  [ "$(jq -r .language "$HOME/.claude/settings.json")" == spanish ]
+}
+
+# ------------------------------------------------------ .gitignore do projeto
+
+ai_files() {
+  touch CLAUDE.md PRODUCT.md CLAUDE.local.md
+  mkdir -p .specs/f .claude/worktrees/a .impeccable/live
+  touch .specs/f/spec.md .claude/settings.json .claude/settings.local.json .claude/worktrees/a/x \
+        .impeccable/config.json .impeccable/hook.cache.json .impeccable/live/config.json .impeccable/live/shot.png
+}
+
+@test "init grava no .gitignore o que vai para o git e o que fica local" {
+  init_ready
+  git init -q
+  printf '# Escrito pelo dev.\n/*\n!/.gitignore\n!/dev.conf\n' > .gitignore
+  ai_files
+  run dev_cmd claude init
+  [ "$status" -eq 0 ]
+  [[ "$output" == *".gitignore com as regras de IA"* ]]
+  for path in CLAUDE.md PRODUCT.md .specs/f/spec.md .claude/settings.json .impeccable/config.json .impeccable/live/config.json; do
+    ! git check-ignore -q "$path"
+  done
+  for path in CLAUDE.local.md .claude/settings.local.json .claude/worktrees/a/x .impeccable/hook.cache.json .impeccable/live/shot.png; do
+    git check-ignore -q "$path"
+  done
+  head -2 .gitignore | grep -qx '/\*'
+}
+
+@test "o bloco do .gitignore não duplica e não mexe no resto; o clean --all o tira" {
+  init_ready
+  printf 'vendor/\n' > .gitignore
+  run dev_cmd claude init
+  run dev_cmd claude init
+  [ "$(grep -c '^# >>> dev claude' .gitignore)" -eq 1 ]
+  [ "$(head -1 .gitignore)" == "vendor/" ]
+  [[ "$output" == *"✔  .gitignore"* ]]
+  run dev_cmd claude init --plan
+  [[ "$output" == *"✔  .gitignore"* ]]
+  run dev_cmd claude clean --all --yes
+  [ "$status" -eq 0 ]
+  [ "$(cat .gitignore)" == "vendor/" ]
+}
+
+@test "init --plan mostra a falta do bloco sem gravar o .gitignore" {
+  init_ready
+  printf 'vendor/\n' > .gitignore
+  run dev_cmd claude init --plan
+  [[ "$output" == *"○  .gitignore"* ]]
+  [ "$(cat .gitignore)" == "vendor/" ]
+  [[ "$output" != *"projeto pronto"* ]]
 }

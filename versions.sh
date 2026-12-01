@@ -36,7 +36,7 @@ CHROME_SHA256="8cdeb344e9b2cefe59f4aea8d1d93d5d93054c03cde217665c16fc1f62e72a66"
 CHROMEDRIVER_SHA256="329525fa0bf02be19794de1e9475772ef64695e0456f142888bd70df3147dc1e"
 
 # Ferramentas de IA do Claude Code (dev claude install). Os plugins do marketplace
-# oficial (Matt Pocock e Context7) seguem a versão que o marketplace fixa; o resto
+# oficial (Context7) seguem a versão que o marketplace fixa; o resto
 # fica fixado aqui. Ao subir uma versão, o dev claude update a aplica.
 RTK_VERSION="1.3.0"              # https://github.com/rtk-ai/rtk/releases (checksums.txt da release)
 RTK_SHA256_X86_64="cdef84131115926a1a9c42aa4ec24cdadfac430d757f90424d3c07876aa83163"
@@ -44,7 +44,7 @@ RTK_SHA256_AARCH64="82c3f2e3e60dc11f7e2c55656ca262fd52108ebe521f5cd3cae90c6a1769
 IMPECCABLE_VERSION="4.12.1"      # https://www.npmjs.com/package/impeccable
 SKILLS_CLI_VERSION="1.9.1"       # https://www.npmjs.com/package/skills (instala as skills do Caveman)
 CAVEMAN_VERSION="v5.1.0"         # https://github.com/JuliusBrussee/caveman/releases
-CAVEMAN_SKILLS="caveman ultracave megacave"   # só as skills de voz; nada de hook, MCP ou runtime
+CAVEMAN_SKILLS="caveman ultracave megacave"   # só as skills de voz; os hooks do dev ligam o modo em toda sessão
 PLAYWRIGHT_MCP_VERSION="0.0.86"  # https://www.npmjs.com/package/@playwright/mcp
 
 # Portas padrão.

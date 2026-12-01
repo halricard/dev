@@ -261,3 +261,21 @@ EOF
   '
   [[ "$output" == *"permissão 80/443 restaurada no nginx"* ]]
 }
+
+@test "dev doctor diz qual runtime antigo está instalado e qual o dev fixa" {
+  run libraries '
+    source "$DEV_ROOT/lib/doctor.sh"
+    source "$DEV_ROOT/lib/runtime.sh"
+    for dir in php/8.5.1 php/8.4.1 nginx/1.30.1; do
+      mkdir -p "$DEV_RUNTIME/$dir"
+      echo velho > "$DEV_RUNTIME/$dir/.installed"
+    done
+    missing_build_deps() { :; }
+    IGNORE="runtime.sh" cmd_doctor
+  '
+  [[ "$output" == *"PHP        8.5.1 instalado; o dev fixa o $(cd "$ROOT" && bash -c "source runtimes/manifest.sh; echo \$PHP_RUNTIME_VERSION")"* ]]
+  [[ "$output" == *"PHP 8.4    8.4.1 instalado; o dev fixa o 8.4."* ]]
+  [[ "$output" == *"nginx      1.30.1 instalado; o dev fixa o"* ]]
+  [[ "$output" == *"install   traz o"* ]]
+  [[ "$output" != *"não instalado"* ]]
+}

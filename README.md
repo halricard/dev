@@ -146,11 +146,10 @@ O `PHP=` do `dev.conf` guarda a série, e o `dev install` e o `dev up` trazem a 
 
 | Componente | O que é | Como entra |
 |---|---|---|
-| `dev` | plugin do próprio dev: `/dev:status`, `/dev:doctor`, `/dev:help` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint` | marketplace local (este repositório) |
-| `mattpocock` | skills de engenharia do Matt Pocock (`to-spec`, `to-tickets`, `implement`, `tdd`, `code-review`, `ask-matt`…) | plugin `mattpocock-skills` do marketplace oficial |
+| `dev` | plugin do próprio dev: `/dev:spec` (spec-driven enxuto), `/dev:status`, `/dev:doctor`, `/dev:help` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint`; e um bloco curto no `~/.claude/CLAUDE.md` que diz quando usar o Context7, o Impeccable, o Playwright e o dev | marketplace local (este repositório) |
 | `impeccable` | skill e subagentes de UI | instalador oficial, versão fixada, escopo do usuário, **sem o hook de design** |
 | `rtk` | reduz a saída dos comandos antes de chegar ao modelo | binário da release com sha256 em `~/.dev/runtime/rtk` e `rtk init -g` (hook, `RTK.md` e `@RTK.md`) |
-| `caveman` | respostas concisas | só as skills `caveman`, `ultracave` e `megacave`, pelo `npx skills`, fixadas na tag; nada de hook, MCP, statusline ou runtime |
+| `caveman` | respostas concisas, **ligado em toda sessão** | só as skills `caveman`, `ultracave` e `megacave`, pelo `npx skills`, fixadas na tag, e dois hooks do dev (`SessionStart` e `SubagentStart`) que injetam as regras da skill em toda sessão e subagente; sem o plugin completo, sem MCP |
 | `context7` | documentação atualizada de bibliotecas | plugin `context7` do marketplace oficial (MCP hospedado); o login OAuth é manual, pelo `/mcp` |
 | `playwright` | navegador para o Claude | `@playwright/mcp` fixado, com o Node e o Chrome for Testing do dev; sem janela e com perfil em memória |
 | `gh` | GitHub CLI | repositório apt oficial, só quando falta; o login (`gh auth login`) é manual |
@@ -169,11 +168,29 @@ dev claude update                         # aplica as versões fixadas e atualiz
 dev claude repair                         # reinstala só o que o dev instalou e quebrou
 dev claude backup                         # backup manual das configurações do Claude Code
 dev claude uninstall --component caveman  # remove só o que o dev instalou
-dev claude clean --plan                   # no projeto: o que o antigo dev agent deixou nele
+# Os comandos acima valem para a máquina inteira. O init e o clean valem só para o projeto da pasta onde você os roda.
+cd ~/Code/meu-projeto
+dev claude init                           # prepara o projeto: /init e /impeccable init
+dev claude clean --plan                   # o que o antigo dev agent deixou neste projeto
 dev claude clean                          # tira (com backup); --keep-impeccable mantém o Impeccable do projeto
+dev claude clean --all                    # leva este projeto ao zero, sem nada de IA, nem as sessões e a memória dele
 ```
 
 **Projeto que usava o antigo `dev agent`:** rode `dev claude clean` na pasta dele. Saem a skill `.claude/skills/dev`, os subagentes `dev-*`, o TLC (`.claude/skills/tlc-spec-driven`), os servidores `dev-playwright` e `dev-context7` do `.mcp.json`, o bloco do `CLAUDE.md`, as permissões, o modelo e o esforço que o dev agent gravava no `.claude/settings.json` e a cópia do Impeccable do projeto, com o hook de design. Ficam `.specs/`, `.impeccable/`, `PRODUCT.md`, `DESIGN.md`, o resto do `CLAUDE.md` e tudo o que é seu. O backup fica em `~/.dev/claude/backups/<id>-clean-<projeto>`, e o `dev claude restore <id>` devolve os arquivos. Depois, nada precisa ser instalado no projeto: as ferramentas são globais. Commite a limpeza, já que esses arquivos estavam no git.
+
+**Projeto do zero:** `dev claude clean --all` deixa o projeto como se nunca tivesse sido usado com IA. Vale só para o projeto da pasta onde você o roda: a configuração global do Claude Code (o que o `dev claude install` instalou) e os outros projetos não mudam. Saem `.claude/` inteiro (inclusive os worktrees de subagentes), `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.specs/`, `.impeccable/`, `PRODUCT.md`, `DESIGN.md`, os arquivos das skills do Matt Pocock (`GLOSSARY.md`, `docs/agents/`, `docs/adr/`, `.scratch/`) e os blocos do `.gitignore` que o dev agent e o Impeccable acrescentaram. Fora do projeto, sai o que o Claude Code guarda dele e das subpastas: sessões e memória (`~/.claude/projects/<pasta>`), a entrada no `~/.claude.json` (permissões aprovadas, MCPs locais e a confiança na pasta) e os prompts dele no `~/.claude/history.jsonl`. Ficam o código, `docs/`, os dados, o `dev.conf` e os outros projetos. Feche as sessões do Claude Code abertas no projeto antes. O backup guarda tudo, inclusive as sessões, e o `dev claude restore <id>` desfaz.
+
+**Preparar um projeto:** `dev claude init`, dentro dele. Primeiro, ele grava no `.gitignore` do projeto um bloco do dev (entre `# >>> dev claude` e `# <<< dev claude`) que diz o que vai para o git — `CLAUDE.md`, `.mcp.json`, `.specs/`, `PRODUCT.md`, `DESIGN.md`, `.claude/settings.json` e o que o Impeccable manda compartilhar em `.impeccable/` — e o que fica na máquina de cada um: `CLAUDE.local.md`, `.claude/settings.local.json`, `.claude/worktrees/` e o cache, as capturas e o estado do Impeccable, pela lista oficial dele. Os `!` do bloco liberam esses arquivos nos projetos cujo `.gitignore` ignora tudo e libera uma lista, como os do Moodle; o resto do arquivo não é tocado. Depois, os passos: Os dois passos são entrevistas do próprio Claude Code: `/init` (o `CLAUDE.md` do projeto) e `/impeccable init` (o `PRODUCT.md`, só em projeto com telas). O dev confere o que já foi feito pelos arquivos que cada passo grava, abre o Claude Code no projeto já com o comando do próximo passo e, quando você sai com `/exit`, confere de novo e segue. Rodar outra vez pula o que está feito; `--plan` só mostra; `--no-impeccable` pula o Impeccable em projeto sem telas. Fora o bloco do `.gitignore`, o dev não grava nada no projeto: quem grava são os passos, e você commita.
+
+**Feature nova: `/dev:spec <o que você quer>`**, no Claude Code. É uma versão enxuta do TLC Spec-Driven (Tech Leads Club, CC-BY-4.0), mantida no plugin do dev:
+
+1. **Mede o tamanho**: pequena (até 3 arquivos) vai direto; média ganha spec; grande e complexa ganham spec, design e tarefas.
+2. **Pergunta as decisões de produto em menus** no próprio CLI, com a recomendação primeiro. O que o código responde ele descobre sozinho; escolha pequena vira suposição escrita na spec.
+3. **Escreve `.specs/<feature>/spec.md`** com critérios EARS (`QUANDO <evento>, O SISTEMA DEVE <resposta>`), cada um com o teste que o prova, e para para você aprovar. Nas grandes, também `tasks.md`, com outra parada.
+4. **Executa tarefa a tarefa**: teste a partir do critério, implementação, gate com `dev test` e `dev lint --changed`, um commit por tarefa. Telas com a skill `impeccable` e conferência no Playwright.
+5. **Fecha** rodando os checks e preenchendo o resultado de cada critério.
+
+Sem subagentes, sem scripts e sem verificador: cerca de 1.200 tokens quando usada, ~60 fixos. Sem argumento, `/dev:spec` lista as features de `.specs/` para retomar de onde parou.
 
 Regras:
 
@@ -185,7 +202,9 @@ Regras:
 - **Versões** em `versions.sh` (`RTK_VERSION`, `IMPECCABLE_VERSION`, `CAVEMAN_VERSION`, `SKILLS_CLI_VERSION`, `PLAYWRIGHT_MCP_VERSION`). Os plugins do marketplace oficial seguem o commit que o marketplace fixa.
 - **Log** das operações em `~/.dev/claude/log/claude.log`: comandos e saídas, nunca o conteúdo das configurações.
 
-Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. O dev não cria um bloco no `CLAUDE.md` global: só o RTK acrescenta o `@RTK.md` dele.
+Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. No `CLAUDE.md` global (`~/.claude/CLAUDE.md`, que vale para todos os projetos), o dev mantém um bloco de quatro linhas entre as marcas `<!-- >>> dev claude -->` e `<!-- <<< dev claude -->`: Context7 para documentação de bibliotecas, a skill `impeccable` para telas, o Playwright para conferir a interface e o `dev` para rodar comandos nos projetos. O bloco também pede respostas em português, inclusive nas perguntas e menus de skills escritas em inglês; e o dev grava `"language": "Brazilian Portuguese"` no `settings.json`, a configuração oficial de idioma do Claude Code, quando ela ainda não existe (um idioma que você escolheu fica). O resto do arquivo não é tocado, e o RTK acrescenta o `@RTK.md` dele. As ferramentas continuam sendo escolha do modelo; o bloco só orienta quando usá-las. O `CLAUDE.md` de cada projeto, o que o `/init` cria, é outro arquivo e fica com o projeto. O PRD pedia o Caveman só com as skills e sem hooks; ele ganhou dois hooks do dev para ficar sempre ligado.
+
+O Caveman começa toda sessão no modo `caveman` (a voz padrão): o hook `SessionStart` imprime as regras da skill, que entram no contexto em toda sessão nova, retomada, depois do `/clear` e da compactação, e o `SubagentStart` as entrega a cada subagente. Os dois chamam `~/.dev/claude/bin/caveman-hook`, que o dev gera. Para desligar numa sessão, diga "stop caveman"; `/caveman ultra` e `/caveman wenyan` são os modos mais fortes. O plugin completo do Caveman faz o mesmo, mas traz 23 skills, 3 subagentes e reforço a cada prompt, cerca do dobro de contexto por sessão; o `dev claude install` troca uma instalação dele por esta. O reset mantém os hooks do dev e o uninstall os tira.
 
 Limites conhecidos: o dev não sabe se o login do Context7 foi feito (não lê credenciais), então o Context7 aparece sempre como ação manual. O `restore` não apaga o que não existia no backup, e um plugin restaurado que não está no cache do Claude Code volta pelo `/plugin`. O Playwright MCP usa um Chrome for Testing diferente do build que o Playwright fixa; funciona, mas convém conferir ao subir uma das duas versões.
 

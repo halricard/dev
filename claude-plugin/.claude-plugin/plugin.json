@@ -1,7 +1,7 @@
 {
   "name": "dev",
-  "version": "0.1.0",
-  "description": "Estado e diagnóstico das ferramentas de IA do dev, e como usar os comandos do dev nos projetos.",
+  "version": "0.2.1",
+  "description": "Spec-driven enxuto (/dev:spec), estado e diagnóstico das ferramentas de IA do dev, e como usar os comandos do dev nos projetos.",
   "author": {
     "name": "dev"
   }

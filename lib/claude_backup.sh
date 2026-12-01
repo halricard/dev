@@ -311,14 +311,15 @@ claude_foreign_items() {
   return 0
 }
 
-# Linhas do CLAUDE.md global que não são do dev.
+# Linhas do CLAUDE.md global que não são do dev: fora o bloco do dev e a
+# referência ao RTK.md, quando os dois são do dev.
 claude_instructions_foreign() {
   local file="$1" line
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "${line//[[:space:]]/}" ]] && continue
     claude_recorded rtk && [[ "$line" == "@RTK.md" ]] && continue
     printf '%s\n' "$line"
-  done < "$file"
+  done < <(if claude_recorded dev; then claude_dev_without_block "$file"; else cat "$file"; fi)
 }
 
 claude_foreign_show() {
@@ -378,14 +379,20 @@ claude_reset_apply() {
   return "$rc"
 }
 
-# O CLAUDE.md global fica só com o que é do dev (a referência ao RTK.md, quando
-# o RTK é do dev); vazio, sai.
+# O CLAUDE.md global fica só com o que é do dev: a referência ao RTK.md, quando
+# o RTK é do dev, e o bloco do dev; vazio, sai.
 claude_instructions_reset() {
-  local file="$CLAUDE_HOME/CLAUDE.md"
+  local file="$CLAUDE_HOME/CLAUDE.md" keep_rtk=0 keep_block=0
   [[ -f "$file" ]] || return 0
-  if claude_recorded rtk && grep -qx '@RTK.md' "$file"; then
-    printf '@RTK.md\n' > "$file"
-    ok "CLAUDE.md global ficou só com a referência ao RTK.md"
+  claude_recorded rtk && grep -qx '@RTK.md' "$file" && keep_rtk=1
+  claude_recorded dev && grep -qxF "$CLAUDE_DEV_BLOCK_BEGIN" "$file" && keep_block=1
+  if (( keep_rtk || keep_block )); then
+    {
+      if (( keep_rtk )); then printf '@RTK.md\n'; fi
+      if (( keep_rtk && keep_block )); then printf '\n'; fi
+      if (( keep_block )); then claude_dev_block; fi
+    } > "$file.tmp" && mv "$file.tmp" "$file"
+    ok "CLAUDE.md global ficou só com o que é do dev"
   else
     rm -f "$file"
     ok "CLAUDE.md global removido"
