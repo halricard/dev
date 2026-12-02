@@ -1424,3 +1424,142 @@ versions_setup() {
   [[ "$output" == *"rtk          ${RTK_VERSION}, saiu a 9.0.0"* ]]
   [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v}, a última"* ]]
 }
+
+pinned_line() { grep "^$1=" "$ISO_ROOT/versions.sh"; }
+
+# A cópia do dev como um repositório git, para o diff do upgrade.
+iso_git() {
+  git -C "$ISO_ROOT" init -q
+  git -C "$ISO_ROOT" add versions.sh
+  git -C "$ISO_ROOT" -c user.name=t -c user.email=t@t commit -qm base
+}
+
+@test "upgrade com versão grava o versions.sh, instala e mostra o diff sem commitar" {
+  versions_setup
+  iso_git
+  run dev_iso claude install --yes --no-reset --component impeccable
+  npm_publish impeccable 4.13.0
+  run dev_iso claude upgrade --yes impeccable@4.13.0
+  [ "$status" -eq 0 ]
+  pinned_line IMPECCABLE_VERSION | grep -q '^IMPECCABLE_VERSION="4.13.0"'
+  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  grep -q 'npx .*impeccable@4.13.0 install' "$CALLS"
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION} → 4.13.0"* ]]
+  [[ "$output" == *'+IMPECCABLE_VERSION="4.13.0"'* ]]
+  [[ "$output" == *'commit -m "chore(claude): impeccable 4.13.0" versions.sh'* ]]
+  [[ "$output" == *"reinicie o Claude Code"* ]]
+  [ "$(git -C "$ISO_ROOT" rev-list --count HEAD)" -eq 1 ]
+  grep -q '^version=4.13.0' "$DEV_HOME/claude/state/impeccable"
+}
+
+@test "upgrade do rtk grava também os sha256 das duas arquiteturas" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component rtk
+  rtk_release 1.4.0
+  run dev_iso claude upgrade --yes rtk@v1.4.0
+  [ "$status" -eq 0 ]
+  pinned_line RTK_VERSION | grep -q '^RTK_VERSION="1.4.0"'
+  [ "$(pinned_line RTK_SHA256_X86_64)" == "RTK_SHA256_X86_64=\"$SHA_X86\"" ]
+  [ "$(pinned_line RTK_SHA256_AARCH64)" == "RTK_SHA256_AARCH64=\"$SHA_ARM\"" ]
+  [[ "$output" == *"versão fixada trocada em"* ]]
+}
+
+@test "upgrade sem argumentos leva os instalados à última e pula os outros" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable,caveman
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  npm_publish @playwright/mcp 0.0.99
+  run dev_iso claude upgrade --yes
+  [ "$status" -eq 0 ]
+  pinned_line IMPECCABLE_VERSION | grep -q '"4.13.0"'
+  pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
+  grep -q 'JuliusBrussee/caveman@v5.2.0' "$CALLS"
+  [ "$(pinned_line PLAYWRIGHT_MCP_VERSION)" == "$(grep '^PLAYWRIGHT_MCP_VERSION=' "$ROOT/versions.sh")" ]
+  [[ "$output" == *"playwright   pulado: não foi instalado pelo dev"* ]]
+  [[ "$output" == *"rtk          pulado: não foi instalado pelo dev"* ]]
+}
+
+@test "upgrade de um componente que o dev não instalou grava e instala" {
+  versions_setup
+  npm_publish impeccable 4.13.0
+  run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 0 ]
+  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  [ -f "$DEV_HOME/claude/state/impeccable" ]
+}
+
+@test "upgrade para uma versão que não existe não muda nada" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  : > "$CALLS"
+  run dev_iso claude upgrade --yes impeccable@9.9.9
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a versão 9.9.9 não existe"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  ! grep -q '^npx' "$CALLS"
+}
+
+@test "upgrade que falha devolve só as linhas do componente e segue com os outros" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable,caveman
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  before="$(pinned_line IMPECCABLE_VERSION)"
+  FAKE_NPX_FAIL="impeccable@4.13.0" run dev_iso claude upgrade --yes impeccable caveman
+  [ "$status" -eq 1 ]
+  [ "$(pinned_line IMPECCABLE_VERSION)" == "$before" ]
+  pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
+  [[ "$output" == *"a 4.13.0 falhou; o versions.sh voltou para a ${IMPECCABLE_VERSION}"* ]]
+  [[ "$output" == *"claude update --component impeccable"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v} → 5.2.0"* ]]
+}
+
+@test "upgrade recusa componente sem versão fixada, desconhecido ou repetido" {
+  versions_setup
+  run dev_iso claude upgrade --yes gh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"o gh não tem versão fixada"*"impeccable rtk caveman playwright"* ]]
+  run dev_iso claude upgrade --yes foo@1.0
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"componente desconhecido: foo"* ]]
+  run dev_iso claude upgrade --yes rtk rtk@1.4.0
+  [ "$status" -eq 1 ]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+}
+
+@test "upgrade --plan mostra a troca sem mudar nada" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  npm_publish impeccable 4.13.0
+  before="$(snapshot)"
+  run dev_iso claude upgrade --plan impeccable
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"${IMPECCABLE_VERSION} → 4.13.0"* ]]
+  [[ "$output" == *"nada foi modificado"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  [ "$before" == "$(snapshot)" ]
+}
+
+@test "upgrade para a versão já fixada não troca nem reinstala" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  : > "$CALLS"
+  run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"${IMPECCABLE_VERSION}, já é a fixada"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  ! grep -q '^npx' "$CALLS"
+}
+
+@test "upgrade sem resposta da origem não muda o componente" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a origem não respondeu; fica na ${IMPECCABLE_VERSION}"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable@4.13.0
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"não consegui conferir a versão 4.13.0"* ]]
+}

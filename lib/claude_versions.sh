@@ -233,3 +233,187 @@ claude_outdated() {
   blank
   return 0
 }
+
+# ------------------------------------------------------------------- upgrade
+# Troca a versão fixada no versions.sh e instala a nova. Cada argumento é um
+# componente, com a versão depois do @ (sem ela, a última publicada). Sem
+# argumentos, vale para cada componente com versão fixada que o dev instalou.
+# Nada é commitado: o diff fica para o usuário.
+claude_upgrade() {
+  local targets=()
+  while (( $# )); do
+    case "$1" in
+      --plan|-n|--dry-run) CLAUDE_PLAN=1 ;;
+      --yes|-y)            CLAUDE_YES=1 ;;
+      -*)                  die "opção desconhecida: $1" ;;
+      *)                   targets+=("$1") ;;
+    esac
+    shift
+  done
+
+  local arg id seen=()
+  for arg in "${targets[@]}"; do
+    id="${arg%%@*}"
+    if ! claude_upgradable "$id"; then
+      claude_component_known "$id" \
+        && die "o $id não tem versão fixada no dev — o upgrade vale para: ${CLAUDE_UPGRADABLE[*]}"
+      die "componente desconhecido: $id — o upgrade vale para: ${CLAUDE_UPGRADABLE[*]}"
+    fi
+    line_in "$id" < <(printf '%s\n' "${seen[@]}") && die "o $id aparece mais de uma vez"
+    seen+=("$id")
+  done
+  claude_require
+  claude_lock
+
+  step "VERSÕES"
+  if (( ${#targets[@]} == 0 )); then
+    for id in "${CLAUDE_UPGRADABLE[@]}"; do
+      if claude_recorded "$id"; then
+        targets+=("$id")
+      else
+        printf '  %s  %-12s %s\n' "$(claude_mark missing)" "$id" "pulado: não foi instalado pelo dev"
+      fi
+    done
+  fi
+
+  local rc=0 wanted pinned found checksums
+  local up_ids=() up_from=() up_to=() up_sha=()
+  for arg in "${targets[@]}"; do
+    id="${arg%%@*}"
+    wanted=""
+    [[ "$arg" == *@* ]] && wanted="$(claude_version_bare "${arg#*@}")"
+    pinned="$(claude_version_pinned "$id")"
+    if [[ -z "$wanted" || "$wanted" == latest ]]; then
+      if ! wanted="$(claude_version_latest "$id")"; then
+        printf '  %s  %-12s %s\n' "$(claude_mark failed)" "$id" "a origem não respondeu; fica na $pinned"
+        rc=1
+        continue
+      fi
+    else
+      found=0
+      claude_version_exists "$id" "$wanted" || found=$?
+      case "$found" in
+        1) die "$id: a versão $wanted não existe em $(claude_version_source "$id")" ;;
+        2) die "$id: a origem não respondeu; não consegui conferir a versão $wanted" ;;
+      esac
+    fi
+    if [[ "$wanted" == "$pinned" ]]; then
+      printf '  %s  %-12s %s\n' "$(claude_mark ok)" "$id" "$pinned, já é a fixada"
+      continue
+    fi
+    checksums=""
+    if [[ "$id" == rtk ]] && ! checksums="$(claude_rtk_checksums "$wanted")"; then
+      printf '  %s  %-12s %s\n' "$(claude_mark failed)" "$id" "sem os sha256 da $wanted no checksums.txt da release; fica na $pinned"
+      rc=1
+      continue
+    fi
+    if claude_version_newer "$pinned" "$wanted"; then
+      printf '  %s  %-12s %s\n' "$(claude_mark warn)" "$id" "$pinned → $wanted (versão mais antiga)"
+    else
+      printf '  %s  %-12s %s\n' "$(claude_mark outdated)" "$id" "$pinned → $wanted"
+    fi
+    up_ids+=("$id"); up_from+=("$pinned"); up_to+=("$wanted")
+    up_sha+=("$(awk '{ print $2 }' <<<"$checksums" | paste -sd' ' || true)")
+  done
+
+  if (( ${#up_ids[@]} == 0 )); then
+    blank
+    info "nada a trocar no versions.sh"
+    blank
+    return "$rc"
+  fi
+  if (( CLAUDE_PLAN )); then
+    blank
+    info "trocaria a versão fixada no versions.sh e instalaria: ${up_ids[*]}"
+    info "apenas simulação (--plan); nada foi modificado"
+    return "$rc"
+  fi
+  blank
+  claude_confirm "trocar a versão fixada e instalar ${up_ids[*]}?" || { info "nada foi modificado"; return 0; }
+  claude_warn_running
+  claude_backup_create "upgrade" >/dev/null || die "o backup falhou — nada foi modificado"
+
+  local i node_needed=0
+  for id in "${up_ids[@]}"; do
+    line_in "$id" < <(printf '%s\n' "${CLAUDE_NODE_COMPONENTS[@]}") && node_needed=1
+  done
+  if (( node_needed )) && ! claude_node_ready; then
+    step "NODE DO DEV"
+    claude_node_install || warn "sem o Node do dev, impeccable, caveman e playwright não instalam"
+  fi
+
+  local var vars=() lines=() applied results=() changed=()
+  for i in "${!up_ids[@]}"; do
+    id="${up_ids[$i]}"
+    step "$("claude_${id}_title")"
+    mapfile -t vars < <(claude_version_vars "$id")
+    lines=()
+    for var in "${vars[@]}"; do lines+=("$(claude_version_line "$var")"); done
+    applied=0
+    if claude_upgrade_pin "$id" "${up_to[$i]}" "${up_sha[$i]}"; then
+      if claude_recorded "$id"; then
+        ( "claude_${id}_update" ) && applied=1
+      else
+        ( "claude_${id}_install" ) && applied=1
+      fi
+    fi
+    claude_forget
+    if (( applied )); then
+      results+=("ok|$id|${up_from[$i]} → ${up_to[$i]}")
+      changed+=("$id ${up_to[$i]}")
+      continue
+    fi
+    for var in "${!vars[@]}"; do
+      claude_version_restore "${vars[$var]}" "${lines[$var]}" || true
+    done
+    results+=("failed|$id|a ${up_to[$i]} falhou; o versions.sh voltou para a ${up_from[$i]} (veja $CLAUDE_LOG)")
+    rc=1
+  done
+
+  claude_log "upgrade: ${changed[*]:-nada} (saída $rc)"
+  claude_upgrade_report "${results[@]}"
+  (( ${#changed[@]} )) && claude_upgrade_diff "${changed[@]}"
+  hint "reinicie o Claude Code para carregar as mudanças"
+  blank
+  return "$rc"
+}
+
+# Grava no versions.sh a versão (e, no rtk, os sha256 "x86_64 aarch64").
+claude_upgrade_pin() {
+  local id="$1" version="$2" shas="$3" var sha_x86 sha_arm
+  var="$(claude_version_var "$id")"
+  claude_version_pin "$var" "$(claude_version_value "$id" "$version")" || return 1
+  [[ "$id" == rtk ]] || return 0
+  read -r sha_x86 sha_arm <<<"$shas"
+  claude_version_pin RTK_SHA256_X86_64 "$sha_x86" && claude_version_pin RTK_SHA256_AARCH64 "$sha_arm"
+}
+
+claude_upgrade_report() {
+  step "RESULTADO"
+  local row state id detail failed=()
+  for row in "$@"; do
+    IFS='|' read -r state id detail <<<"$row"
+    printf '  %s  %-12s %s\n' "$(claude_mark "$state")" "$id" "$detail"
+    [[ "$state" == failed ]] && failed+=("$id")
+  done
+  for id in "${failed[@]}"; do
+    hint "para deixar o $id como o versions.sh fixa: $DEV claude update --component $id"
+  done
+  return 0
+}
+
+# O diff do versions.sh e o commit sugerido; o git fica com o usuário.
+claude_upgrade_diff() {
+  local root="${DEV_ROOT/#$HOME/\~}" message
+  message="$(printf '%s, ' "$@")"
+  message="chore(claude): ${message%, }"
+  blank
+  if has git && git -C "$DEV_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$DEV_ROOT" --no-pager diff --no-color -- versions.sh | sed 's/^/     /' || true
+    blank
+    hint "para o time receber a versão nova, commite o versions.sh:"
+    hint "git -C $root commit -m \"$message\" versions.sh"
+  else
+    info "versão fixada trocada em $root/versions.sh"
+  fi
+}
