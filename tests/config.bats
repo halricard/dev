@@ -34,6 +34,7 @@ load helper
   [[ "$status" -eq 0 ]]
   [[ "$output" == *"port     = $MYSQL_PORT"* ]]
   [[ "$output" == *"mysql.sock"* ]]
+  [[ "$output" == *"skip-log-bin"* ]]
 }
 
 @test "generate_ca cria certificado e chave" {

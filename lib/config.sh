@@ -302,6 +302,11 @@ log-error = $DEV_LOG/mysql.log
 innodb_buffer_pool_size = 256M
 max_allowed_packet = 128M
 
+# Sem binlog: em máquina de dev ele não serve a ninguém (sem réplica nem
+# recuperação a um ponto no tempo) e, com retenção padrão de 30 dias,
+# acumula GB no disco do WSL a cada import ou sync.
+skip-log-bin
+
 [client]
 socket = $DEV_RUN/mysql.sock
 port   = $MYSQL_PORT
