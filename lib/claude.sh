@@ -75,6 +75,8 @@ cmd_claude() {
     status)           claude_status "$@" ;;
     doctor)           claude_doctor "$@" ;;
     update)           claude_update "$@" ;;
+    upgrade)          claude_upgrade "$@" ;;
+    outdated)         claude_outdated "$@" ;;
     repair)           claude_repair "$@" ;;
     backup)           claude_backup_cmd "$@" ;;
     backups)          claude_backup_list ;;

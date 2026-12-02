@@ -190,3 +190,46 @@ claude_version_restore() {
 claude_version_newer() {
   [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1 || true)" == "$1" ]]
 }
+
+# ------------------------------------------------------------------ outdated
+# Fixada x última publicada de cada ferramenta. Só consulta: nada muda, e a
+# saída é 0 mesmo com versões atrasadas ou origem fora do ar.
+claude_outdated() {
+  (( $# == 0 )) || die "uso: $DEV claude outdated"
+  has jq || die "falta o jq — instale com: sudo apt install jq"
+  step "VERSÕES FIXADAS  ${C_DIM}no versions.sh, comparadas com a última publicada${C_RESET}"
+  local entry id pinned latest state detail behind=() silent=0
+  for entry in "${CLAUDE_PINNED[@]}"; do
+    id="${entry%%|*}"
+    pinned="$(claude_version_pinned "$id")"
+    if ! latest="$(claude_version_latest "$id")"; then
+      state="missing"; detail="$pinned; a origem não respondeu"
+      silent=1
+    elif [[ "$latest" == "$pinned" ]]; then
+      state="ok"; detail="$pinned, a última"
+    elif claude_version_newer "$latest" "$pinned"; then
+      state="outdated"; detail="$pinned, saiu a $latest"
+      behind+=("$id")
+    else
+      state="ok"; detail="$pinned (a última publicada é a $latest)"
+    fi
+    printf '  %s  %-12s %s\n' "$(claude_mark "$state")" "$id" "$detail"
+  done
+  blank
+  if (( ${#behind[@]} == 0 )); then
+    if (( silent )); then
+      info "as que responderam estão na última versão; tente de novo mais tarde"
+    else
+      ok "todas na última versão publicada"
+    fi
+  fi
+  for id in "${behind[@]}"; do
+    if claude_upgradable "$id"; then
+      hint "$DEV claude upgrade $id"
+    else
+      hint "$id: troque $(claude_version_var "$id") no versions.sh à mão (só instala o Caveman)"
+    fi
+  done
+  blank
+  return 0
+}

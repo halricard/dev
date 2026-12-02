@@ -1385,3 +1385,42 @@ versions_setup() {
   run iso_lib 'claude_rtk_checksums 1.4.0'
   [ "$status" -ne 0 ]
 }
+
+@test "outdated lista fixada e última de cada ferramenta e o comando das atrasadas" {
+  versions_setup
+  npm_publish impeccable 4.99.0
+  rtk_release 9.0.0
+  npm_publish skills 9.9.9
+  before="$(snapshot)"
+  run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION}, saiu a 4.99.0"* ]]
+  [[ "$output" == *"rtk          ${RTK_VERSION}, saiu a 9.0.0"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v}, a última"* ]]
+  [[ "$output" == *"playwright   ${PLAYWRIGHT_MCP_VERSION}, a última"* ]]
+  [[ "$output" == *"skills       ${SKILLS_CLI_VERSION}, saiu a 9.9.9"* ]]
+  [[ "$output" == *"claude upgrade impeccable"* ]]
+  [[ "$output" == *"claude upgrade rtk"* ]]
+  [[ "$output" != *"claude upgrade caveman"* ]]
+  [[ "$output" == *"troque SKILLS_CLI_VERSION no versions.sh"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  [ "$before" == "$(snapshot)" ]
+}
+
+@test "outdated com tudo em dia diz isso" {
+  versions_setup
+  run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"todas na última versão publicada"* ]]
+  [[ "$output" != *"claude upgrade"* ]]
+}
+
+@test "outdated marca a origem que não responde e segue com as outras" {
+  versions_setup
+  rtk_release 9.0.0
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION}; a origem não respondeu"* ]]
+  [[ "$output" == *"rtk          ${RTK_VERSION}, saiu a 9.0.0"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v}, a última"* ]]
+}
