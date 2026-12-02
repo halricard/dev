@@ -165,6 +165,9 @@ dev claude reset                          # tira plugins, MCPs, skills, comandos
 dev claude reset --only skills,hooks      # só esses tipos
 dev claude restore                        # lista os backups; restore <id> volta a um deles
 dev claude update                         # aplica as versões fixadas e atualiza os plugins
+dev claude outdated                       # versão fixada x última publicada, sem mudar nada
+dev claude upgrade impeccable             # fixa a última no versions.sh e instala (impeccable@4.13.0 escolhe a versão)
+dev claude upgrade                        # todos os instalados para a última; --plan só mostra
 dev claude repair                         # reinstala só o que o dev instalou e quebrou
 dev claude backup                         # backup manual das configurações do Claude Code
 dev claude uninstall --component caveman  # remove só o que o dev instalou

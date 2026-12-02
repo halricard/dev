@@ -55,6 +55,8 @@ CLAUDE_SELECTED=()
 source "$DEV_ROOT/lib/claude_backup.sh"
 # shellcheck source=lib/claude_project.sh
 source "$DEV_ROOT/lib/claude_project.sh"
+# shellcheck source=lib/claude_versions.sh
+source "$DEV_ROOT/lib/claude_versions.sh"
 for claude_component_file in "$DEV_ROOT"/lib/claude/*.sh; do
   # shellcheck source=/dev/null
   source "$claude_component_file"
@@ -62,7 +64,7 @@ done
 unset claude_component_file
 
 claude_usage() {
-  printf 'uso: %s install | status | doctor | update | repair | backup | restore [id] | reset | uninstall | init | clean\n' \
+  printf 'uso: %s install | status | doctor | update | upgrade | outdated | repair | backup | restore [id] | reset | uninstall | init | clean\n' \
     "${DEV_COMMAND:-$DEV claude}"
 }
 
@@ -73,6 +75,8 @@ cmd_claude() {
     status)           claude_status "$@" ;;
     doctor)           claude_doctor "$@" ;;
     update)           claude_update "$@" ;;
+    upgrade)          claude_upgrade "$@" ;;
+    outdated)         claude_outdated "$@" ;;
     repair)           claude_repair "$@" ;;
     backup)           claude_backup_cmd "$@" ;;
     backups)          claude_backup_list ;;
@@ -100,6 +104,9 @@ claude_help() {
     status              o que está instalado, sem mudar nada
     doctor              diagnóstico completo, com os comandos de correção
     update              aplica as versões fixadas e atualiza os plugins
+    outdated            versão fixada x última publicada de cada ferramenta, sem mudar nada
+    upgrade [id[@v]]    troca a versão fixada no versions.sh e instala; sem @v, a última;
+                        sem id, todos os instalados (--plan mostra; o commit fica com você)
     repair              reinstala só o que está quebrado
     backup              backup das configurações do Claude Code
     restore [id]        lista os backups ou restaura um deles

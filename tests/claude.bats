@@ -1225,3 +1225,353 @@ ai_files() {
   [ "$(cat .gitignore)" == "vendor/" ]
   [[ "$output" != *"projeto pronto"* ]]
 }
+
+# ------------------------------------------------------- versões fixadas
+# Cópia do dev com um versions.sh só do teste: o upgrade grava nele, nunca no
+# do repositório. O dev é copiado (o DEV_ROOT sai do caminho real dele); o
+# resto são links.
+isolated_root() {
+  ISO_ROOT="$BATS_TEST_TMPDIR/root"
+  mkdir -p "$ISO_ROOT"
+  local entry
+  for entry in "$ROOT"/* "$ROOT"/.claude-plugin; do
+    case "${entry##*/}" in
+      dev|versions.sh) cp -p "$entry" "$ISO_ROOT/" ;;
+      *)               ln -s "$entry" "$ISO_ROOT/" ;;
+    esac
+  done
+}
+
+dev_iso() { PATH="$(guard_ports):$PATH" "$ISO_ROOT/dev" "$@" </dev/null; }
+
+# Funções do dev claude carregadas da cópia, para testar uma de cada vez.
+iso_lib() {
+  bash -c '
+    set -euo pipefail
+    DEV_ROOT="$1"; export DEV_ROOT
+    source "$DEV_ROOT/versions.sh"
+    source "$DEV_ROOT/lib/common.sh"
+    source "$DEV_ROOT/lib/claude.sh"
+    eval "$2"
+  ' _ "$ISO_ROOT" "$1" </dev/null
+}
+
+# Internet falsa: cada URL responde com o arquivo de mesmo caminho em $WEB, ou
+# 404. FAKE_WEB_DOWN simula a origem fora do ar.
+fake_web() {
+  export WEB="$BATS_TEST_TMPDIR/web"
+  mkdir -p "$WEB"
+  cat > "$STUBS_BIN/curl" <<'SH'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$CALLS"
+out="" write="" url=""
+while (( $# )); do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    -w) write="$2"; shift ;;
+    --max-time|--retry|--retry-delay) shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+[[ -n "${FAKE_WEB_DOWN:-}" && "$url" == *"$FAKE_WEB_DOWN"* ]] && exit 7
+file="$WEB/${url#*://}"
+if [[ -f "$file" ]]; then
+  if [[ -n "$out" ]]; then cat "$file" > "$out"; elif [[ -z "$write" ]]; then cat "$file"; fi
+  [[ -n "$write" ]] && printf '200'
+  exit 0
+fi
+[[ -n "$write" ]] && { printf '404'; exit 0; }
+exit 22
+SH
+  chmod +x "$STUBS_BIN/curl"
+}
+
+web() { mkdir -p "$(dirname "$WEB/$1")"; printf '%s\n' "$2" > "$WEB/$1"; }
+
+# Publica uma versão no npm falso; a última publicada é a "latest".
+npm_publish() {
+  web "registry.npmjs.org/$1/$2" "{\"version\":\"$2\"}"
+  web "registry.npmjs.org/$1/latest" "{\"version\":\"$2\"}"
+}
+
+# Publica uma release no GitHub falso; a última é a "latest".
+gh_release() {
+  web "api.github.com/repos/$1/releases/tags/$2" "{\"tag_name\":\"$2\"}"
+  web "api.github.com/repos/$1/releases/latest" "{\"tag_name\":\"$2\"}"
+}
+
+SHA_X86=$(printf 'a%.0s' {1..64})
+SHA_ARM=$(printf 'b%.0s' {1..64})
+
+rtk_release() {
+  gh_release rtk-ai/rtk "v$1"
+  web "github.com/rtk-ai/rtk/releases/download/v$1/checksums.txt" \
+"$SHA_ARM  rtk-aarch64-unknown-linux-musl.tar.gz
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  rtk-oss-x86_64-unknown-linux-musl.tar.gz
+$SHA_X86  rtk-x86_64-unknown-linux-musl.tar.gz"
+}
+
+# A origem de cada ferramenta com a versão fixada hoje como a última.
+web_current() {
+  npm_publish impeccable "$IMPECCABLE_VERSION"
+  npm_publish @playwright/mcp "$PLAYWRIGHT_MCP_VERSION"
+  npm_publish skills "$SKILLS_CLI_VERSION"
+  gh_release JuliusBrussee/caveman "$CAVEMAN_VERSION"
+  rtk_release "$RTK_VERSION"
+}
+
+versions_setup() {
+  isolated_root
+  fake_web
+  web_current
+}
+
+@test "a versão nova vai para o versions.sh com o comentário na mesma coluna" {
+  versions_setup
+  before="$(grep '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")"
+  run iso_lib 'claude_version_pin IMPECCABLE_VERSION 4.13.10; printf "%s\n" "$IMPECCABLE_VERSION"'
+  [ "$status" -eq 0 ]
+  [ "$output" == "4.13.10" ]
+  after="$(grep '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")"
+  [[ "$after" == 'IMPECCABLE_VERSION="4.13.10"'* ]]
+  # O comentário fica na mesma coluna e igual.
+  [ "${#before}" -eq "${#after}" ]
+  [ "${before#*#}" == "${after#*#}" ]
+  diff <(grep -v '^IMPECCABLE_VERSION=' "$ROOT/versions.sh") <(grep -v '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")
+  # O versions.sh do repositório não muda.
+  grep -q "^IMPECCABLE_VERSION=\"$IMPECCABLE_VERSION\"" "$ROOT/versions.sh"
+}
+
+@test "a linha guardada volta igual ao versions.sh e ao processo" {
+  versions_setup
+  run iso_lib 'line="$(claude_version_line CAVEMAN_VERSION)"
+    claude_version_pin CAVEMAN_VERSION v9.0.0
+    claude_version_restore CAVEMAN_VERSION "$line"
+    printf "%s\n" "$CAVEMAN_VERSION"'
+  [ "$status" -eq 0 ]
+  [ "$output" == "$CAVEMAN_VERSION" ]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+}
+
+@test "a última versão vem do npm e do GitHub, sem o v da tag" {
+  versions_setup
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  run iso_lib 'claude_version_latest impeccable; claude_version_latest caveman'
+  [ "$status" -eq 0 ]
+  [ "$output" == $'4.13.0\n5.2.0' ]
+}
+
+@test "versão inexistente e origem fora do ar têm respostas diferentes" {
+  versions_setup
+  run iso_lib 'claude_version_exists impeccable 9.9.9'
+  [ "$status" -eq 1 ]
+  run iso_lib 'claude_version_exists rtk "${RTK_VERSION}"'
+  [ "$status" -eq 0 ]
+  FAKE_WEB_DOWN=registry.npmjs.org run iso_lib 'claude_version_exists impeccable 9.9.9'
+  [ "$status" -eq 2 ]
+  FAKE_WEB_DOWN=registry.npmjs.org run iso_lib 'claude_version_latest impeccable'
+  [ "$status" -ne 0 ]
+}
+
+@test "os sha256 do RTK saem do checksums.txt da release, só os do binário principal" {
+  versions_setup
+  rtk_release 1.4.0
+  run iso_lib 'claude_rtk_checksums 1.4.0'
+  [ "$status" -eq 0 ]
+  [ "$output" == "x86_64 $SHA_X86"$'\n'"aarch64 $SHA_ARM" ]
+  web "github.com/rtk-ai/rtk/releases/download/v1.4.0/checksums.txt" "$SHA_X86  rtk-x86_64-unknown-linux-musl.tar.gz"
+  run iso_lib 'claude_rtk_checksums 1.4.0'
+  [ "$status" -ne 0 ]
+}
+
+@test "outdated lista fixada e última de cada ferramenta e o comando das atrasadas" {
+  versions_setup
+  npm_publish impeccable 4.99.0
+  rtk_release 9.0.0
+  npm_publish skills 9.9.9
+  before="$(snapshot)"
+  run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION}, saiu a 4.99.0"* ]]
+  [[ "$output" == *"rtk          ${RTK_VERSION}, saiu a 9.0.0"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v}, a última"* ]]
+  [[ "$output" == *"playwright   ${PLAYWRIGHT_MCP_VERSION}, a última"* ]]
+  [[ "$output" == *"skills       ${SKILLS_CLI_VERSION}, saiu a 9.9.9"* ]]
+  [[ "$output" == *"claude upgrade impeccable"* ]]
+  [[ "$output" == *"claude upgrade rtk"* ]]
+  [[ "$output" != *"claude upgrade caveman"* ]]
+  [[ "$output" == *"troque SKILLS_CLI_VERSION no versions.sh"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  [ "$before" == "$(snapshot)" ]
+}
+
+@test "outdated com tudo em dia diz isso" {
+  versions_setup
+  run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"todas na última versão publicada"* ]]
+  [[ "$output" != *"claude upgrade"* ]]
+}
+
+@test "outdated marca a origem que não responde e segue com as outras" {
+  versions_setup
+  rtk_release 9.0.0
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude outdated
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION}; a origem não respondeu"* ]]
+  [[ "$output" == *"rtk          ${RTK_VERSION}, saiu a 9.0.0"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v}, a última"* ]]
+}
+
+pinned_line() { grep "^$1=" "$ISO_ROOT/versions.sh"; }
+
+# A cópia do dev como um repositório git, para o diff do upgrade.
+iso_git() {
+  git -C "$ISO_ROOT" init -q
+  git -C "$ISO_ROOT" add versions.sh
+  git -C "$ISO_ROOT" -c user.name=t -c user.email=t@t commit -qm base
+}
+
+@test "upgrade com versão grava o versions.sh, instala e mostra o diff sem commitar" {
+  versions_setup
+  iso_git
+  run dev_iso claude install --yes --no-reset --component impeccable
+  npm_publish impeccable 4.13.0
+  run dev_iso claude upgrade --yes impeccable@4.13.0
+  [ "$status" -eq 0 ]
+  pinned_line IMPECCABLE_VERSION | grep -q '^IMPECCABLE_VERSION="4.13.0"'
+  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  grep -q 'npx .*impeccable@4.13.0 install' "$CALLS"
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION} → 4.13.0"* ]]
+  [[ "$output" == *'+IMPECCABLE_VERSION="4.13.0"'* ]]
+  [[ "$output" == *'commit -m "chore(claude): impeccable 4.13.0" versions.sh'* ]]
+  [[ "$output" == *"reinicie o Claude Code"* ]]
+  [ "$(git -C "$ISO_ROOT" rev-list --count HEAD)" -eq 1 ]
+  grep -q '^version=4.13.0' "$DEV_HOME/claude/state/impeccable"
+}
+
+@test "upgrade do rtk grava também os sha256 das duas arquiteturas" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component rtk
+  rtk_release 1.4.0
+  run dev_iso claude upgrade --yes rtk@v1.4.0
+  [ "$status" -eq 0 ]
+  pinned_line RTK_VERSION | grep -q '^RTK_VERSION="1.4.0"'
+  [ "$(pinned_line RTK_SHA256_X86_64)" == "RTK_SHA256_X86_64=\"$SHA_X86\"" ]
+  [ "$(pinned_line RTK_SHA256_AARCH64)" == "RTK_SHA256_AARCH64=\"$SHA_ARM\"" ]
+  [[ "$output" == *"versão fixada trocada em"* ]]
+}
+
+@test "upgrade sem argumentos leva os instalados à última e pula os outros" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable,caveman
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  npm_publish @playwright/mcp 0.0.99
+  run dev_iso claude upgrade --yes
+  [ "$status" -eq 0 ]
+  pinned_line IMPECCABLE_VERSION | grep -q '"4.13.0"'
+  pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
+  grep -q 'JuliusBrussee/caveman@v5.2.0' "$CALLS"
+  [ "$(pinned_line PLAYWRIGHT_MCP_VERSION)" == "$(grep '^PLAYWRIGHT_MCP_VERSION=' "$ROOT/versions.sh")" ]
+  [[ "$output" == *"playwright   pulado: não foi instalado pelo dev"* ]]
+  [[ "$output" == *"rtk          pulado: não foi instalado pelo dev"* ]]
+}
+
+@test "upgrade de um componente que o dev não instalou grava e instala" {
+  versions_setup
+  npm_publish impeccable 4.13.0
+  run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 0 ]
+  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  [ -f "$DEV_HOME/claude/state/impeccable" ]
+}
+
+@test "upgrade para uma versão que não existe não muda nada" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  : > "$CALLS"
+  run dev_iso claude upgrade --yes impeccable@9.9.9
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a versão 9.9.9 não existe"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  ! grep -q '^npx' "$CALLS"
+}
+
+@test "upgrade que falha devolve só as linhas do componente e segue com os outros" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable,caveman
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  before="$(pinned_line IMPECCABLE_VERSION)"
+  FAKE_NPX_FAIL="impeccable@4.13.0" run dev_iso claude upgrade --yes impeccable caveman
+  [ "$status" -eq 1 ]
+  [ "$(pinned_line IMPECCABLE_VERSION)" == "$before" ]
+  pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
+  [[ "$output" == *"a 4.13.0 falhou; o versions.sh voltou para a ${IMPECCABLE_VERSION}"* ]]
+  [[ "$output" == *"claude update --component impeccable"* ]]
+  [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v} → 5.2.0"* ]]
+}
+
+@test "upgrade recusa componente sem versão fixada, desconhecido ou repetido" {
+  versions_setup
+  run dev_iso claude upgrade --yes gh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"o gh não tem versão fixada"*"impeccable rtk caveman playwright"* ]]
+  run dev_iso claude upgrade --yes foo@1.0
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"componente desconhecido: foo"* ]]
+  run dev_iso claude upgrade --yes rtk rtk@1.4.0
+  [ "$status" -eq 1 ]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+}
+
+@test "upgrade --plan mostra a troca sem mudar nada" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  npm_publish impeccable 4.13.0
+  before="$(snapshot)"
+  run dev_iso claude upgrade --plan impeccable
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"${IMPECCABLE_VERSION} → 4.13.0"* ]]
+  [[ "$output" == *"nada foi modificado"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  [ "$before" == "$(snapshot)" ]
+}
+
+@test "upgrade para a versão já fixada não troca nem reinstala" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  : > "$CALLS"
+  run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"${IMPECCABLE_VERSION}, já é a fixada"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  ! grep -q '^npx' "$CALLS"
+}
+
+@test "upgrade sem resposta da origem não muda o componente" {
+  versions_setup
+  run dev_iso claude install --yes --no-reset --component impeccable
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"a origem não respondeu; fica na ${IMPECCABLE_VERSION}"* ]]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable@4.13.0
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"não consegui conferir a versão 4.13.0"* ]]
+}
+
+@test "a ajuda mostra upgrade e outdated e separa do update" {
+  run dev_cmd claude help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"update              aplica as versões fixadas"* ]]
+  [[ "$output" == *"outdated            versão fixada x última publicada"* ]]
+  [[ "$output" == *"upgrade [id[@v]]    troca a versão fixada no versions.sh"* ]]
+  run dev_cmd claude nada
+  [[ "$output" == *"update | upgrade | outdated"* ]]
+  run dev_cmd help
+  [[ "$output" == *"claude upgrade"* && "$output" == *"claude outdated"* ]]
+}
