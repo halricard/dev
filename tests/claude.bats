@@ -1225,3 +1225,163 @@ ai_files() {
   [ "$(cat .gitignore)" == "vendor/" ]
   [[ "$output" != *"projeto pronto"* ]]
 }
+
+# ------------------------------------------------------- versões fixadas
+# Cópia do dev com um versions.sh só do teste: o upgrade grava nele, nunca no
+# do repositório. O dev é copiado (o DEV_ROOT sai do caminho real dele); o
+# resto são links.
+isolated_root() {
+  ISO_ROOT="$BATS_TEST_TMPDIR/root"
+  mkdir -p "$ISO_ROOT"
+  local entry
+  for entry in "$ROOT"/* "$ROOT"/.claude-plugin; do
+    case "${entry##*/}" in
+      dev|versions.sh) cp -p "$entry" "$ISO_ROOT/" ;;
+      *)               ln -s "$entry" "$ISO_ROOT/" ;;
+    esac
+  done
+}
+
+dev_iso() { PATH="$(guard_ports):$PATH" "$ISO_ROOT/dev" "$@" </dev/null; }
+
+# Funções do dev claude carregadas da cópia, para testar uma de cada vez.
+iso_lib() {
+  bash -c '
+    set -euo pipefail
+    DEV_ROOT="$1"; export DEV_ROOT
+    source "$DEV_ROOT/versions.sh"
+    source "$DEV_ROOT/lib/common.sh"
+    source "$DEV_ROOT/lib/claude.sh"
+    eval "$2"
+  ' _ "$ISO_ROOT" "$1" </dev/null
+}
+
+# Internet falsa: cada URL responde com o arquivo de mesmo caminho em $WEB, ou
+# 404. FAKE_WEB_DOWN simula a origem fora do ar.
+fake_web() {
+  export WEB="$BATS_TEST_TMPDIR/web"
+  mkdir -p "$WEB"
+  cat > "$STUBS_BIN/curl" <<'SH'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$CALLS"
+out="" write="" url=""
+while (( $# )); do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    -w) write="$2"; shift ;;
+    --max-time|--retry|--retry-delay) shift ;;
+    http*) url="$1" ;;
+  esac
+  shift
+done
+[[ -n "${FAKE_WEB_DOWN:-}" && "$url" == *"$FAKE_WEB_DOWN"* ]] && exit 7
+file="$WEB/${url#*://}"
+if [[ -f "$file" ]]; then
+  if [[ -n "$out" ]]; then cat "$file" > "$out"; elif [[ -z "$write" ]]; then cat "$file"; fi
+  [[ -n "$write" ]] && printf '200'
+  exit 0
+fi
+[[ -n "$write" ]] && { printf '404'; exit 0; }
+exit 22
+SH
+  chmod +x "$STUBS_BIN/curl"
+}
+
+web() { mkdir -p "$(dirname "$WEB/$1")"; printf '%s\n' "$2" > "$WEB/$1"; }
+
+# Publica uma versão no npm falso; a última publicada é a "latest".
+npm_publish() {
+  web "registry.npmjs.org/$1/$2" "{\"version\":\"$2\"}"
+  web "registry.npmjs.org/$1/latest" "{\"version\":\"$2\"}"
+}
+
+# Publica uma release no GitHub falso; a última é a "latest".
+gh_release() {
+  web "api.github.com/repos/$1/releases/tags/$2" "{\"tag_name\":\"$2\"}"
+  web "api.github.com/repos/$1/releases/latest" "{\"tag_name\":\"$2\"}"
+}
+
+SHA_X86=$(printf 'a%.0s' {1..64})
+SHA_ARM=$(printf 'b%.0s' {1..64})
+
+rtk_release() {
+  gh_release rtk-ai/rtk "v$1"
+  web "github.com/rtk-ai/rtk/releases/download/v$1/checksums.txt" \
+"$SHA_ARM  rtk-aarch64-unknown-linux-musl.tar.gz
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  rtk-oss-x86_64-unknown-linux-musl.tar.gz
+$SHA_X86  rtk-x86_64-unknown-linux-musl.tar.gz"
+}
+
+# A origem de cada ferramenta com a versão fixada hoje como a última.
+web_current() {
+  npm_publish impeccable "$IMPECCABLE_VERSION"
+  npm_publish @playwright/mcp "$PLAYWRIGHT_MCP_VERSION"
+  npm_publish skills "$SKILLS_CLI_VERSION"
+  gh_release JuliusBrussee/caveman "$CAVEMAN_VERSION"
+  rtk_release "$RTK_VERSION"
+}
+
+versions_setup() {
+  isolated_root
+  fake_web
+  web_current
+}
+
+@test "a versão nova vai para o versions.sh com o comentário na mesma coluna" {
+  versions_setup
+  before="$(grep '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")"
+  run iso_lib 'claude_version_pin IMPECCABLE_VERSION 4.13.10; printf "%s\n" "$IMPECCABLE_VERSION"'
+  [ "$status" -eq 0 ]
+  [ "$output" == "4.13.10" ]
+  after="$(grep '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")"
+  [[ "$after" == 'IMPECCABLE_VERSION="4.13.10"'* ]]
+  # O comentário fica na mesma coluna e igual.
+  [ "${#before}" -eq "${#after}" ]
+  [ "${before#*#}" == "${after#*#}" ]
+  diff <(grep -v '^IMPECCABLE_VERSION=' "$ROOT/versions.sh") <(grep -v '^IMPECCABLE_VERSION=' "$ISO_ROOT/versions.sh")
+  # O versions.sh do repositório não muda.
+  grep -q "^IMPECCABLE_VERSION=\"$IMPECCABLE_VERSION\"" "$ROOT/versions.sh"
+}
+
+@test "a linha guardada volta igual ao versions.sh e ao processo" {
+  versions_setup
+  run iso_lib 'line="$(claude_version_line CAVEMAN_VERSION)"
+    claude_version_pin CAVEMAN_VERSION v9.0.0
+    claude_version_restore CAVEMAN_VERSION "$line"
+    printf "%s\n" "$CAVEMAN_VERSION"'
+  [ "$status" -eq 0 ]
+  [ "$output" == "$CAVEMAN_VERSION" ]
+  cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
+}
+
+@test "a última versão vem do npm e do GitHub, sem o v da tag" {
+  versions_setup
+  npm_publish impeccable 4.13.0
+  gh_release JuliusBrussee/caveman v5.2.0
+  run iso_lib 'claude_version_latest impeccable; claude_version_latest caveman'
+  [ "$status" -eq 0 ]
+  [ "$output" == $'4.13.0\n5.2.0' ]
+}
+
+@test "versão inexistente e origem fora do ar têm respostas diferentes" {
+  versions_setup
+  run iso_lib 'claude_version_exists impeccable 9.9.9'
+  [ "$status" -eq 1 ]
+  run iso_lib 'claude_version_exists rtk "${RTK_VERSION}"'
+  [ "$status" -eq 0 ]
+  FAKE_WEB_DOWN=registry.npmjs.org run iso_lib 'claude_version_exists impeccable 9.9.9'
+  [ "$status" -eq 2 ]
+  FAKE_WEB_DOWN=registry.npmjs.org run iso_lib 'claude_version_latest impeccable'
+  [ "$status" -ne 0 ]
+}
+
+@test "os sha256 do RTK saem do checksums.txt da release, só os do binário principal" {
+  versions_setup
+  rtk_release 1.4.0
+  run iso_lib 'claude_rtk_checksums 1.4.0'
+  [ "$status" -eq 0 ]
+  [ "$output" == "x86_64 $SHA_X86"$'\n'"aarch64 $SHA_ARM" ]
+  web "github.com/rtk-ai/rtk/releases/download/v1.4.0/checksums.txt" "$SHA_X86  rtk-x86_64-unknown-linux-musl.tar.gz"
+  run iso_lib 'claude_rtk_checksums 1.4.0'
+  [ "$status" -ne 0 ]
+}

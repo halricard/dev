@@ -55,6 +55,8 @@ CLAUDE_SELECTED=()
 source "$DEV_ROOT/lib/claude_backup.sh"
 # shellcheck source=lib/claude_project.sh
 source "$DEV_ROOT/lib/claude_project.sh"
+# shellcheck source=lib/claude_versions.sh
+source "$DEV_ROOT/lib/claude_versions.sh"
 for claude_component_file in "$DEV_ROOT"/lib/claude/*.sh; do
   # shellcheck source=/dev/null
   source "$claude_component_file"
