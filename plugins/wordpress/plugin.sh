@@ -14,15 +14,9 @@ plugin_install() {
     chmod +x "$target"
   fi
 
-  # Cria atalho no DEV_BIN
-  mkdir -p "$DEV_BIN"
-  cat > "$DEV_BIN/wp" <<'SH'
-#!/usr/bin/env bash
-# Atalho WP-CLI gerado pelo dev.
-exec php -d error_reporting="E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED" \
-  "$DEV_RUNTIME/wp-cli/wp-cli.phar" "$@"
-SH
-  chmod +x "$DEV_BIN/wp"
+  # O atalho wp no DEV_BIN é o do núcleo, com o caminho absoluto do WP-CLI: a
+  # agenda e os workers do dev rodam sem DEV_RUNTIME no ambiente.
+  write_cli_shortcuts
   ok "WP-CLI $version pronto em $target"
 }
 
