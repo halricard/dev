@@ -104,6 +104,20 @@ EOF
   rm -rf "$DEV_ROOT/plugins/app-fantasma"
 }
 
+@test "plugin install do wordpress grava o atalho wp com o caminho absoluto, que roda sem DEV_RUNTIME" {
+  libraries '
+    source "$DEV_ROOT/plugins/wordpress/plugin.sh"
+    mkdir -p "$DEV_RUNTIME/wp-cli"
+    echo "<?php echo \"wp-cli \" . implode(\" \", array_slice(\$argv, 1));" > "$DEV_RUNTIME/wp-cli/wp-cli.phar"
+    plugin_install >/dev/null
+    grep -qF "\"$DEV_RUNTIME/wp-cli/wp-cli.phar\"" "$DEV_BIN/wp"
+    ! grep -qF "\$DEV_RUNTIME" "$DEV_BIN/wp"
+    # A agenda do dev roda o atalho sem DEV_RUNTIME no ambiente.
+    out="$(env -u DEV_RUNTIME "$DEV_BIN/wp" plugin list)"
+    [ "$out" = "wp-cli plugin list" ]
+  '
+}
+
 @test "plugin update troca a cópia instalada pela do catálogo e mantém a data" {
   libraries '
     dir="$DEV_PLUGINS/installed/wordpress"
