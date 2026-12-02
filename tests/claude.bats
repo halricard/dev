@@ -1563,3 +1563,15 @@ iso_git() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"não consegui conferir a versão 4.13.0"* ]]
 }
+
+@test "a ajuda mostra upgrade e outdated e separa do update" {
+  run dev_cmd claude help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"update              aplica as versões fixadas"* ]]
+  [[ "$output" == *"outdated            versão fixada x última publicada"* ]]
+  [[ "$output" == *"upgrade [id[@v]]    troca a versão fixada no versions.sh"* ]]
+  run dev_cmd claude nada
+  [[ "$output" == *"update | upgrade | outdated"* ]]
+  run dev_cmd help
+  [[ "$output" == *"claude upgrade"* && "$output" == *"claude outdated"* ]]
+}

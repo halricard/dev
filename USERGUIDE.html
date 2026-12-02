@@ -366,7 +366,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 <span class="pr">$</span> <span class="in">dev claude clean</span>
 <span class="pr">$</span> <span class="in">dev claude clean --all</span></div>
   <p>Para começar do zero, como se o projeto nunca tivesse sido usado com IA, use <code>dev claude clean --all</code>. Ele vale só para o projeto da pasta onde você o roda: a configuração global do Claude Code, instalada pelo <code>dev claude install</code>, e os outros projetos não mudam. Além do que o <code>dev agent</code> gerou, saem <code>.claude/</code> inteiro, <code>.mcp.json</code>, <code>CLAUDE.md</code>, <code>.specs/</code>, <code>.impeccable/</code>, <code>PRODUCT.md</code>, <code>DESIGN.md</code>, os arquivos das skills do Matt Pocock (<code>GLOSSARY.md</code>, <code>docs/agents/</code>, <code>docs/adr/</code>, <code>.scratch/</code>), os blocos de IA do <code>.gitignore</code> e o que o Claude Code guarda do projeto: sessões, memória, a entrada no <code>~/.claude.json</code> e os prompts no histórico. Ficam o código, <code>docs/</code>, os dados e o <code>dev.conf</code>. Feche as sessões do Claude Code abertas no projeto antes; o backup guarda tudo e o <code>dev claude restore</code> desfaz.</p>
-  <p>As versões ficam fixadas em <code>versions.sh</code>, e o <code>dev claude update</code> as aplica. O <code>dev claude uninstall</code> remove o que o dev instalou; um <code>rtk</code> ou <code>gh</code> que já existia antes fica.</p>
+  <p>As versões ficam fixadas em <code>versions.sh</code>, e o <code>dev claude update</code> as aplica. O <code>dev claude outdated</code> mostra quais estão atrás da última publicada; o <code>dev claude upgrade &lt;id&gt;[@versão]</code> troca a versão fixada no <code>versions.sh</code> (a última, sem <code>@versão</code>; todos os instalados, sem <code>id</code>), instala e mostra o diff para você commitar. O <code>dev claude uninstall</code> remove o que o dev instalou; um <code>rtk</code> ou <code>gh</code> que já existia antes fica.</p>
 </section>
 
 <section id="tabela-comandos">
@@ -405,6 +405,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev claude install</code></td><td>Máquina</td><td>Instala as ferramentas de IA do Claude Code (<code>--plan</code>, <code>--component</code>, <code>--reset</code>)</td></tr>
     <tr><td><code>dev claude status|doctor</code></td><td>Máquina</td><td>Estado e diagnóstico, sem mudar nada</td></tr>
     <tr><td><code>dev claude update|repair</code></td><td>Máquina</td><td>Aplica as versões fixadas; reinstala o que quebrou</td></tr>
+    <tr><td><code>dev claude outdated</code></td><td>Máquina</td><td>Versão fixada x última publicada de cada ferramenta de IA, sem mudar nada</td></tr>
+    <tr><td><code>dev claude upgrade [id[@versão]]</code></td><td>Máquina</td><td>Troca a versão fixada no <code>versions.sh</code> e instala; o commit fica com você</td></tr>
     <tr><td><code>dev claude reset</code></td><td>Máquina</td><td>Tira do Claude Code o que veio de outras instalações, com backup</td></tr>
     <tr><td><code>dev claude backup|restore [id]</code></td><td>Máquina</td><td>Backup das configurações do Claude Code e restauração</td></tr>
     <tr><td><code>dev claude uninstall</code></td><td>Máquina</td><td>Remove o que o dev instalou no Claude Code</td></tr>

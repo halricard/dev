@@ -64,7 +64,7 @@ done
 unset claude_component_file
 
 claude_usage() {
-  printf 'uso: %s install | status | doctor | update | repair | backup | restore [id] | reset | uninstall | init | clean\n' \
+  printf 'uso: %s install | status | doctor | update | upgrade | outdated | repair | backup | restore [id] | reset | uninstall | init | clean\n' \
     "${DEV_COMMAND:-$DEV claude}"
 }
 
@@ -104,6 +104,9 @@ claude_help() {
     status              o que está instalado, sem mudar nada
     doctor              diagnóstico completo, com os comandos de correção
     update              aplica as versões fixadas e atualiza os plugins
+    outdated            versão fixada x última publicada de cada ferramenta, sem mudar nada
+    upgrade [id[@v]]    troca a versão fixada no versions.sh e instala; sem @v, a última;
+                        sem id, todos os instalados (--plan mostra; o commit fica com você)
     repair              reinstala só o que está quebrado
     backup              backup das configurações do Claude Code
     restore [id]        lista os backups ou restaura um deles

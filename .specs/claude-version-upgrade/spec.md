@@ -1,5 +1,5 @@
 # Subir a versão fixada das ferramentas do dev claude
-**Tamanho**: grande · **Status**: aprovada (2026-12-02) - "prefiro a sua recomendação. pode implementar."
+**Tamanho**: grande · **Status**: concluída (2026-12-02) · aprovada (2026-12-02) - "prefiro a sua recomendação. pode implementar."
 
 ## Objetivo
 `dev claude upgrade [<id>[@<versão>] ...]` troca a versão fixada de uma ferramenta de IA no `versions.sh`, aplica a troca e diz no fim o que mudou. `dev claude outdated` mostra quais versões fixadas estão atrás da última publicada. O `dev claude update` continua só aplicando o que está fixado.
@@ -63,16 +63,16 @@
 ## Checks
 | Critério | Teste | Comando | Resultado |
 |---|---|---|---|
-| C1 | upgrade impeccable@x grava e instala; rtk@x grava também os sha256 | `./tools/test.sh tests/claude.bats` | |
-| C2 | upgrade impeccable resolve a última pela origem falsa | `./tools/test.sh tests/claude.bats` | |
-| C3 | upgrade sem argumentos sobe os instalados e pula os outros | `./tools/test.sh tests/claude.bats` | |
-| C4 | saída com antes/depois, diff, git e reiniciar; nenhum commit | `./tools/test.sh tests/claude.bats` | |
-| C5 | versão inexistente não muda nada | `./tools/test.sh tests/claude.bats` | |
-| C6 | instalador falso falha e só as linhas dele voltam | `./tools/test.sh tests/claude.bats` | |
-| C7 | upgrade gh e upgrade foo dão erro | `./tools/test.sh tests/claude.bats` | |
-| C8 | upgrade --plan não muda nada | `./tools/test.sh tests/claude.bats` | |
-| C9 | mesma versão: versions.sh igual e nenhum instalador chamado | `./tools/test.sh tests/claude.bats` | |
-| C10 | outdated lista fixada, última e o comando | `./tools/test.sh tests/claude.bats` | |
-| C11 | origem fora do ar vira "sem resposta" | `./tools/test.sh tests/claude.bats` | |
-| C12 | help mostra upgrade, outdated e a diferença do update | `./tools/test.sh tests/claude.bats` | |
-| todos | portão completo | `./tools/check.sh` | |
+| C1 | upgrade impeccable@x grava e instala; rtk@x grava também os sha256 | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C2 | upgrade impeccable resolve a última pela origem falsa | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C3 | upgrade sem argumentos sobe os instalados e pula os outros | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C4 | saída com antes/depois, diff, git e reiniciar; nenhum commit | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C5 | versão inexistente não muda nada | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C6 | instalador falso falha e só as linhas dele voltam | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C7 | upgrade gh e upgrade foo dão erro | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C8 | upgrade --plan não muda nada | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C9 | mesma versão: versions.sh igual e nenhum instalador chamado | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C10 | outdated lista fixada, última e o comando | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C11 | origem fora do ar vira "sem resposta" | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| C12 | help mostra upgrade, outdated e a diferença do update | `./tools/test.sh tests/claude.bats` | passou (claude.bats 87/87) |
+| todos | portão completo | `./tools/check.sh` | sintaxe, armadilhas, shellcheck e nomes ok; testes 266/267: o teste 5 do tests/plugins.bats (atalho wp) não executa, igual na main antes desta feature |

@@ -113,6 +113,8 @@ usage() {
     claude install      instala as ferramentas de IA do Claude Code (--plan mostra e não instala)
     claude status       o que está instalado; claude doctor diagnostica
     claude update       aplica as versões fixadas; claude repair conserta o que quebrou
+    claude outdated     versões fixadas atrás da última publicada
+    claude upgrade      troca a versão fixada e instala (claude upgrade impeccable@4.13.0)
     claude reset        tira plugins, MCPs, skills e hooks de outras instalações (com backup)
     claude restore [id] lista os backups ou restaura um
     claude uninstall    remove o que o dev instalou no Claude Code
