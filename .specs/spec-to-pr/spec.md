@@ -44,7 +44,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - C25: QUANDO a spec ou as tarefas estiverem prontas para aprovação, a skill DEVE perguntar por menu (Aprovar / Ajustar); Aprovar grava o status e segue sem outra parada.
 - C26: QUANDO a execução começar no branch principal, a skill DEVE criar `feat/<feature>` sem perguntar.
 - C27: QUANDO a última tarefa passar no gate num projeto com `dev.conf`, a skill DEVE chamar o subagente revisor do plugin com o caminho da spec e o base; achados viram um commit de correção, com gate; depois de 2 rodadas com achados, para e mostra.
-- C28: QUANDO o review passar, a skill DEVE chamar `dev pr` com o título e o corpo tirados da spec (objetivo, critérios e checks) e gravar a URL no `spec.md`.
+- C28: QUANDO o review passar, a skill DEVE chamar `dev pr` com o título e o corpo tirados da spec (objetivo, critérios e checks) e mostrar a URL.
 - C29: SE não houver `dev.conf`, ENTÃO a skill DEVE terminar no fechamento (checks e status), dizendo que review e PR exigem um projeto do dev.
 - C30: O revisor DEVE rodar em sessão própria, só com ferramentas de leitura, e devolver os achados com arquivo, linha, critério e gravidade.
 - C31: A skill DEVE declarar em `allowed-tools` os comandos do fluxo (`dev test`, `dev lint`, `dev pr`, `git` de leitura, add, commit, switch e push), para rodar sem pedido de permissão.
@@ -93,7 +93,9 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | Espera do CI | Até 30 minutos (`PR_WAIT`, em minutos, opcional no `dev.conf`) | CI típico cabe; não prende a sessão para sempre | suposição |
 | Título e corpo do PR | Título do `# ` da spec; corpo com objetivo, critérios e checks | A spec já é o resumo da feature | suposição |
 | Modelo do revisor | `inherit` (o mesmo da sessão) | Sem custo de decisão; dá para mudar no frontmatter | suposição |
-| Permissões | `allowed-tools` no frontmatter da skill; conferir na tarefa se a reescrita para `rtk git` mantém a regra | Fluxo sem pedido de permissão | usuário |
+| Permissões | `allowed-tools` no frontmatter da skill, com cada regra de `git` também na forma `rtk git` | O hook do RTK reescreve `git …` para `rtk git …` sem decidir a permissão (conferido com `rtk hook claude`); o `dev` ele não reescreve | usuário |
+| URL do PR | Mostrada, não gravada no `spec.md` | Gravar depois do PR suja a árvore (no `auto`, já no base); retomar é rodar o `dev pr` de novo, que reaproveita o PR aberto | suposição |
+| Corpo do PR | Arquivo fora do projeto (`mktemp`) | O `dev pr` recusa árvore com mudança sem commit | suposição |
 | `dev doctor` do projeto | Avisa ferramenta do provedor ausente ou sem login | A falha aparece antes do PR | usuário |
 | Login do Azure DevOps | `az login --use-device-code --allow-no-subscriptions`: código no navegador do Windows; contas só com acesso ao tenant, sem assinatura | Formato que funcionou na máquina do usuário, no WSL | usuário |
 | Padrões do `az devops configure` | Opcionais; o `dev pr` passa organização, projeto e repositório tirados do remoto | Funciona com mais de uma organização | suposição |

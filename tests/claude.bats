@@ -1177,8 +1177,29 @@ init_ready() {
   grep -q 'AskUserQuestion' "$skill"
   grep -q 'QUANDO <evento>, O SISTEMA DEVE' "$skill"
   grep -q 'dev test' "$skill"
-  ! grep -qiE 'sub-?agente|python' "$skill"
-  [ "$(wc -c < "$skill")" -lt 6000 ]
+  ! grep -qi 'python' "$skill"
+  [ "$(wc -c < "$skill")" -lt 10000 ]
+}
+
+@test "a skill spec segue sozinha até o PR: menus, branch, revisor, dev pr e permissões" {
+  local skill="$ROOT/claude-plugin/skills/spec/SKILL.md"
+  local tools
+  tools="$(sed -n 's/^allowed-tools: //p' "$skill")"
+  for rule in 'Bash(dev test:*)' 'Bash(dev lint:*)' 'Bash(dev pr:*)' 'Bash(git commit:*)' \
+              'Bash(git push:*)' 'Bash(rtk git commit:*)' 'Bash(rtk git push:*)'; do
+    [[ "$tools" == *"$rule"* ]]
+  done
+  grep -q '`Aprovar` e `Ajustar`' "$skill"
+  grep -q 'crie `feat/<feature>` (`git switch -c`), sem perguntar' "$skill"
+  grep -q 'subagente `dev:reviewer`' "$skill"
+  grep -q 'dev pr --title' "$skill"
+  grep -q 'Sem `dev.conf`, o fluxo termina aqui' "$skill"
+  grep -q 'nunca use `--admin` ou bypass' "$skill"
+  local agent="$ROOT/claude-plugin/agents/reviewer.md"
+  grep -q '^name: reviewer$' "$agent"
+  grep -qx 'tools: Read, Grep, Glob, Bash' "$agent"
+  grep -q 'merge-base' "$agent"
+  grep -q 'sem achados' "$agent"
 }
 
 @test "o bloco do CLAUDE.md global aponta o /dev:spec para features" {
