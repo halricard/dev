@@ -60,6 +60,9 @@ CLAUDE_SELECTED=()
 CLAUDE_EXPLICIT=0
 CLAUDE_ALL=0
 CLAUDE_PENDING_SELECTION=()
+# Padrão do PR da máquina escolhido no install, gravado em ~/.dev/config depois
+# da confirmação: chave=valor.
+CLAUDE_PENDING_PR=()
 
 # shellcheck source=lib/claude_backup.sh
 source "$DEV_ROOT/lib/claude_backup.sh"
@@ -261,6 +264,58 @@ claude_selection_menu() {
       [[ "${line%% *}" == "$id" ]] && CLAUDE_SELECTED+=("$id")
     done
   done
+  return 0
+}
+
+# Padrão do PR da máquina: provedor, remoto, base e modo, com o atual como
+# resposta padrão. O dev.conf do projeto prevalece (dev pr setup).
+claude_pr_defaults_menu() {
+  local provider remote base mode current
+  step "PULL REQUESTS"
+  info "padrão da máquina para o dev pr; cada projeto muda o dele com: $DEV pr setup"
+  current="$(config_get GIT_PROVIDER)"
+  provider="$(claude_choose_first "provedor dos pull requests" "${current:-github}" \
+    "github     GitHub, pelo gh" "azure      Azure DevOps, pelo az")" || return 0
+  current="$(config_get GIT_REMOTE)"
+  remote="$(ask "remoto do push" "${current:-origin}")" || return 0
+  current="$(config_get GIT_BASE)"
+  base="$(ask "branch base dos pull requests" "${current:-main}")" || return 0
+  current="$(config_get PR_MODE)"
+  mode="$(claude_choose_first "modo do pull request" "${current:-draft}" \
+    "draft      rascunho; você marca como pronto" \
+    "ready      pronto para revisão" \
+    "auto       pronto, espera o CI, faz o merge e atualiza o base local")" || return 0
+  CLAUDE_PENDING_PR=("GIT_PROVIDER=$provider" "GIT_REMOTE=$remote" "GIT_BASE=$base" "PR_MODE=$mode")
+  if [[ "$provider" == azure ]] && ! line_in az < <(printf '%s\n' "${CLAUDE_SELECTED[@]}"); then
+    CLAUDE_SELECTED+=(az)
+    info "az selecionado: o Azure DevOps precisa dele"
+  fi
+  return 0
+}
+
+# choose com a opção atual em primeiro, marcada; imprime a primeira palavra da
+# escolhida.
+claude_choose_first() {
+  local text="$1" current="$2" option first=() rest=() picked
+  shift 2
+  for option in "$@"; do
+    if [[ "${option%% *}" == "$current" ]]; then
+      first+=("$option (atual)")
+    else
+      rest+=("$option")
+    fi
+  done
+  picked="$(choose "$text" "${first[@]}" "${rest[@]}")" || return 1
+  printf '%s\n' "${picked%% *}"
+}
+
+claude_pr_defaults_write() {
+  (( CLAUDE_PLAN )) && return 0
+  local pair
+  for pair in "${CLAUDE_PENDING_PR[@]}"; do
+    config_set "${pair%%=*}" "${pair#*=}"
+  done
+  (( ${#CLAUDE_PENDING_PR[@]} )) && ok "padrão do PR da máquina em ${DEV_CONFIG/#$HOME/\~}"
   return 0
 }
 
@@ -703,6 +758,7 @@ claude_install() {
 
   if (( ! CLAUDE_EXPLICIT && ! CLAUDE_YES && ! CLAUDE_PLAN )) && [[ -t 0 ]]; then
     claude_selection_menu
+    claude_pr_defaults_menu
   fi
   claude_pending_selection
 
@@ -874,6 +930,7 @@ claude_pending_selection() {
 claude_install_selection() {
   claude_selection_write "${CLAUDE_PENDING_SELECTION[@]}"
   claude_dev_block_sync
+  claude_pr_defaults_write
 }
 
 # Converte o estado conferido em resultado do relatório.

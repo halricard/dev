@@ -1670,7 +1670,7 @@ selection() { cat "$DEV_HOME/claude/selection"; }
 }
 
 @test "install num terminal mostra os obrigatórios e o menu dos opcionais e instala só o marcado" {
-  run dev_tty '2\n\ns\n' claude install --no-reset
+  run dev_tty '2\n\n1\n\n\n1\ns\n' claude install --no-reset
   [ "$status" -eq 0 ]
   [[ "$output" == *"obrigatórios: dev playwright gh"* ]]
   [[ "$output" == *"[ ] impeccable"* ]]
@@ -1683,7 +1683,7 @@ selection() { cat "$DEV_HOME/claude/selection"; }
 @test "opcional desmarcado no menu sai no install" {
   run dev_cmd claude install --yes --no-reset --component rtk
   [ -f "$DEV_HOME/claude/state/rtk" ]
-  run dev_tty '2\n\ns\n' claude install --no-reset
+  run dev_tty '2\n\n1\n\n\n1\ns\n' claude install --no-reset
   [ "$status" -eq 0 ]
   [[ "$output" == *"rtk: desmarcado"* ]]
   [ ! -f "$DEV_HOME/claude/state/rtk" ]
@@ -1738,4 +1738,31 @@ selection() { cat "$DEV_HOME/claude/selection"; }
   [ "$status" -eq 0 ]
   ! grep -q 'az extension remove' "$CALLS"
   [ -f "$FAKE_AZ/ext" ]
+}
+
+# ------------------------------------------------------------ padrão do PR
+
+@test "install num terminal pergunta o padrão do PR da máquina e azure seleciona o az" {
+  run dev_tty '\n2\n\nmaster\n3\ns\n' claude install --no-reset
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PULL REQUESTS"* ]]
+  [[ "$output" == *"az selecionado"* ]]
+  grep -qx 'GIT_PROVIDER=azure' "$DEV_HOME/config"
+  grep -qx 'GIT_REMOTE=origin' "$DEV_HOME/config"
+  grep -qx 'GIT_BASE=master' "$DEV_HOME/config"
+  grep -qx 'PR_MODE=auto' "$DEV_HOME/config"
+  selection | grep -qx az
+  run dev_tty '\n1\n\n\n1\ns\n' claude install --no-reset
+  [[ "$output" == *"azure      Azure DevOps, pelo az (atual)"* ]]
+  [[ "$output" == *"auto       pronto"*"(atual)"* ]]
+  grep -qx 'GIT_PROVIDER=azure' "$DEV_HOME/config"
+  grep -qx 'GIT_BASE=master' "$DEV_HOME/config"
+  grep -qx 'PR_MODE=auto' "$DEV_HOME/config"
+}
+
+@test "install recusado não grava o padrão do PR; --yes não pergunta" {
+  run dev_tty '\n2\n\n\n1\nn\n' claude install --no-reset
+  [ ! -f "$DEV_HOME/config" ] || ! grep -q GIT_PROVIDER "$DEV_HOME/config"
+  run dev_cmd claude install --yes --no-reset
+  [[ "$output" != *"PULL REQUESTS"* ]]
 }

@@ -563,7 +563,8 @@ choose() {
   printf '\n' >&2
 
   while true; do
-    read -r -p "  ?  1-${#options[@]}, ou o começo do nome: " answer
+    # Sem mais entrada (fim do arquivo), não há escolha: sem isso, o laço não acaba.
+    read -r -p "  ?  1-${#options[@]}, ou o começo do nome: " answer || return 1
     answer="${answer#"${answer%%[![:space:]]*}"}"
     answer="${answer%"${answer##*[![:space:]]}"}"
 
