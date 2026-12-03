@@ -92,8 +92,10 @@ commands_from_case() {
   [[ "$output" == *"pr setup"* ]]
   [[ "$output" == *"draft"*"ready"*"auto"* ]]
   [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
+  [[ "$output" == *"pr doctor"*"--fix"* ]]
   run dev_cmd help
   [[ "$output" == *"pr setup"* ]]
+  [[ "$output" == *"pr doctor [--fix]"* ]]
   run dev_cmd claude help
   [[ "$output" == *"opcionais (impeccable rtk caveman context7 az)"* ]]
   [[ "$output" == *"--all"* ]]

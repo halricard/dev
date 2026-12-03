@@ -1,5 +1,5 @@
 # Tarefas: fluxo amarrado do /dev:spec até o pull request
-**Status**: em execução (T12–T14) · aprovada (2026-12-03) - "Aprovar"
+**Status**: concluída (2026-12-03) · aprovada (2026-12-03) - "Aprovar"
 
 - [x] T1 Menu de marcação `choose_many` em `lib/common.sh` e seleção gravada (`CLAUDE_REQUIRED`, `CLAUDE_OPTIONAL`, `~/.dev/claude/selection`, migração pelo estado, `--all`, `--component` no install e no uninstall) · critérios C2, C4, C5 · depende de: - · gate: `./tools/test.sh tests/claude.bats`
 - [x] T2 Install com o menu dos opcionais; `status`, `doctor` e `update` com "não selecionado" fora do próximo passo · critérios C1, C3 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
@@ -14,4 +14,4 @@
 - [x] T11 Ajudas (`dev help`, `dev pr --help`, `dev claude help`, `commands/help.md`), `README.md`, `USERGUIDE.html` e `CLAUDE.md` com a seleção, o `dev pr` e o login do Azure DevOps · critérios C32, C33 · depende de: T1–T10 · gate: `./tools/check.sh`
 - [x] T12 `dev pr doctor` (chaves, remoto, ferramenta, login, acesso, base), diagnóstico da chave SSH, agente em `~/.ssh/agent.sock`, causa do push recusado e indicação do doctor no `dev pr` · critérios C35, C36, C39, C40, C41 · depende de: - · gate: `./tools/test.sh tests/pr.bats`
 - [x] T13 `--fix` num terminal (setup, install, login, agente e `ssh-add`) e só conferência sem terminal; `dev doctor` sem a seção de PR · critérios C37, C38, C42 · depende de: T12 · gate: `./tools/test.sh tests/pr.bats`
-- [ ] T14 Ajudas (`dev pr --help`, `dev help`), `README.md`, `USERGUIDE.html` e `CLAUDE.md` · critérios C35, C37 · depende de: T12, T13 · gate: `./tools/check.sh`
+- [x] T14 Ajudas (`dev pr --help`, `dev help`), `README.md`, `USERGUIDE.html` e `CLAUDE.md` · critérios C35, C37 · depende de: T12, T13 · gate: `./tools/check.sh`

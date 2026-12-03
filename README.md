@@ -219,10 +219,14 @@ O `dev pr` faz o push do branch atual e abre o PR no GitHub (pelo `gh`) ou no Az
 ```bash
 dev pr setup                              # menus, com o provedor e o remoto detectados pelos remotos do git
 dev pr setup --provider azure --remote origin --base main --mode draft   # sem perguntar
+dev pr doctor                             # confere chaves, remoto, ferramenta, login, acesso SSH e base
+dev pr doctor --fix                       # num terminal: setup, instalação, login, agente SSH e ssh-add
 dev pr --title "feat: x" --body-file /tmp/corpo.md
 ```
 
-O `dev pr` confere a ferramenta do provedor e o login antes do push, recusa o branch base e mudança sem commit, e reaproveita o PR que já estiver aberto. No `auto`, abre o PR pronto, espera o CI, faz o merge com merge commit, apaga o branch no remoto e no local, muda para o base e o atualiza só por fast-forward. Ele nunca aprova o próprio PR nem usa `--admin` ou bypass de política: se o provedor recusar o merge (proteção, revisor obrigatório, conflito), para e deixa o PR aberto. O `dev doctor` do projeto avisa quando a ferramenta do provedor falta ou está sem login.
+O `dev pr` confere a ferramenta do provedor e o login antes do push, recusa o branch base e mudança sem commit, e reaproveita o PR que já estiver aberto. No `auto`, abre o PR pronto, espera o CI, faz o merge com merge commit, apaga o branch no remoto e no local, muda para o base e o atualiza só por fast-forward. Ele nunca aprova o próprio PR nem usa `--admin` ou bypass de política: se o provedor recusar o merge (proteção, revisor obrigatório, conflito), para e deixa o PR aberto.
+
+O `dev pr doctor` confere tudo o que o PR precisa: as chaves, o remoto, a ferramenta do provedor, o login e o acesso ao remoto (`git ls-remote` sem pedir senha), com o base existente nele. Quando o SSH recusa a chave, ele diz qual chave o host usa (pelo `~/.ssh/config`) e por quê: chave com senha sem agente, chave fora do agente ou chave pública não cadastrada. O `--fix`, num terminal, conserta na ordem: roda o `dev pr setup`, instala o `gh` ou o `az`, faz o login, sobe o agente SSH em `~/.ssh/agent.sock` e roda o `ssh-add` da chave (a senha é pedida ali). Sem terminal, como no Claude Code, ele só confere: rode `! dev pr doctor --fix` no prompt. O `dev pr` usa o agente de `~/.ssh/agent.sock` quando o do shell não responde, e, se o push falhar, mostra a causa e indica o doctor. Cada doctor fica no seu contexto: o `dev doctor` não confere pull requests, nem o `dev claude doctor`.
 
 **Login no Azure DevOps.** A conta do Azure DevOps costuma ter acesso só ao tenant, sem assinatura do Azure, e no WSL o navegador é o do Windows:
 
@@ -271,7 +275,7 @@ dev up                  põe este projeto no ar: banco, vhost, agenda e workers
 dev down                tira do ar; arquivos e banco ficam
 dev init                escreve dev.conf num projeto existente
 dev pin                 fixa no dev.conf a versão instalada da aplicação, para quem clonar
-dev pr                  push do branch e pull request no GitHub ou no Azure DevOps; pr setup grava provedor, remoto, base e modo
+dev pr                  push do branch e pull request no GitHub ou no Azure DevOps; pr setup grava provedor, remoto, base e modo; pr doctor confere (--fix conserta)
 dev destroy             apaga projeto, banco e snapshots
 dev sites               lista o que está sendo servido
 dev exec                roda comando com php, node, composer do projeto

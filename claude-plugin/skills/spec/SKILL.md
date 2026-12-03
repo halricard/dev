@@ -101,6 +101,6 @@ Rode o comando de cada check, preencha a coluna Resultado, mude o status para `c
 
 ## 9. Pull request (com `dev.conf`)
 
-Escreva o corpo num arquivo fora do projeto (`mktemp`): objetivo, critérios, a tabela de checks e o caminho da spec. Rode `dev pr --title "<título da spec>" --body-file <arquivo>`: ele confere a ferramenta e o login, faz o push e abre o PR no modo do projeto (`draft`, `ready` ou `auto`, que espera o CI, faz o merge e volta ao base atualizado). Mostre a URL. Falhou: mostre o erro e o comando que resolve, e pare. Retomar é rodar o `dev pr` de novo: ele reaproveita o PR aberto.
+Escreva o corpo num arquivo fora do projeto (`mktemp`): objetivo, critérios, a tabela de checks e o caminho da spec. Rode `dev pr --title "<título da spec>" --body-file <arquivo>`: ele confere a ferramenta e o login, faz o push e abre o PR no modo do projeto (`draft`, `ready` ou `auto`, que espera o CI, faz o merge e volta ao base atualizado). Mostre a URL. Falhou: rode `dev pr doctor`, mostre o que ele apontou e pare; o que pede senha, login ou sudo o usuário conserta digitando `! dev pr doctor --fix`. Retomar é rodar o `dev pr` de novo: ele reaproveita o PR aberto.
 
 Nunca aprove o próprio PR, nunca faça o merge por fora do `dev pr` e nunca use `--admin` ou bypass de política. Para acompanhar o CI de um PR aberto, sugira ao usuário digitar `/steward`.

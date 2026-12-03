@@ -1,5 +1,5 @@
 # Fluxo amarrado do /dev:spec até o pull request
-**Tamanho**: complexa · **Status**: em execução (C35–C42, aprovados em 2026-12-03 - "Aprovar") · concluída (2026-12-03, C1–C34) · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
+**Tamanho**: complexa · **Status**: concluída (2026-12-03, C1–C42) · C35–C42 aprovados (2026-12-03) - "Aprovar" · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
 
 ## Objetivo
 Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprovações em menu, de medir até o pull request: medir, perguntar, spec, tarefas, gate e commits, review por um subagente de sessão limpa e PR no GitHub (`gh`) ou no Azure DevOps (`az`), em rascunho, pronto para revisão ou com merge automático. O `dev claude install` passa a deixar o usuário escolher os componentes opcionais e o padrão do PR da máquina; o `dev pr setup` grava o do projeto.
@@ -147,8 +147,13 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | C12–C15 | `dev pr setup` com remotos github, azure e os dois | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C16–C23 | `dev pr` em draft, ready e auto, PR existente, falhas | `./tools/test.sh tests/pr.bats` | ✔ passou (gh e az falsos; o PR de verdade não foi aberto) |
 | C34 | setup azure marca o `az` instalado | `./tools/test.sh tests/pr.bats` | ✔ passou (o `az` ausente não é testável aqui: há um `/usr/bin/az` na máquina) |
-| C24 | doctor com provedor sem ferramenta | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C24 | substituído pelo C42 | — | — |
+| C35–C36 | `dev pr doctor` com tudo certo, chaves faltando, login, base ausente, chave SSH recusada com e sem senha | `./tools/test.sh tests/pr.bats` | ✔ passou (ssh falso, que só aceita com chave no agente; agente e `ssh-keygen` reais) |
+| C37–C38 | `--fix` num terminal (setup, login, agente, `ssh-add` por askpass, nova conferência) e sem terminal | `./tools/test.sh tests/pr.bats` | ✔ passou (o `--fix` da ferramenta faltando chama o `dev claude install`, coberto em `tests/claude.bats`, não aqui) |
+| C39 | agente de `~/.ssh/agent.sock` no `dev pr doctor` e no push do `dev pr` | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C40–C41 | causa do push recusado e indicação do doctor | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C42 | `dev doctor` sem pull requests | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C25–C31 | frontmatter da skill e do agente, passos no texto | `./tools/test.sh tests/claude.bats` | ✔ passou (texto e frontmatter; o fluxo no Claude Code não foi rodado) |
 | C32 | ajudas | `./tools/test.sh tests/commands.bats` | ✔ passou |
 | C33 | documentação e mensagens do login | `grep -c "allow-no-subscriptions" USERGUIDE.html README.md lib/claude/az.sh lib/pr.sh` | ✔ 2, 1, 2, 1 |
-| todos | portão completo | `./tools/check.sh` | ✘ só o teste "plugin install do wordpress grava o atalho wp…" (`tests/plugins.bats`) não executa; já falhava no `main`, fora desta feature |
+| todos | portão completo | `./tools/check.sh` | ✘ (de novo depois do C42: 314 de 315) só o teste "plugin install do wordpress grava o atalho wp…" (`tests/plugins.bats`) não executa; já falhava no `main`, fora desta feature |
