@@ -109,7 +109,9 @@ claude_help() {
 
   ${C_BOLD}dev claude${C_RESET}  ${C_DIM}ferramentas de IA do Claude Code, na configuração global do usuário${C_RESET}
 
-    install             instala os componentes (--plan mostra e não instala)
+    install             instala os componentes (--plan mostra e não instala); num terminal,
+                        mostra os obrigatórios (${CLAUDE_REQUIRED[*]}), pede para marcar os
+                        opcionais (${CLAUDE_OPTIONAL[*]}) e o padrão do PR da máquina (dev pr)
       --component a,b   só esses componentes, que entram na seleção: ${CLAUDE_COMPONENTS[*]}
       --all             todos os componentes
       --reset           antes de instalar, tira o que veio de outras instalações

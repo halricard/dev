@@ -425,7 +425,7 @@ pr_azure_create() {
     --source-branch "$PR_BRANCH" --target-branch "$PR_BASE" --title "$title"
     --description "$body" --draft "$draft" --query pullRequestId -o tsv)
   id="$(pr_az "${args[@]}" 2>"$DEV_TMP/az-create.err")" || {
-    tail -5 "$DEV_TMP/az-create.err" | sed 's/^/     /' >&2
+    tail -5 "$DEV_TMP/az-create.err" | sed 's/^/     /' >&2 || true
     return 1
   }
   [[ -n "$id" ]] || return 1

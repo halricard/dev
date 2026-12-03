@@ -1,5 +1,5 @@
 # Fluxo amarrado do /dev:spec até o pull request
-**Tamanho**: complexa · **Status**: aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
+**Tamanho**: complexa · **Status**: concluída (2026-12-03) · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
 
 ## Objetivo
 Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprovações em menu, de medir até o pull request: medir, perguntar, spec, tarefas, gate e commits, review por um subagente de sessão limpa e PR no GitHub (`gh`) ou no Azure DevOps (`az`), em rascunho, pronto para revisão ou com merge automático. O `dev claude install` passa a deixar o usuário escolher os componentes opcionais e o padrão do PR da máquina; o `dev pr setup` grava o do projeto.
@@ -125,13 +125,13 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 ## Checks
 | Critério | Teste | Comando | Resultado |
 |---|---|---|---|
-| C1–C6 | seleção, migração, `--all`, `--component`, bloco condicional | `./tools/test.sh tests/claude.bats` | |
-| C7–C9 | componente `az` com `az` e `apt-get` falsos | `./tools/test.sh tests/claude.bats` | |
-| C10–C11 | padrão do PR no install | `./tools/test.sh tests/claude.bats` | |
-| C12–C15 | `dev pr setup` com remotos github, azure e os dois | `./tools/test.sh tests/pr.bats` | |
-| C16–C23 | `dev pr` em draft, ready e auto, PR existente, falhas | `./tools/test.sh tests/pr.bats` | |
-| C24 | doctor com provedor sem ferramenta | `./tools/test.sh tests/pr.bats` | |
-| C25–C31 | frontmatter da skill e do agente, passos no texto | `./tools/test.sh tests/claude.bats` | |
-| C32 | ajudas | `./tools/test.sh tests/commands.bats` | |
-| C33 | documentação e mensagens do login | `grep -c "allow-no-subscriptions" USERGUIDE.html README.md lib/claude/az.sh lib/pr.sh` | |
-| todos | portão completo | `./tools/check.sh` | |
+| C1–C6 | seleção, migração, `--all`, `--component`, bloco condicional | `./tools/test.sh tests/claude.bats` | ✔ passou |
+| C7–C9 | componente `az` com `az` e `apt-get` falsos | `./tools/test.sh tests/claude.bats` | ✔ passou (com `az` falso; a instalação pelo apt não é testada, pede sudo) |
+| C10–C11 | padrão do PR no install | `./tools/test.sh tests/claude.bats` | ✔ passou |
+| C12–C15 | `dev pr setup` com remotos github, azure e os dois | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C16–C23 | `dev pr` em draft, ready e auto, PR existente, falhas | `./tools/test.sh tests/pr.bats` | ✔ passou (gh e az falsos; o PR de verdade não foi aberto) |
+| C24 | doctor com provedor sem ferramenta | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C25–C31 | frontmatter da skill e do agente, passos no texto | `./tools/test.sh tests/claude.bats` | ✔ passou (texto e frontmatter; o fluxo no Claude Code não foi rodado) |
+| C32 | ajudas | `./tools/test.sh tests/commands.bats` | ✔ passou |
+| C33 | documentação e mensagens do login | `grep -c "allow-no-subscriptions" USERGUIDE.html README.md lib/claude/az.sh lib/pr.sh` | ✔ 2, 1, 2, 1 |
+| todos | portão completo | `./tools/check.sh` | ✘ só o teste "plugin install do wordpress grava o atalho wp…" (`tests/plugins.bats`) não executa; já falhava no `main`, fora desta feature |

@@ -1,5 +1,5 @@
 # Tarefas: fluxo amarrado do /dev:spec até o pull request
-**Status**: aprovada (2026-12-03) - "Aprovar"
+**Status**: concluída (2026-12-03) · aprovada (2026-12-03) - "Aprovar"
 
 - [x] T1 Menu de marcação `choose_many` em `lib/common.sh` e seleção gravada (`CLAUDE_REQUIRED`, `CLAUDE_OPTIONAL`, `~/.dev/claude/selection`, migração pelo estado, `--all`, `--component` no install e no uninstall) · critérios C2, C4, C5 · depende de: - · gate: `./tools/test.sh tests/claude.bats`
 - [x] T2 Install com o menu dos opcionais; `status`, `doctor` e `update` com "não selecionado" fora do próximo passo · critérios C1, C3 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
@@ -11,4 +11,4 @@
 - [x] T8 Modo `auto`: espera do CI (`PR_WAIT`), merge commit, branch apagado, base atualizado, paradas sem bypass · critérios C21, C22 · depende de: T7 · gate: `./tools/test.sh tests/pr.bats`
 - [x] T9 `dev doctor` do projeto confere a ferramenta do provedor · critérios C24 · depende de: T7 · gate: `./tools/test.sh tests/pr.bats`
 - [x] T10 Agente `reviewer` do plugin, skill `spec` (allowed-tools, menus, branch, review, PR, retomada, sem `dev.conf`), `plugin.json` 0.3.0; conferir a regra do `allowed-tools` com a reescrita do RTK · critérios C25, C26, C27, C28, C29, C30, C31 · depende de: T7 · gate: `./tools/test.sh tests/claude.bats`
-- [ ] T11 Ajudas (`dev help`, `dev pr --help`, `dev claude help`, `commands/help.md`), `README.md`, `USERGUIDE.html` e `CLAUDE.md` com a seleção, o `dev pr` e o login do Azure DevOps · critérios C32, C33 · depende de: T1–T10 · gate: `./tools/check.sh`
+- [x] T11 Ajudas (`dev help`, `dev pr --help`, `dev claude help`, `commands/help.md`), `README.md`, `USERGUIDE.html` e `CLAUDE.md` com a seleção, o `dev pr` e o login do Azure DevOps · critérios C32, C33 · depende de: T1–T10 · gate: `./tools/check.sh`

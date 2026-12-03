@@ -12,7 +12,7 @@ Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem com
 - **Sem Docker e sem systemd**: Processos leves com supervisão de portas (`port_owner`) e encerramento gracioso (`take_over_ports`).
 - **HTTPS Local Automático**: Certificados SSL locais confiados no navegador via autoridade raiz própria gerada localmente.
 - **Testes e Lint**: As suítes oficiais de cada aplicação (`dev test`) e os linters do projeto (`dev lint`), com saída curta.
-- **Claude Code**: `dev claude install` prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, cada uma pelo mecanismo oficial dela, com backup antes de qualquer mudança e reset do que veio de outras instalações.
+- **Claude Code**: `dev claude install` prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, as obrigatórias e as que você marcar, cada uma pelo mecanismo oficial dela, com backup antes de qualquer mudança e reset do que veio de outras instalações. O `/dev:spec` leva uma feature do pedido ao pull request, no GitHub ou no Azure DevOps.
 
 ---
 
@@ -142,21 +142,25 @@ O `PHP=` do `dev.conf` guarda a série, e o `dev install` e o `dev up` trazem a 
 
 ### Claude Code
 
-`dev claude` cuida das ferramentas de IA na configuração global do Claude Code (`~/.claude`). Nada é gerado dentro dos projetos.
+`dev claude` cuida das ferramentas de IA na configuração global do Claude Code (`~/.claude`). Nada de IA é gerado dentro dos projetos.
+
+`dev`, `playwright` e `gh` são obrigatórios. Os outros você marca num menu do `dev claude install`, num terminal; a escolha fica em `~/.dev/claude/selection`, o install seguinte já a mostra marcada, e o que você desmarca sai. O `status` e o `doctor` mostram o não selecionado como tal, sem pedir install. Sem terminal, `--component a,b` acrescenta componentes e `--all` seleciona todos.
 
 | Componente | O que é | Como entra |
 |---|---|---|
-| `dev` | plugin do próprio dev: `/dev:spec` (spec-driven enxuto), `/dev:status`, `/dev:doctor`, `/dev:help` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint`; e um bloco curto no `~/.claude/CLAUDE.md` que diz quando usar o Context7, o Impeccable, o Playwright e o dev | marketplace local (este repositório) |
+| `dev` | plugin do próprio dev: `/dev:spec` (spec-driven enxuto, até o pull request), `/dev:status`, `/dev:doctor`, `/dev:help`, o subagente revisor `dev:reviewer` e uma skill que ensina o Claude a usar `dev exec`, `dev test` e `dev lint`; e um bloco curto no `~/.claude/CLAUDE.md` que diz quando usar o Context7, o Impeccable e o Playwright (só os selecionados) e o dev | marketplace local (este repositório) |
 | `impeccable` | skill e subagentes de UI | instalador oficial, versão fixada, escopo do usuário, **sem o hook de design** |
 | `rtk` | reduz a saída dos comandos antes de chegar ao modelo | binário da release com sha256 em `~/.dev/runtime/rtk` e `rtk init -g` (hook, `RTK.md` e `@RTK.md`) |
 | `caveman` | respostas concisas, **ligado em toda sessão** | só as skills `caveman`, `ultracave` e `megacave`, pelo `npx skills`, fixadas na tag, e dois hooks do dev (`SessionStart` e `SubagentStart`) que injetam as regras da skill em toda sessão e subagente; sem o plugin completo, sem MCP |
 | `context7` | documentação atualizada de bibliotecas | plugin `context7` do marketplace oficial (MCP hospedado); o login OAuth é manual, pelo `/mcp` |
 | `playwright` | navegador para o Claude | `@playwright/mcp` fixado, com o Node e o Chrome for Testing do dev; sem janela e com perfil em memória |
 | `gh` | GitHub CLI | repositório apt oficial, só quando falta; o login (`gh auth login`) é manual |
+| `az` (opcional) | Azure CLI com a extensão `azure-devops`, para o `dev pr` no Azure DevOps | repositório apt da Microsoft, só quando falta (pacote grande); a extensão pelo `az extension add`; o login é manual (veja abaixo) |
 
 ```bash
 dev claude install --plan                 # mostra o plano, não muda nada
-dev claude install                        # instala tudo; pergunta se quer resetar o que veio de outras instalações
+dev claude install                        # obrigatórios + menu dos opcionais + padrão do PR; oferece o reset do que veio de outras instalações
+dev claude install --all --yes            # todos os componentes, sem perguntar
 dev claude install --reset                # reseta antes de instalar, sem perguntar
 dev claude install --component rtk,caveman
 dev claude status                         # o que está instalado
@@ -193,7 +197,43 @@ dev claude clean --all                    # leva este projeto ao zero, sem nada 
 4. **Executa tarefa a tarefa**: teste a partir do critério, implementação, gate com `dev test` e `dev lint --changed`, um commit por tarefa. Telas com a skill `impeccable` e conferência no Playwright.
 5. **Fecha** rodando os checks e preenchendo o resultado de cada critério.
 
-Sem subagentes, sem scripts e sem verificador: cerca de 1.200 tokens quando usada, ~60 fixos. Sem argumento, `/dev:spec` lista as features de `.specs/` para retomar de onde parou.
+As aprovações da spec e das tarefas são um menu (Aprovar / Ajustar); depois delas, o fluxo segue sozinho: o branch `feat/<feature>` é criado sem perguntar. Num projeto com `dev.conf`, continua:
+
+6. **Revisa** com o subagente `dev:reviewer`, numa sessão limpa e só lendo, sobre a feature inteira (`git diff $(git merge-base <base> HEAD)..HEAD`) contra a spec. Achados viram um commit de correção, com gate; depois de duas rodadas ainda com achados, para e mostra.
+7. **Abre o pull request** pelo `dev pr`, com o título e o corpo tirados da spec, no modo do projeto.
+
+Sem `dev.conf`, termina no passo 5. O `allowed-tools` da skill libera o `dev test`, o `dev lint`, o `dev pr` e o `git` do fluxo (também na forma `rtk git`, que o hook do RTK produz), sem pedido de permissão. Sem argumento, `/dev:spec` lista as features de `.specs/` para retomar de onde parou.
+
+### Pull requests
+
+O `dev pr` faz o push do branch atual e abre o PR no GitHub (pelo `gh`) ou no Azure DevOps (pelo `az`). As chaves ficam no `dev.conf`, que vai para o git; o padrão da máquina, perguntado no `dev claude install`, fica em `~/.dev/config`, e a chave do projeto prevalece.
+
+| Chave | Valores |
+|---|---|
+| `GIT_PROVIDER` | `github` ou `azure` |
+| `GIT_REMOTE` | o remoto do push, como `origin` |
+| `GIT_BASE` | o branch base, como `main` |
+| `PR_MODE` | `draft` (rascunho), `ready` (pronto para revisão) ou `auto` |
+| `PR_WAIT` | opcional: minutos de espera do CI no `auto` (30) |
+
+```bash
+dev pr setup                              # menus, com o provedor e o remoto detectados pelos remotos do git
+dev pr setup --provider azure --remote origin --base main --mode draft   # sem perguntar
+dev pr --title "feat: x" --body-file /tmp/corpo.md
+```
+
+O `dev pr` confere a ferramenta do provedor e o login antes do push, recusa o branch base e mudança sem commit, e reaproveita o PR que já estiver aberto. No `auto`, abre o PR pronto, espera o CI, faz o merge com merge commit, apaga o branch no remoto e no local, muda para o base e o atualiza só por fast-forward. Ele nunca aprova o próprio PR nem usa `--admin` ou bypass de política: se o provedor recusar o merge (proteção, revisor obrigatório, conflito), para e deixa o PR aberto. O `dev doctor` do projeto avisa quando a ferramenta do provedor falta ou está sem login.
+
+**Login no Azure DevOps.** A conta do Azure DevOps costuma ter acesso só ao tenant, sem assinatura do Azure, e no WSL o navegador é o do Windows:
+
+```bash
+az login --use-device-code --allow-no-subscriptions
+# abra https://login.microsoft.com/device no navegador e digite o código mostrado;
+# na lista de tenants, escolha o da organização (Enter mantém o marcado com *)
+az devops configure --defaults organization=https://dev.azure.com/<organização> project=<projeto>   # opcional
+```
+
+Os padrões do `az devops configure` são opcionais: o `dev pr` tira a organização, o projeto e o repositório do próprio remoto (`https://dev.azure.com/<org>/<projeto>/_git/<repo>`, `git@ssh.dev.azure.com:v3/<org>/<projeto>/<repo>` ou `https://<org>.visualstudio.com/<projeto>/_git/<repo>`). Em vez do login, um token pessoal em `AZURE_DEVOPS_EXT_PAT` também serve.
 
 Regras:
 
@@ -201,11 +241,11 @@ Regras:
 - **O reset preserva** login (`.credentials.json`), sessões, histórico, projetos, configurações que o dev não reconhece e tudo o que o dev instalou. Nunca apaga o `~/.claude` inteiro.
 - **Sem terminal, só com `--yes`.** O dev nunca presume consentimento; o `--plan` não grava nada.
 - **Idempotente.** Rodar o install de novo não duplica plugin, MCP, hook nem skill.
-- **Binários que já existiam ficam.** Um `rtk` ou `gh` instalado antes do dev é usado como está e nunca é apagado pelo uninstall.
+- **Binários que já existiam ficam.** Um `rtk`, `gh` ou `az` instalado antes do dev é usado como está e nunca é apagado pelo uninstall; do `az`, o dev só tira a extensão `azure-devops`, se foi ele quem a pôs.
 - **Versões** em `versions.sh` (`RTK_VERSION`, `IMPECCABLE_VERSION`, `CAVEMAN_VERSION`, `SKILLS_CLI_VERSION`, `PLAYWRIGHT_MCP_VERSION`). Os plugins do marketplace oficial seguem o commit que o marketplace fixa.
 - **Log** das operações em `~/.dev/claude/log/claude.log`: comandos e saídas, nunca o conteúdo das configurações.
 
-Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. No `CLAUDE.md` global (`~/.claude/CLAUDE.md`, que vale para todos os projetos), o dev mantém um bloco de quatro linhas entre as marcas `<!-- >>> dev claude -->` e `<!-- <<< dev claude -->`: Context7 para documentação de bibliotecas, a skill `impeccable` para telas, o Playwright para conferir a interface e o `dev` para rodar comandos nos projetos. O bloco também pede respostas em português, inclusive nas perguntas e menus de skills escritas em inglês; e o dev grava `"language": "Brazilian Portuguese"` no `settings.json`, a configuração oficial de idioma do Claude Code, quando ela ainda não existe (um idioma que você escolheu fica). O resto do arquivo não é tocado, e o RTK acrescenta o `@RTK.md` dele. As ferramentas continuam sendo escolha do modelo; o bloco só orienta quando usá-las. O `CLAUDE.md` de cada projeto, o que o `/init` cria, é outro arquivo e fica com o projeto. O PRD pedia o Caveman só com as skills e sem hooks; ele ganhou dois hooks do dev para ficar sempre ligado.
+Decisões que diferem do PRD original: o comando é `dev claude` (não um `claude-devkit` à parte), o estado fica em `~/.dev/claude` (não em `~/.local/state`), a simulação é `--plan` (`--dry-run` também é aceito), as versões ficam em `versions.sh` (não em YAML) e o plugin se chama `dev`, por isso os comandos são `/dev:status`, `/dev:doctor` e `/dev:help`. No `CLAUDE.md` global (`~/.claude/CLAUDE.md`, que vale para todos os projetos), o dev mantém um bloco curto entre as marcas `<!-- >>> dev claude -->` e `<!-- <<< dev claude -->`: o `/dev:spec` para features, Context7 para documentação de bibliotecas, a skill `impeccable` para telas, o Playwright para conferir a interface (cada um só se estiver selecionado) e o `dev` para rodar comandos nos projetos. O bloco também pede respostas em português, inclusive nas perguntas e menus de skills escritas em inglês; e o dev grava `"language": "Brazilian Portuguese"` no `settings.json`, a configuração oficial de idioma do Claude Code, quando ela ainda não existe (um idioma que você escolheu fica). O resto do arquivo não é tocado, e o RTK acrescenta o `@RTK.md` dele. As ferramentas continuam sendo escolha do modelo; o bloco só orienta quando usá-las. O `CLAUDE.md` de cada projeto, o que o `/init` cria, é outro arquivo e fica com o projeto. O PRD pedia o Caveman só com as skills e sem hooks; ele ganhou dois hooks do dev para ficar sempre ligado.
 
 O Caveman começa toda sessão no modo `caveman` (a voz padrão): o hook `SessionStart` imprime as regras da skill, que entram no contexto em toda sessão nova, retomada, depois do `/clear` e da compactação, e o `SubagentStart` as entrega a cada subagente. Os dois chamam `~/.dev/claude/bin/caveman-hook`, que o dev gera. Para desligar numa sessão, diga "stop caveman"; `/caveman ultra` e `/caveman wenyan` são os modos mais fortes. O plugin completo do Caveman faz o mesmo, mas traz 23 skills, 3 subagentes e reforço a cada prompt, cerca do dobro de contexto por sessão; o `dev claude install` troca uma instalação dele por esta. O reset mantém os hooks do dev e o uninstall os tira.
 
@@ -231,6 +271,7 @@ dev up                  põe este projeto no ar: banco, vhost, agenda e workers
 dev down                tira do ar; arquivos e banco ficam
 dev init                escreve dev.conf num projeto existente
 dev pin                 fixa no dev.conf a versão instalada da aplicação, para quem clonar
+dev pr                  push do branch e pull request no GitHub ou no Azure DevOps; pr setup grava provedor, remoto, base e modo
 dev destroy             apaga projeto, banco e snapshots
 dev sites               lista o que está sendo servido
 dev exec                roda comando com php, node, composer do projeto
