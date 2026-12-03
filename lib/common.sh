@@ -563,7 +563,8 @@ choose() {
   printf '\n' >&2
 
   while true; do
-    read -r -p "  ?  1-${#options[@]}, ou o começo do nome: " answer
+    # Sem mais entrada (fim do arquivo), não há escolha: sem isso, o laço não acaba.
+    read -r -p "  ?  1-${#options[@]}, ou o começo do nome: " answer || return 1
     answer="${answer#"${answer%%[![:space:]]*}"}"
     answer="${answer%"${answer##*[![:space:]]}"}"
 
@@ -588,6 +589,60 @@ choose() {
     printf '     %sescolha um número de 1 a %d, ou o começo do nome%s\n' \
       "$C_DIM" "${#options[@]}" "$C_RESET" >&2
   done
+}
+
+# choose com a opção atual em primeiro, marcada "(atual)". Cada opção começa
+# pelo valor, seguido de espaço e da descrição; imprime só o valor escolhido.
+#   choose_current "<pergunta>" "<valor atual>" "<valor  descrição>"...
+choose_current() {
+  local text="$1" current="$2" option first=() rest=() picked
+  shift 2
+  for option in "$@"; do
+    if [[ "${option%% *}" == "$current" ]]; then
+      first+=("$option (atual)")
+    else
+      rest+=("$option")
+    fi
+  done
+  picked="$(choose "$text" "${first[@]}" "${rest[@]}")" || return 1
+  printf '%s\n' "${picked%% *}"
+}
+
+# Menu de marcação: mostra as opções com [x] nas marcadas e troca a marca dos
+# números digitados (separados por espaço ou vírgula); Enter confirma. Imprime
+# as marcadas, uma por linha, na ordem das opções. Sem terminal, falha.
+#   choose_many "<pergunta>" "<marcadas, uma por linha>" <opção>...
+choose_many() {
+  local text="$1" preset="$2"; shift 2
+  local options=("$@") marked=() i answer n mark line
+  [[ -t 0 ]] || return 1
+  for i in "${!options[@]}"; do
+    marked[i]=0
+    while IFS= read -r line; do
+      [[ "$line" == "${options[i]}" ]] && marked[i]=1
+    done <<< "$preset"
+  done
+  while true; do
+    printf '\n  %s?%s  %s\n' "$C_YELLOW" "$C_RESET" "$text" >&2
+    for i in "${!options[@]}"; do
+      if (( marked[i] )); then mark="[x]"; else mark="[ ]"; fi
+      printf '     %s%d%s  %s %s\n' "$C_BOLD" "$(( i + 1 ))" "$C_RESET" "$mark" "${options[i]}" >&2
+    done
+    printf '\n' >&2
+    read -r -p "  ?  números para marcar ou desmarcar; Enter confirma: " answer || answer=""
+    [[ -z "${answer//[[:space:],]/}" ]] && break
+    for n in ${answer//,/ }; do
+      if [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#options[@]} )); then
+        marked[n-1]=$(( 1 - marked[n-1] ))
+      else
+        printf '     %s"%s" não é um número de 1 a %d%s\n' "$C_DIM" "$n" "${#options[@]}" "$C_RESET" >&2
+      fi
+    done
+  done
+  for i in "${!options[@]}"; do
+    (( marked[i] )) && printf '%s\n' "${options[i]}"
+  done
+  return 0
 }
 
 random_password() {

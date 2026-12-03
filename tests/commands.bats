@@ -85,3 +85,18 @@ commands_from_case() {
   grep -q 'class="in"' "$ROOT/USERGUIDE.html" \
     || { echo "as linhas digitadas perderam a classe .in"; false; }
 }
+
+@test "a ajuda do dev pr mostra o setup, os modos e o login do Azure DevOps" {
+  run dev_cmd pr --help
+  [[ "$status" -eq 0 ]]
+  [[ "$output" == *"pr setup"* ]]
+  [[ "$output" == *"draft"*"ready"*"auto"* ]]
+  [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
+  [[ "$output" == *"pr doctor"*"--fix"* ]]
+  run dev_cmd help
+  [[ "$output" == *"pr setup"* ]]
+  [[ "$output" == *"pr doctor [--fix]"* ]]
+  run dev_cmd claude help
+  [[ "$output" == *"opcionais (impeccable rtk caveman context7 az)"* ]]
+  [[ "$output" == *"--all"* ]]
+}

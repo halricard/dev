@@ -1,17 +1,19 @@
 ---
 name: spec
-description: Spec-driven para uma feature do projeto - mede o tamanho, pergunta as decisões de produto em menus, escreve .specs/<feature>/spec.md com critérios EARS e, se preciso, tasks.md, e executa tarefa a tarefa com gate (dev test, dev lint) e um commit cada. Use para especificar, planejar ou implementar uma feature com spec, ou retomar uma em .specs/.
+description: Spec-driven para uma feature do projeto - mede o tamanho, pergunta as decisões de produto em menus, escreve .specs/<feature>/spec.md com critérios EARS e, se preciso, tasks.md, executa tarefa a tarefa com gate (dev test, dev lint) e um commit cada e, num projeto do dev, revisa com um subagente de sessão limpa e abre o pull request pelo dev pr. Use para especificar, planejar, implementar ou retomar uma feature em .specs/.
+allowed-tools: Bash(dev test:*), Bash(dev lint:*), Bash(dev exec:*), Bash(dev pr:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git merge-base:*), Bash(git remote:*), Bash(git branch:*), Bash(git switch:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(rtk git status:*), Bash(rtk git diff:*), Bash(rtk git log:*), Bash(rtk git show:*), Bash(rtk git branch:*), Bash(rtk git add:*), Bash(rtk git commit:*), Bash(rtk git push:*)
 ---
 
 # Spec
 
-Versão enxuta do TLC Spec-Driven (Tech Leads Club, Felipe Rodrigues, CC-BY-4.0): as mesmas fases, o mesmo tamanho adaptável e os critérios EARS, sem subagentes, sem scripts e sem verificador. Fale com o usuário em português, curto; o detalhe fica nos arquivos.
+Versão enxuta do TLC Spec-Driven (Tech Leads Club, Felipe Rodrigues, CC-BY-4.0): as mesmas fases, o mesmo tamanho adaptável e os critérios EARS, sem scripts; acrescenta o review por um subagente e o pull request. Fale com o usuário em português, curto; o detalhe fica nos arquivos. Depois das aprovações, o fluxo segue sozinho até o PR: o usuário só responde às perguntas.
 
 ## 0. Começo
 
 - Sem pedido (só `/dev:spec`): liste as features de `.specs/` com o status e as tarefas abertas, e pergunte qual retomar.
 - Com `.specs/<feature>/` já existente para o pedido: retome do ponto marcado no `spec.md` e no `tasks.md`.
 - Leia antes o `CLAUDE.md` e, se houver, o `PRODUCT.md` do projeto.
+- Com `dev.conf` na raiz, o fluxo vai até o pull request (passos 8 e 9); sem ele, termina no fechamento (passo 7).
 
 ## 1. Medir
 
@@ -22,11 +24,11 @@ Classifique e diga em uma linha:
 | Pequena | até 3 arquivos, cabe numa frase | spec de uma linha no chat → executar |
 | Média | feature clara, menos de 10 passos | perguntas → spec → aprovação → executar (tarefas implícitas) |
 | Grande | vários componentes | perguntas → spec + design → aprovação → tarefas → aprovação → executar |
-| Complexa | domínio novo, ambiguidade | igual à grande, pesquisando antes (código, Context7) e discutindo as zonas cinzentas |
+| Complexa | domínio novo, ambiguidade | igual à grande, pesquisando antes (código e, se disponível, Context7) e discutindo as zonas cinzentas |
 
 ## 2. Perguntar, antes da spec
 
-- Fato é com você: leia o código, rode comandos, consulte o Context7. Nunca pergunte o que dá para descobrir.
+- Fato é com você: leia o código, rode comandos, consulte a documentação. Nunca pergunte o que dá para descobrir.
 - Decisão é do usuário: escopo, papéis, comportamento, aparência, desvio de uma captura ou modelo que ele mandou. Pergunte com a ferramenta de perguntas do Claude Code (AskUserQuestion): até 4 perguntas por rodada, 2 a 4 opções concretas cada, a recomendada primeiro com "(Recomendado)" e o motivo em uma linha na descrição. Pergunta sem alternativas vai em texto.
 - Faça rodadas até não sobrar decisão do usuário. Escolha pequena que não é de produto vira suposição na spec, para ele corrigir se quiser.
 - "Você decide" é resposta: registre a sua escolha como `delegado`. Assunto que ele não quis discutir vai para as suposições como `recusado`, com a sua escolha.
@@ -60,7 +62,7 @@ Classifique e diga em uma linha:
 |---|---|---|---|
 ```
 
-Cada critério é testável e tem um check. Mostre a spec e pare: só siga com a aprovação do usuário, gravada como `**Status**: aprovada (<data>) - "<palavras dele>"`. A feature pequena não tem arquivo nem parada.
+Cada critério é testável e tem um check. Mostre um resumo curto e pergunte pelo AskUserQuestion, com as opções `Aprovar` e `Ajustar`. Aprovar: grave `**Status**: aprovada (<data>) - "<palavras dele>"` e siga sem outra parada. Ajustar: mude o que ele pedir e pergunte de novo. A feature pequena não tem arquivo nem parada.
 
 ## 4. Design (grande e complexa)
 
@@ -74,14 +76,14 @@ Seção `## Design` no `spec.md`: o que muda e onde, o mecanismo de cada parte (
 - [ ] T1 <título> · critérios C1, C2 · depende de: - · gate: <comando>
 ```
 
-Uma tarefa entrega algo verificável em poucos arquivos. Mostre e pare para a aprovação, gravada como na spec.
+Uma tarefa entrega algo verificável em poucos arquivos. Aprovação pelo mesmo menu da spec, gravada do mesmo jeito.
 
 ## 6. Executar
 
-Antes do primeiro commit, se estiver no branch principal, proponha criar `feat/<feature>`. Para cada tarefa (na média, para cada passo lógico):
+Antes do primeiro commit, se estiver no branch principal, crie `feat/<feature>` (`git switch -c`), sem perguntar. Para cada tarefa (na média, para cada passo lógico):
 
 1. Escreva ou ajuste o teste a partir do critério: o teste afirma o que a spec pede, nunca espelha a implementação.
-2. Implemente. Em tela, use a skill `impeccable`; confira no navegador com o Playwright (projetos do dev: `https://<projeto>.localhost`).
+2. Implemente. Em tela, use a skill `impeccable`, se disponível, e confira no navegador com o Playwright (projetos do dev: `https://<projeto>.localhost`).
 3. Rode o gate. Num projeto com `dev.conf`, os gates são os comandos do dev: `dev test <suíte> [args]` e `dev lint --changed`; fora dele, os do projeto. Falhou: corrija; depois de três tentativas sem passar, pare e mostre o erro ao usuário.
 4. Marque `[x]` no `tasks.md` e faça um commit só desta tarefa, no padrão de mensagem do projeto, com o `tasks.md` junto.
 
@@ -89,4 +91,16 @@ Nunca dê uma tarefa por feita sem o gate passar. Não rode `dev down`, `dev des
 
 ## 7. Fechar
 
-Rode o comando de cada check, preencha a coluna Resultado, mude o status para `concluída` e mostre a tabela. Na grande e na complexa, sugira `/code-review` antes do pull request.
+Rode o comando de cada check, preencha a coluna Resultado, mude o status para `concluída`, faça o commit da spec e mostre a tabela. Sem `dev.conf`, o fluxo termina aqui: diga que o review e o pull request exigem um projeto do dev.
+
+## 8. Revisar (com `dev.conf`)
+
+1. Chaves do PR: `GIT_PROVIDER`, `GIT_REMOTE`, `GIT_BASE` e `PR_MODE` no `dev.conf` ou em `~/.dev/config`. Faltando, veja os remotos (`git remote -v`), pergunte pelo AskUserQuestion o que não der para deduzir e grave com `dev pr setup --provider <p> --remote <r> --base <b> --mode <m>`, com commit do `dev.conf`.
+2. Chame o subagente `dev:reviewer` (ferramenta Agent), com o caminho do `spec.md` e o branch base. Ele roda em sessão limpa, só lê e devolve os achados.
+3. Sem achados: status `revisada`, commit da spec e siga. Com achados: corrija cada um (o que for decisão de produto vai ao usuário pelo AskUserQuestion), rode o gate e faça um commit de correção; depois chame um revisor novo. Depois de 2 rodadas ainda com achados, pare e mostre o que sobrou.
+
+## 9. Pull request (com `dev.conf`)
+
+Escreva o corpo num arquivo fora do projeto (`mktemp`): objetivo, critérios, a tabela de checks e o caminho da spec. Rode `dev pr --title "<título da spec>" --body-file <arquivo>`: ele confere a ferramenta e o login, faz o push e abre o PR no modo do projeto (`draft`, `ready` ou `auto`, que espera o CI, faz o merge e volta ao base atualizado). Mostre a URL. Falhou: rode `dev pr doctor`, mostre o que ele apontou e pare; o que pede senha, login ou sudo o usuário conserta digitando `! dev pr doctor --fix`. Retomar é rodar o `dev pr` de novo: ele reaproveita o PR aberto.
+
+Nunca aprove o próprio PR, nunca faça o merge por fora do `dev pr` e nunca use `--admin` ou bypass de política. Para acompanhar o CI de um PR aberto, sugira ao usuário digitar `/steward`.

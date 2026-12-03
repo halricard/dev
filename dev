@@ -78,6 +78,9 @@ usage() {
     down [nome]         tira do ar; arquivos e banco ficam
     init                escreve dev.conf num projeto existente
     pin                 fixa no dev.conf a versão instalada da aplicação, para quem clonar
+    pr                  push do branch e pull request no GitHub ou no Azure DevOps
+    pr setup            escolhe provedor, remoto, base e modo do PR e grava no dev.conf
+    pr doctor [--fix]   confere o que o PR precisa (ferramenta, login, chave SSH); --fix conserta
     destroy <nome>      apaga projeto, banco e snapshots
     sites               lista o que está sendo servido
     exec <cmd…>         roda comando com php, node, composer do projeto
@@ -110,7 +113,7 @@ usage() {
     browser install     instala o navegador para as suítes de navegador (Behat, Dusk)
 
   ${C_BOLD:-}CLAUDE CODE${C_RESET:-}
-    claude install      instala as ferramentas de IA do Claude Code (--plan mostra e não instala)
+    claude install      instala as ferramentas de IA: as obrigatórias e as que você marcar (--plan só mostra)
     claude status       o que está instalado; claude doctor diagnostica
     claude update       aplica as versões fixadas; claude repair conserta o que quebrou
     claude outdated     versões fixadas atrás da última publicada
@@ -228,6 +231,10 @@ case "$subcommand" in
   lint)
     source "$DEV_ROOT/lib/lint.sh"
     cmd_lint "$@"
+    ;;
+  pr)
+    source "$DEV_ROOT/lib/pr.sh"
+    cmd_pr "$@"
     ;;
   browser)
     source "$DEV_ROOT/lib/browser.sh"

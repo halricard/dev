@@ -309,16 +309,18 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 
 <section id="claude">
   <h2>9. Claude Code</h2>
-  <p>O <code>dev claude</code> prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, na configuração global do usuário (<code>~/.claude</code>). Cada ferramenta entra pelo mecanismo oficial dela, e nada é gerado dentro dos projetos.</p>
+  <p>O <code>dev claude</code> prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, na configuração global do usuário (<code>~/.claude</code>). Cada ferramenta entra pelo mecanismo oficial dela, e nada de IA é gerado dentro dos projetos.</p>
+  <p><code>dev</code>, <code>playwright</code> e <code>gh</code> são obrigatórios. Os outros você marca num menu do <code>dev claude install</code>; a escolha fica em <code>~/.dev/claude/selection</code>, o install seguinte já a mostra marcada, e o que você desmarca sai. Sem terminal, <code>--component a,b</code> acrescenta componentes e <code>--all</code> seleciona todos. Depois dos componentes, o install pergunta o padrão do pull request da máquina (provedor, remoto, base e modo).</p>
   <table>
     <tr><th>Componente</th><th>O que faz</th></tr>
-    <tr><td><code>dev</code></td><td>Plugin do dev: <code>/dev:spec</code> (spec-driven enxuto), <code>/dev:status</code>, <code>/dev:doctor</code>, <code>/dev:help</code> e a skill que ensina o Claude a usar <code>dev exec</code>, <code>dev test</code> e <code>dev lint</code>; e um bloco curto no <code>~/.claude/CLAUDE.md</code> global que diz quando usar o Context7, o Impeccable, o Playwright e o dev (o resto do arquivo não é tocado; o <code>CLAUDE.md</code> do projeto, o do <code>/init</code>, é outro arquivo)</td></tr>
+    <tr><td><code>dev</code></td><td>Plugin do dev: <code>/dev:spec</code> (spec-driven enxuto, até o pull request), <code>/dev:status</code>, <code>/dev:doctor</code>, <code>/dev:help</code>, o subagente revisor <code>dev:reviewer</code> e a skill que ensina o Claude a usar <code>dev exec</code>, <code>dev test</code> e <code>dev lint</code>; e um bloco curto no <code>~/.claude/CLAUDE.md</code> global que diz quando usar o Context7, o Impeccable e o Playwright (só os selecionados) e o dev (o resto do arquivo não é tocado; o <code>CLAUDE.md</code> do projeto, o do <code>/init</code>, é outro arquivo)</td></tr>
     <tr><td><code>impeccable</code></td><td>Skill e subagentes de UI, na versão fixada e sem o hook de design</td></tr>
     <tr><td><code>rtk</code></td><td>Reduz a saída dos comandos; binário com sha256 e hook oficial (<code>rtk init -g</code>)</td></tr>
     <tr><td><code>caveman</code></td><td>Respostas concisas, ligado em toda sessão e subagente: só as skills de voz e dois hooks do dev, sem o plugin completo; diga "stop caveman" para desligar numa sessão</td></tr>
     <tr><td><code>context7</code></td><td>Documentação atualizada, pelo plugin oficial; login OAuth manual pelo <code>/mcp</code></td></tr>
     <tr><td><code>playwright</code></td><td>Servidor MCP fixado, com o Chrome for Testing do dev, sem janela e com perfil em memória</td></tr>
     <tr><td><code>gh</code></td><td>GitHub CLI pelo repositório apt oficial; login manual com <code>gh auth login</code></td></tr>
+    <tr><td><code>az</code> (opcional)</td><td>Azure CLI pelo repositório apt da Microsoft, com a extensão <code>azure-devops</code>, para o <code>dev pr</code> no Azure DevOps; login manual com <code>az login --use-device-code --allow-no-subscriptions</code></td></tr>
   </table>
   <p class="scope machine">na máquina</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev claude install --plan</span>
@@ -344,7 +346,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   ○  /impeccable init             contexto de produto e design (PRODUCT.md), para projetos com telas</span></div>
 
   <h3>Fluxo de uma feature nova</h3>
-  <p>No Claude Code, <code>/dev:spec &lt;o que você quer&gt;</code>. É uma versão enxuta do TLC Spec-Driven (Tech Leads Club, CC-BY-4.0), mantida no plugin do dev, sem subagentes, scripts nem verificador:</p>
+  <p>No Claude Code, <code>/dev:spec &lt;o que você quer&gt;</code>. É uma versão enxuta do TLC Spec-Driven (Tech Leads Club, CC-BY-4.0), mantida no plugin do dev. Depois das aprovações, que são um menu (Aprovar / Ajustar), segue sozinho até o pull request:</p>
   <table>
     <tr><th>Etapa</th><th>O que acontece</th></tr>
     <tr><td>Medir</td><td>Pequena (até 3 arquivos) vai direto; média ganha spec; grande e complexa ganham spec, design e tarefas</td></tr>
@@ -352,9 +354,35 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td>Especificar</td><td><code>.specs/&lt;feature&gt;/spec.md</code> com critérios EARS (<code>QUANDO &lt;evento&gt;, O SISTEMA DEVE &lt;resposta&gt;</code>) e o teste de cada um; para para você aprovar</td></tr>
     <tr><td>Tarefas</td><td>Só nas grandes: <code>tasks.md</code>, com outra aprovação</td></tr>
     <tr><td>Executar</td><td>Teste a partir do critério, implementação, gate com <code>dev test</code> e <code>dev lint --changed</code>, um commit por tarefa; telas com o Impeccable e conferência no Playwright</td></tr>
-    <tr><td>Fechar</td><td>Roda os checks e preenche o resultado de cada critério</td></tr>
+    <tr><td>Fechar</td><td>Roda os checks e preenche o resultado de cada critério; sem <code>dev.conf</code>, o fluxo termina aqui</td></tr>
+    <tr><td>Revisar</td><td>O subagente <code>dev:reviewer</code>, numa sessão limpa e só lendo, revisa a feature inteira contra a spec; achados viram um commit de correção, com gate, em até duas rodadas</td></tr>
+    <tr><td>Pull request</td><td><code>dev pr</code> com o título e o corpo tirados da spec, no modo do projeto</td></tr>
   </table>
   <p>Sem argumento, <code>/dev:spec</code> lista as features de <code>.specs/</code> para retomar de onde parou.</p>
+
+  <h3>Pull requests</h3>
+  <p>O <code>dev pr</code> faz o push do branch atual e abre o PR no GitHub (pelo <code>gh</code>) ou no Azure DevOps (pelo <code>az</code>). O <code>dev pr setup</code> grava no <code>dev.conf</code>, em menus e sem edição manual, as chaves <code>GIT_PROVIDER</code> (<code>github</code> ou <code>azure</code>), <code>GIT_REMOTE</code>, <code>GIT_BASE</code> e <code>PR_MODE</code>, com o provedor e o remoto detectados pelos remotos do git; com <code>--provider</code>, <code>--remote</code>, <code>--base</code> e <code>--mode</code>, grava sem perguntar. O padrão da máquina, perguntado no <code>dev claude install</code>, fica em <code>~/.dev/config</code>, e a chave do projeto prevalece.</p>
+  <table>
+    <tr><th>Modo</th><th>O que acontece</th></tr>
+    <tr><td><code>draft</code></td><td>Abre o PR como rascunho; você marca como pronto</td></tr>
+    <tr><td><code>ready</code></td><td>Abre o PR pronto para revisão</td></tr>
+    <tr><td><code>auto</code></td><td>Abre pronto, espera o CI (<code>PR_WAIT</code> minutos, 30 por padrão), faz o merge com merge commit, apaga o branch no remoto e no local, muda para o base e o atualiza só por fast-forward. Se o provedor recusar o merge (proteção, revisor obrigatório, conflito), para e deixa o PR aberto: o dev nunca aprova o próprio PR nem usa <code>--admin</code> ou bypass de política</td></tr>
+  </table>
+  <p class="scope project">no diretório do projeto</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev pr setup</span>
+<span class="pr">$</span> <span class="in">dev pr --title "feat: x" --body-file /tmp/corpo.md</span>
+<span class="out">  ✔  push de feat/x para origin
+  ✔  pull request aberto: https://github.com/&lt;dono&gt;/&lt;repo&gt;/pull/7</span></div>
+  <p><strong>Quando algo falta.</strong> O <code>dev pr doctor</code> confere as chaves, o remoto, a ferramenta do provedor, o login e o acesso ao remoto (<code>git ls-remote</code> sem pedir senha), com o base existente nele. Se o SSH recusa a chave, ele diz qual chave o host usa (pelo <code>~/.ssh/config</code>) e a causa: chave com senha sem agente, chave fora do agente ou chave pública não cadastrada no provedor. O <code>dev pr doctor --fix</code>, num terminal, conserta na ordem: roda o <code>dev pr setup</code>, instala o <code>gh</code> ou o <code>az</code>, faz o login, sobe o agente SSH em <code>~/.ssh/agent.sock</code> e roda o <code>ssh-add</code> da chave, pedindo a senha ali. Sem terminal, como dentro do Claude Code, ele só confere; no prompt do Claude Code, digite <code>! dev pr doctor --fix</code>. O <code>dev pr</code> usa o agente de <code>~/.ssh/agent.sock</code> quando o do shell não responde. Cada doctor cuida do seu contexto: o <code>dev doctor</code>, da instalação e do projeto; o <code>dev claude doctor</code>, do Claude Code; o <code>dev pr doctor</code>, do pull request.</p>
+  <div class="term"><span class="pr">$</span> <span class="in">dev pr doctor</span>
+<span class="out">  ✔  chaves   azure · remoto origin · base main · modo auto
+  ✔  remoto   origin git@ssh.dev.azure.com:v3/&lt;organização&gt;/&lt;projeto&gt;/&lt;repo&gt;
+  ✔  az       instalado
+  ✔  login    autenticado
+  ▲  acesso   origin não responde — git: git@ssh.dev.azure.com: Permission denied (publickey).
+  →  a chave ~/.ssh/id_rsa tem senha e não há agente SSH neste shell — …</span>
+<span class="pr">$</span> <span class="in">dev pr doctor --fix</span></div>
+  <p><strong>Login no Azure DevOps.</strong> A conta do Azure DevOps costuma ter acesso só ao tenant, sem assinatura do Azure, e no WSL o navegador é o do Windows. Rode <code>az login --use-device-code --allow-no-subscriptions</code>, abra <code>https://login.microsoft.com/device</code> no navegador, digite o código mostrado e, na lista de tenants, escolha o da organização (Enter mantém o marcado com <code>*</code>). O <code>az devops configure --defaults organization=https://dev.azure.com/&lt;organização&gt; project=&lt;projeto&gt;</code> é opcional: o <code>dev pr</code> tira a organização, o projeto e o repositório do próprio remoto. Um token pessoal em <code>AZURE_DEVOPS_EXT_PAT</code> também serve no lugar do login. O <code>dev pr doctor</code> avisa quando a ferramenta do provedor falta ou está sem login, e o <code>--fix</code> faz o login.</p>
 
   <h3>Reset, backup e restauração</h3>
   <p>O <code>dev claude reset</code> tira o que veio de outras instalações: plugins e marketplaces de terceiros, servidores MCP do usuário, skills, comandos, agentes, hooks, statusline e o <code>CLAUDE.md</code> global. O <code>--only</code> escolhe os tipos. Login, sessões, histórico, projetos e o que o dev instalou ficam. O <code>dev claude install</code> oferece o reset quando encontra configuração antiga, e o <code>--reset</code> o faz sem perguntar.</p>
@@ -402,7 +430,10 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev lint [alvo]</code></td><td>Projeto</td><td>Roda os linters da aplicação (o moodle-cs e o WPCS o dev instala sozinho); <code>--changed</code> só no que ainda não entrou num commit, <code>--since &lt;ref&gt;</code> no que mudou desde um ramo, <code>--fix</code> corrige o que der</td></tr>
     <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing, o navegador do Behat e do Dusk</td></tr>
     <tr><td><code>dev plugin update [nome]</code></td><td>Máquina</td><td>Traz a versão atual da receita para plugins instalados</td></tr>
-    <tr><td><code>dev claude install</code></td><td>Máquina</td><td>Instala as ferramentas de IA do Claude Code (<code>--plan</code>, <code>--component</code>, <code>--reset</code>)</td></tr>
+    <tr><td><code>dev pr setup</code></td><td>Projeto</td><td>Grava no <code>dev.conf</code> provedor, remoto, base e modo do pull request (<code>--provider</code>, <code>--remote</code>, <code>--base</code>, <code>--mode</code>)</td></tr>
+    <tr><td><code>dev pr doctor</code></td><td>Projeto</td><td>Confere o que o pull request precisa: chaves, remoto, ferramenta, login, acesso SSH e base; <code>--fix</code>, num terminal, conserta</td></tr>
+    <tr><td><code>dev pr</code></td><td>Projeto</td><td>Push do branch e pull request no GitHub ou no Azure DevOps (<code>--title</code>, <code>--body-file</code>); no modo <code>auto</code>, também o merge</td></tr>
+    <tr><td><code>dev claude install</code></td><td>Máquina</td><td>Instala as ferramentas de IA do Claude Code: as obrigatórias e as marcadas no menu, e o padrão do PR (<code>--plan</code>, <code>--component</code>, <code>--all</code>, <code>--reset</code>)</td></tr>
     <tr><td><code>dev claude status|doctor</code></td><td>Máquina</td><td>Estado e diagnóstico, sem mudar nada</td></tr>
     <tr><td><code>dev claude update|repair</code></td><td>Máquina</td><td>Aplica as versões fixadas; reinstala o que quebrou</td></tr>
     <tr><td><code>dev claude outdated</code></td><td>Máquina</td><td>Versão fixada x última publicada de cada ferramenta de IA, sem mudar nada</td></tr>
