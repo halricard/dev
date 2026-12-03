@@ -407,3 +407,24 @@ auto_azure() {
   FAKE_AZ_POLICIES='approved\tBuild\tTrue\nqueued\tComment requirements\tFalse\n' run open_pr
   [ "$status" -eq 0 ]
 }
+
+# ------------------------------------------------------------------- doctor
+
+@test "dev doctor no projeto aponta a ferramenta do provedor sem login" {
+  mkdir -p "$DEV_HOME/runtime"
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode draft
+  cd "$TEST_PROJECT"
+  FAKE_AZ_AUTH=1 run dev_cmd doctor
+  [[ "$output" == *"PULL REQUESTS"* ]]
+  [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
+  run dev_cmd doctor
+  [[ "$output" == *"azure      pronto para o dev pr"* ]]
+}
+
+@test "dev doctor fora de projeto ou sem provedor não mostra pull requests" {
+  mkdir -p "$DEV_HOME/runtime"
+  cd "$TEST_PROJECT"
+  run dev_cmd doctor
+  [[ "$output" != *"PULL REQUESTS"* ]]
+}
