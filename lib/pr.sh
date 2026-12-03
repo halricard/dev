@@ -12,6 +12,8 @@ PR_KEYS=(GIT_PROVIDER GIT_REMOTE GIT_BASE PR_MODE)
 PR_PROVIDERS=(github azure)
 PR_MODES=(draft ready auto)
 PR_AZURE_LOGIN="az login --use-device-code --allow-no-subscriptions"
+# Limite da descrição de um pull request no Azure DevOps, em caracteres.
+PR_AZURE_DESCRIPTION_MAX=4000
 
 cmd_pr() {
   case "${1:-}" in
@@ -81,7 +83,8 @@ pr_provider_of_url() {
   esac
 }
 
-pr_remote_url() { pr_git remote get-url "$1" 2>/dev/null || true; }
+# A URL gravada do remoto, sem a troca do url.<base>.insteadOf.
+pr_remote_url() { pr_git config --get "remote.$1.url" 2>/dev/null || true; }
 
 pr_remotes() { pr_git remote 2>/dev/null || true; }
 
@@ -272,6 +275,164 @@ pr_tool_problem() {
 
 # ------------------------------------------------------------------- create
 pr_create() {
+  local title="" body_file=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --title)       title="${2:-}"; shift ;;
+      --body-file)   body_file="${2:-}"; shift ;;
+      --title=*)     title="${1#*=}" ;;
+      --body-file=*) body_file="${1#*=}" ;;
+      *) die "opção desconhecida: $1 — veja: $DEV pr --help" ;;
+    esac
+    shift
+  done
+
   require_project
-  die "dev pr: em construção"
+  [[ -n "$title" ]] || die "falta o título: $DEV pr --title <título> --body-file <arquivo>"
+  [[ -n "$body_file" && -f "$body_file" ]] || die "falta o arquivo do corpo: --body-file <arquivo>"
+  pr_git rev-parse --git-dir >/dev/null 2>&1 || die "o projeto não é um repositório git: $PROJECT_DIR"
+
+  local key missing=()
+  PR_PROVIDER="$(pr_conf GIT_PROVIDER)"
+  PR_REMOTE="$(pr_conf GIT_REMOTE)"
+  PR_BASE="$(pr_conf GIT_BASE)"
+  PR_MODE="$(pr_conf PR_MODE)"
+  for key in "${PR_KEYS[@]}"; do
+    case "$key" in
+      GIT_PROVIDER) [[ -n "$PR_PROVIDER" ]] || missing+=("$key") ;;
+      GIT_REMOTE)   [[ -n "$PR_REMOTE" ]] || missing+=("$key") ;;
+      GIT_BASE)     [[ -n "$PR_BASE" ]] || missing+=("$key") ;;
+      PR_MODE)      [[ -n "$PR_MODE" ]] || missing+=("$key") ;;
+    esac
+  done
+  (( ${#missing[@]} == 0 )) || die "faltam ${missing[*]} no dev.conf e no padrão da máquina — rode: $DEV pr setup"
+  pr_in_list "$PR_PROVIDER" "${PR_PROVIDERS[@]}" || die "GIT_PROVIDER desconhecido: $PR_PROVIDER — rode: $DEV pr setup"
+  pr_in_list "$PR_MODE" "${PR_MODES[@]}" || die "PR_MODE desconhecido: $PR_MODE — rode: $DEV pr setup"
+  pr_setup_check_remote "$PR_PROVIDER" "$PR_REMOTE"
+
+  local problem
+  problem="$(pr_tool_problem "$PR_PROVIDER")" || die "$problem"
+
+  PR_BRANCH="$(pr_git branch --show-current)"
+  [[ -n "$PR_BRANCH" ]] || die "o HEAD não está num branch — mude para o branch da feature"
+  [[ "$PR_BRANCH" != "$PR_BASE" ]] || die "você está no branch base ($PR_BASE) — o PR sai de um branch de feature"
+  [[ -z "$(pr_git status --porcelain)" ]] || die "há mudanças sem commit — faça o commit antes do PR"
+
+  "pr_${PR_PROVIDER}_target"
+
+  step "PULL REQUEST $PR_BRANCH → $PR_BASE ($PR_PROVIDER, $PR_MODE)"
+  pr_git push -u "$PR_REMOTE" "$PR_BRANCH" </dev/null >/dev/null 2>&1 \
+    || die "o push para $PR_REMOTE falhou — rode: git push -u $PR_REMOTE $PR_BRANCH"
+  ok "push de $PR_BRANCH para $PR_REMOTE"
+
+  local url
+  url="$("pr_${PR_PROVIDER}_find")"
+  if [[ -n "$url" ]]; then
+    ok "o pull request já estava aberto: $url"
+  else
+    url="$("pr_${PR_PROVIDER}_create" "$title" "$body_file")" || die "o $PR_PROVIDER não abriu o pull request"
+    ok "pull request aberto: $url"
+  fi
+  PR_URL="$url"
+  PR_ID="${url##*/}"
+
+  if [[ "$PR_MODE" == auto ]]; then
+    pr_auto
+  fi
+  blank
+}
+
+# ------------------------------------------------------------------- GitHub
+# owner/repo do remoto, para o gh não escolher outro repositório.
+pr_github_target() {
+  local url
+  url="$(pr_remote_url "$PR_REMOTE")"
+  url="${url%.git}"
+  url="${url%/}"
+  PR_GITHUB_REPO="${url#*github.com[:/]}"
+  [[ "$PR_GITHUB_REPO" == */* ]] || die "não reconheci o repositório do GitHub em $url"
+}
+
+pr_github_find() {
+  gh pr list --repo "$PR_GITHUB_REPO" --head "$PR_BRANCH" --base "$PR_BASE" --state open \
+    --json url --jq '.[0].url // empty' </dev/null 2>/dev/null || true
+}
+
+pr_github_create() {
+  local title="$1" body_file="$2" args=() out
+  args=(pr create --repo "$PR_GITHUB_REPO" --base "$PR_BASE" --head "$PR_BRANCH" --title "$title" --body-file "$body_file")
+  [[ "$PR_MODE" == draft ]] && args+=(--draft)
+  out="$(gh "${args[@]}" </dev/null 2>&1)" || { printf '%s\n' "$out" | tail -5 | sed 's/^/     /' >&2; return 1; }
+  printf '%s\n' "$out" | grep -Eo 'https://[^[:space:]]+' | tail -1
+}
+
+# ------------------------------------------------------------- Azure DevOps
+# Organização, projeto e repositório tirados do remoto e passados explícitos ao
+# az, sem depender do az devops configure:
+#   https://dev.azure.com/<org>/<projeto>/_git/<repo>
+#   git@ssh.dev.azure.com:v3/<org>/<projeto>/<repo>
+#   https://<org>.visualstudio.com/<projeto>/_git/<repo>
+pr_azure_target() {
+  local url path org project repo
+  url="$(pr_remote_url "$PR_REMOTE")"
+  url="${url%/}"
+  case "$url" in
+    *ssh.dev.azure.com:v3/*)
+      path="${url#*ssh.dev.azure.com:v3/}"
+      IFS=/ read -r org project repo <<<"$path" ;;
+    *dev.azure.com/*)
+      path="${url#*dev.azure.com/}"
+      org="${path%%/*}"; path="${path#*/}"
+      project="${path%%/_git/*}"; repo="${path#*/_git/}" ;;
+    *.visualstudio.com/*)
+      org="${url#*://}"; org="${org#*@}"; org="${org%%.visualstudio.com*}"
+      path="${url#*.visualstudio.com/}"
+      project="${path%%/_git/*}"; repo="${path#*/_git/}" ;;
+  esac
+  repo="${repo%.git}"
+  [[ -n "${org:-}" && -n "${project:-}" && -n "${repo:-}" ]] \
+    || die "não reconheci organização, projeto e repositório do Azure DevOps em $url"
+  PR_AZURE_ORG="https://dev.azure.com/$org"
+  PR_AZURE_PROJECT="$(pr_url_decode "$project")"
+  PR_AZURE_REPO="$(pr_url_decode "$repo")"
+  PR_AZURE_WEB="https://dev.azure.com/$org/$project/_git/$repo"
+}
+
+pr_url_decode() { printf '%b\n' "${1//%/\\x}"; }
+
+pr_az() {
+  az "$@" --org "$PR_AZURE_ORG" --only-show-errors </dev/null
+}
+
+pr_azure_find() {
+  local id
+  id="$(pr_az repos pr list --project "$PR_AZURE_PROJECT" --repository "$PR_AZURE_REPO" \
+    --source-branch "$PR_BRANCH" --target-branch "$PR_BASE" --status active \
+    --query '[0].pullRequestId' -o tsv 2>/dev/null || true)"
+  [[ -n "$id" ]] || return 0
+  printf '%s/pullrequest/%s\n' "$PR_AZURE_WEB" "$id"
+}
+
+pr_azure_create() {
+  local title="$1" body_file="$2" body id args=() draft=false
+  body="$(cat "$body_file")"
+  if (( ${#body} > PR_AZURE_DESCRIPTION_MAX )); then
+    body="${body:0:PR_AZURE_DESCRIPTION_MAX}"
+    warn "o corpo passou de $PR_AZURE_DESCRIPTION_MAX caracteres, o limite do Azure DevOps: foi cortado" >&2
+  fi
+  [[ "$PR_MODE" == draft ]] && draft=true
+  args=(repos pr create --project "$PR_AZURE_PROJECT" --repository "$PR_AZURE_REPO"
+    --source-branch "$PR_BRANCH" --target-branch "$PR_BASE" --title "$title"
+    --description "$body" --draft "$draft" --query pullRequestId -o tsv)
+  id="$(pr_az "${args[@]}" 2>"$DEV_TMP/az-create.err")" || {
+    tail -5 "$DEV_TMP/az-create.err" | sed 's/^/     /' >&2
+    return 1
+  }
+  [[ -n "$id" ]] || return 1
+  printf '%s/pullrequest/%s\n' "$PR_AZURE_WEB" "$id"
+}
+
+# --------------------------------------------------------------------- auto
+pr_auto() {
+  die "modo auto: em construção"
 }

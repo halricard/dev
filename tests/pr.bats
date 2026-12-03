@@ -25,28 +25,64 @@ setup() {
   git -C "$TEST_PROJECT" commit -q -m inicial
 }
 
+# gh falso: o PR aberto é o arquivo $FAKE/gh-open.
 fake_gh() {
+  export FAKE="$BATS_TEST_TMPDIR/fake"
+  mkdir -p "$FAKE"
   cat > "$STUBS_BIN/gh" <<'SH'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >> "$CALLS"
-case "$1" in
-  auth) exit "${FAKE_GH_AUTH:-0}" ;;
+case "$1 $2" in
+  "auth status") exit "${FAKE_GH_AUTH:-0}" ;;
+  "pr list") [[ -f "$FAKE/gh-open" ]] && cat "$FAKE/gh-open"; exit 0 ;;
+  "pr create")
+    echo "https://github.com/acme/app/pull/7" > "$FAKE/gh-open"
+    echo "Creating pull request"; cat "$FAKE/gh-open" ;;
 esac
 SH
   chmod +x "$STUBS_BIN/gh"
 }
 
+# az falso: o PR aberto é o arquivo $FAKE/az-open; a descrição fica em
+# $FAKE/az-description.
 fake_az() {
   cat > "$STUBS_BIN/az" <<'SH'
 #!/usr/bin/env bash
 printf 'az %s\n' "$*" >> "$CALLS"
-case "$1 $2" in
-  "extension show") exit 0 ;;
-  "account show") exit "${FAKE_AZ_AUTH:-0}" ;;
+case "$1 $2 $3" in
+  "extension show "*) exit 0 ;;
+  "account show "*) exit "${FAKE_AZ_AUTH:-0}" ;;
+  "repos pr list") [[ -f "$FAKE/az-open" ]] && cat "$FAKE/az-open"; exit 0 ;;
+  "repos pr create")
+    while [[ $# -gt 0 ]]; do
+      [[ "$1" == --description ]] && printf '%s' "$2" > "$FAKE/az-description"
+      shift
+    done
+    echo 42 > "$FAKE/az-open"; echo 42 ;;
 esac
 SH
   chmod +x "$STUBS_BIN/az"
 }
+
+# Remoto com URL do provedor que, no push, vai para um repositório local.
+pushable_remote() {
+  local name="$1" url="$2" bare="$BATS_TEST_TMPDIR/remote-$1.git"
+  git init -q --bare "$bare"
+  git config --global url."$bare".insteadOf "$url"
+  remote "$name" "$url"
+}
+
+feature_branch() {
+  git -C "$TEST_PROJECT" switch -q -c feat/x
+  echo x > "$TEST_PROJECT/x.txt"
+  git -C "$TEST_PROJECT" add x.txt
+  git -C "$TEST_PROJECT" commit -q -m "feat: x"
+  printf '## Objetivo\nX.\n' > "$BATS_TEST_TMPDIR/body.md"
+}
+
+remote_has() { git --git-dir="$BATS_TEST_TMPDIR/remote-$1.git" rev-parse --verify -q "refs/heads/$2" >/dev/null; }
+
+open_pr() { pr --title "feat: x" --body-file "$BATS_TEST_TMPDIR/body.md"; }
 
 remote() { git -C "$TEST_PROJECT" remote add "$1" "$2"; }
 
@@ -158,4 +194,104 @@ pr_tty() {
   run in_project 'source "$DEV_ROOT/lib/pr.sh"; load_project; printf "%s %s\n" "$(pr_conf GIT_PROVIDER)" "$(pr_conf PR_MODE)"'
   [ "$status" -eq 0 ]
   [ "$output" == "github auto" ]
+}
+
+# ------------------------------------------------------------------- create
+
+@test "draft no GitHub: push do branch e PR em rascunho para o base, com a URL" {
+  pushable_remote origin git@github.com:acme/app.git
+  run pr setup --provider github --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  run open_pr
+  [ "$status" -eq 0 ]
+  remote_has origin feat/x
+  grep -q -- 'gh pr create --repo acme/app --base main --head feat/x --title feat: x --body-file .* --draft' "$CALLS"
+  [[ "$output" == *"pull request aberto: https://github.com/acme/app/pull/7"* ]]
+}
+
+@test "ready no GitHub abre sem rascunho; PR já aberto não abre outro" {
+  pushable_remote origin https://github.com/acme/app.git
+  run pr setup --provider github --remote origin --base main --mode ready
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  run open_pr
+  [ "$status" -eq 0 ]
+  ! grep -q -- '--draft' "$CALLS"
+  run open_pr
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"já estava aberto: https://github.com/acme/app/pull/7"* ]]
+  [ "$(grep -c 'gh pr create' "$CALLS")" -eq 1 ]
+}
+
+@test "draft no Azure DevOps: organização, projeto e repositório do remoto, e a URL do PR" {
+  pushable_remote origin git@ssh.dev.azure.com:v3/org/Meu%20Projeto/app
+  run pr setup --provider azure --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  run open_pr
+  [ "$status" -eq 0 ]
+  remote_has origin feat/x
+  grep -q -- 'az repos pr create --project Meu Projeto --repository app --source-branch feat/x --target-branch main --title feat: x --description ' "$CALLS"
+  grep -q -- '--draft true --query pullRequestId' "$CALLS"
+  grep -q -- '--org https://dev.azure.com/org' "$CALLS"
+  [[ "$output" == *"https://dev.azure.com/org/Meu%20Projeto/_git/app/pullrequest/42"* ]]
+  [ "$(cat "$FAKE/az-description")" == "$(cat "$BATS_TEST_TMPDIR/body.md")" ]
+}
+
+@test "corpo acima do limite do Azure DevOps é cortado com aviso" {
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode ready
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  head -c 5000 /dev/zero | tr '\0' a > "$BATS_TEST_TMPDIR/body.md"
+  run open_pr
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"foi cortado"* ]]
+  [ "$(wc -c < "$FAKE/az-description")" -eq 4000 ]
+  grep -q -- '--draft false' "$CALLS"
+}
+
+@test "no branch base, com mudança sem commit ou sem login, o dev pr para antes do push" {
+  pushable_remote origin git@github.com:acme/app.git
+  run pr setup --provider github --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  printf '## x\n' > "$BATS_TEST_TMPDIR/body.md"
+  run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"você está no branch base (main)"* ]]
+  feature_branch
+  echo y > "$TEST_PROJECT/x.txt"
+  run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"mudanças sem commit"* ]]
+  git -C "$TEST_PROJECT" checkout -q -- x.txt
+  FAKE_GH_AUTH=1 run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"gh auth login"* ]]
+  ! remote_has origin feat/x
+  ! grep -q 'gh pr create' "$CALLS"
+}
+
+@test "sem login no Azure DevOps, o dev pr indica o login com device code" {
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  FAKE_AZ_AUTH=1 run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
+  ! remote_has origin feat/x
+}
+
+@test "sem as chaves no dev.conf nem na máquina, o dev pr indica o setup; com a da máquina, segue" {
+  pushable_remote origin git@github.com:acme/app.git
+  feature_branch
+  run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dev pr setup"* ]]
+  printf 'GIT_PROVIDER=github\nGIT_REMOTE=origin\nGIT_BASE=main\nPR_MODE=ready\n' > "$DEV_HOME/config"
+  run open_pr
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pull request aberto"* ]]
 }
