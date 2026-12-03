@@ -433,6 +433,123 @@ pr_azure_create() {
 }
 
 # --------------------------------------------------------------------- auto
+# Espera do CI em minutos (PR_WAIT no dev.conf ou na máquina) e intervalo das
+# consultas ao Azure DevOps em segundos. DEV_PR_SETTLE dá ao provedor um tempo
+# para registrar os checks do PR recém-aberto.
+PR_WAIT_DEFAULT=30
+PR_POLL="${DEV_PR_POLL:-15}"
+PR_SETTLE="${DEV_PR_SETTLE:-10}"
+
 pr_auto() {
-  die "modo auto: em construção"
+  local wait
+  wait="$(pr_conf PR_WAIT)"
+  [[ "$wait" =~ ^[0-9]+$ ]] || wait="$PR_WAIT_DEFAULT"
+  PR_DEADLINE=$(( $(date +%s) + wait * 60 ))
+  (( PR_SETTLE > 0 )) && sleep "$PR_SETTLE"
+
+  info "esperando o CI (até $wait minutos)"
+  "pr_${PR_PROVIDER}_wait" || pr_auto_stop "o CI não passou"
+  ok "CI em dia"
+  "pr_${PR_PROVIDER}_merge" || pr_auto_stop "o $PR_PROVIDER recusou o merge"
+  ok "merge de $PR_BRANCH em $PR_BASE"
+  pr_auto_local
+}
+
+# Parada do modo auto: o PR fica aberto e o branch local também.
+pr_auto_stop() {
+  bad "$1 — o pull request continua aberto: $PR_URL"
+  hint "o dev não contorna proteção nem política; resolva no $PR_PROVIDER e faça o merge por lá"
+  exit 1
+}
+
+pr_time_left() { (( $(date +%s) < PR_DEADLINE )); }
+
+# Base atualizado e branch da feature apagado no remoto e no local.
+pr_auto_local() {
+  pr_git push "$PR_REMOTE" --delete "$PR_BRANCH" </dev/null >/dev/null 2>&1 || true
+  pr_git fetch -q "$PR_REMOTE" "$PR_BASE" </dev/null 2>/dev/null \
+    || { warn "não consegui buscar $PR_REMOTE/$PR_BASE — atualize à mão: git switch $PR_BASE && git pull --ff-only"; return 0; }
+  if pr_git rev-parse --verify -q "refs/heads/$PR_BASE" >/dev/null; then
+    pr_git switch -q "$PR_BASE" && pr_git merge -q --ff-only "$PR_REMOTE/$PR_BASE" </dev/null >/dev/null \
+      || { warn "o $PR_BASE local não avançou sem merge — confira com: git status"; return 0; }
+  else
+    pr_git switch -q -c "$PR_BASE" --track "$PR_REMOTE/$PR_BASE" || return 0
+  fi
+  ok "no $PR_BASE, atualizado com $PR_REMOTE (git pull --ff-only)"
+  if pr_git branch -q -d "$PR_BRANCH" 2>/dev/null; then
+    ok "branch $PR_BRANCH apagado no remoto e no local"
+  else
+    warn "o branch local $PR_BRANCH ficou: o git não o vê no $PR_BASE — apague com: git branch -D $PR_BRANCH"
+  fi
+}
+
+pr_github_wait() {
+  local out rc=0 left
+  # timeout 0 não tem limite: o mínimo é 1 segundo.
+  left=$(( PR_DEADLINE - $(date +%s) ))
+  (( left > 0 )) || left=1
+  out="$(timeout "$left" \
+    gh pr checks "$PR_ID" --repo "$PR_GITHUB_REPO" --watch --fail-fast </dev/null 2>&1)" || rc=$?
+  (( rc == 0 )) && return 0
+  [[ "$out" == *"no checks reported"* ]] && return 0
+  (( rc == 124 )) && { bad "o CI não terminou no tempo de espera"; return 1; }
+  printf '%s\n' "$out" | tail -8 | sed 's/^/     /' >&2
+  return 1
+}
+
+pr_github_merge() {
+  local out
+  out="$(gh pr merge "$PR_ID" --repo "$PR_GITHUB_REPO" --merge </dev/null 2>&1)" && return 0
+  printf '%s\n' "$out" | tail -5 | sed 's/^/     /' >&2
+  return 1
+}
+
+# Avaliações das políticas do PR: status<TAB>tipo<TAB>bloqueante.
+pr_azure_policies() {
+  pr_az repos pr policy list --id "$PR_ID" \
+    --query '[].[status, configuration.type.displayName, configuration.isBlocking]' -o tsv 2>/dev/null || true
+}
+
+pr_azure_wait() {
+  local status type blocking pending
+  while true; do
+    pending=0
+    while IFS=$'\t' read -r status type blocking; do
+      [[ -n "$status" && "${blocking,,}" == true ]] || continue
+      case "$status" in
+        approved|notApplicable) ;;
+        rejected|broken)
+          bad "a política \"$type\" recusou o PR"
+          return 1 ;;
+        *)
+          if [[ "${type,,}" == *reviewer* ]]; then
+            bad "a política \"$type\" exige a aprovação de alguém; o dev não aprova o próprio PR"
+            return 1
+          fi
+          pending=1 ;;
+      esac
+    done < <(pr_azure_policies)
+    (( pending )) || return 0
+    pr_time_left || { bad "o CI não terminou no tempo de espera"; return 1; }
+    sleep "$PR_POLL"
+  done
+}
+
+pr_azure_merge() {
+  local out status merge
+  out="$(pr_az repos pr update --id "$PR_ID" --status completed --squash false \
+    --delete-source-branch true --query status -o tsv 2>&1)" \
+    || { printf '%s\n' "$out" | tail -5 | sed 's/^/     /' >&2; return 1; }
+  while true; do
+    IFS=$'\t' read -r status merge < <(pr_az repos pr show --id "$PR_ID" \
+      --query '[status, mergeStatus]' -o tsv 2>/dev/null || true)
+    [[ "$status" == completed ]] && return 0
+    case "$merge" in
+      conflicts|failure|rejectedByPolicy)
+        bad "merge recusado pelo Azure DevOps: $merge"
+        return 1 ;;
+    esac
+    pr_time_left || { bad "o merge não terminou no tempo de espera"; return 1; }
+    sleep "$PR_POLL"
+  done
 }

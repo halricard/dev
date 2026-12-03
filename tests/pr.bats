@@ -16,6 +16,8 @@ setup() {
   STUBS_BIN="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$HOME" "$DEV_HOME" "$TEST_PROJECT" "$STUBS_BIN"
   export PATH="$STUBS_BIN:/usr/bin:/bin"
+  export DEV_PR_SETTLE=0 DEV_PR_POLL=0
+  unset FAKE_GH_CHECKS FAKE_GH_MERGE_FAIL FAKE_AZ_POLICIES
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
   fake_gh
   fake_az
@@ -25,12 +27,26 @@ setup() {
   git -C "$TEST_PROJECT" commit -q -m inicial
 }
 
+# Merge falso no remoto local: o base avança até o branch da feature.
+fake_merge_lib() {
+  cat > "$FAKE/merge.sh" <<'SH'
+fake_merge() {
+  local bare
+  for bare in "$BATS_TMP"/remote-*.git; do
+    git --git-dir="$bare" update-ref refs/heads/main refs/heads/feat/x 2>/dev/null || true
+  done
+}
+SH
+}
+
 # gh falso: o PR aberto é o arquivo $FAKE/gh-open.
 fake_gh() {
-  export FAKE="$BATS_TEST_TMPDIR/fake"
+  export FAKE="$BATS_TEST_TMPDIR/fake" BATS_TMP="$BATS_TEST_TMPDIR"
   mkdir -p "$FAKE"
+  fake_merge_lib
   cat > "$STUBS_BIN/gh" <<'SH'
 #!/usr/bin/env bash
+source "$FAKE/merge.sh"
 printf 'gh %s\n' "$*" >> "$CALLS"
 case "$1 $2" in
   "auth status") exit "${FAKE_GH_AUTH:-0}" ;;
@@ -38,6 +54,18 @@ case "$1 $2" in
   "pr create")
     echo "https://github.com/acme/app/pull/7" > "$FAKE/gh-open"
     echo "Creating pull request"; cat "$FAKE/gh-open" ;;
+  "pr checks")
+    case "${FAKE_GH_CHECKS:-pass}" in
+      pass) echo "All checks were successful" ;;
+      none) echo "no checks reported on the 'feat/x' branch"; exit 1 ;;
+      fail) echo "X build  fail"; exit 1 ;;
+    esac ;;
+  "pr merge")
+    if [[ -n "${FAKE_GH_MERGE_FAIL:-}" ]]; then
+      echo "X Pull request acme/app#7 is not mergeable: the base branch policy prohibits the merge."
+      exit 1
+    fi
+    fake_merge ;;
 esac
 SH
   chmod +x "$STUBS_BIN/gh"
@@ -48,6 +76,7 @@ SH
 fake_az() {
   cat > "$STUBS_BIN/az" <<'SH'
 #!/usr/bin/env bash
+source "$FAKE/merge.sh"
 printf 'az %s\n' "$*" >> "$CALLS"
 case "$1 $2 $3" in
   "extension show "*) exit 0 ;;
@@ -59,6 +88,9 @@ case "$1 $2 $3" in
       shift
     done
     echo 42 > "$FAKE/az-open"; echo 42 ;;
+  "repos pr policy") printf '%b' "${FAKE_AZ_POLICIES:-}" ;;
+  "repos pr update") fake_merge; echo completed ;;
+  "repos pr show") printf 'completed\tsucceeded\n' ;;
 esac
 SH
   chmod +x "$STUBS_BIN/az"
@@ -294,4 +326,84 @@ pr_tty() {
   run open_pr
   [ "$status" -eq 0 ]
   [[ "$output" == *"pull request aberto"* ]]
+}
+
+# --------------------------------------------------------------------- auto
+
+auto_github() {
+  pushable_remote origin git@github.com:acme/app.git
+  git -C "$TEST_PROJECT" push -q origin main
+  run pr setup --provider github --remote origin --base main --mode auto
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  git -C "$TEST_PROJECT" push -q origin main
+  feature_branch
+}
+
+@test "auto no GitHub: espera o CI, merge commit, apaga o branch e deixa o main local atualizado" {
+  auto_github
+  run open_pr
+  [ "$status" -eq 0 ]
+  grep -q 'gh pr checks 7 --repo acme/app --watch --fail-fast' "$CALLS"
+  grep -q 'gh pr merge 7 --repo acme/app --merge' "$CALLS"
+  ! grep -q -- '--admin' "$CALLS"
+  ! grep -q -- '--draft' "$CALLS"
+  [ "$(git -C "$TEST_PROJECT" branch --show-current)" == main ]
+  [ -f "$TEST_PROJECT/x.txt" ]
+  ! git -C "$TEST_PROJECT" rev-parse --verify -q refs/heads/feat/x
+  ! remote_has origin feat/x
+  [[ "$output" == *"apagado no remoto e no local"* ]]
+}
+
+@test "auto sem CI configurado faz o merge" {
+  auto_github
+  FAKE_GH_CHECKS=none run open_pr
+  [ "$status" -eq 0 ]
+  grep -q 'gh pr merge' "$CALLS"
+}
+
+@test "auto com CI falhando ou merge recusado para, com o PR aberto e o branch local" {
+  auto_github
+  FAKE_GH_CHECKS=fail run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"o CI não passou"* ]]
+  [[ "$output" == *"https://github.com/acme/app/pull/7"* ]]
+  ! grep -q 'gh pr merge' "$CALLS"
+  FAKE_GH_MERGE_FAIL=1 run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"recusou o merge"* ]]
+  [[ "$output" == *"base branch policy prohibits the merge"* ]]
+  [ "$(git -C "$TEST_PROJECT" branch --show-current)" == feat/x ]
+  remote_has origin feat/x
+}
+
+auto_azure() {
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode auto
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  git -C "$TEST_PROJECT" push -q origin main
+  feature_branch
+}
+
+@test "auto no Azure DevOps: sem políticas, completa com merge commit e apaga o branch" {
+  auto_azure
+  run open_pr
+  [ "$status" -eq 0 ]
+  grep -q -- '--draft false' "$CALLS"
+  grep -q 'az repos pr update --id 42 --status completed --squash false --delete-source-branch true' "$CALLS"
+  ! grep -q -- '--bypass-policy' "$CALLS"
+  [ "$(git -C "$TEST_PROJECT" branch --show-current)" == main ]
+  [ -f "$TEST_PROJECT/x.txt" ]
+}
+
+@test "auto no Azure DevOps para quando a política exige revisor ou recusa o PR" {
+  auto_azure
+  FAKE_AZ_POLICIES='queued\tMinimum number of reviewers\tTrue\n' run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"exige a aprovação de alguém"* ]]
+  ! grep -q 'repos pr update' "$CALLS"
+  FAKE_AZ_POLICIES='rejected\tBuild\tTrue\n' run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"recusou o PR"* ]]
+  FAKE_AZ_POLICIES='approved\tBuild\tTrue\nqueued\tComment requirements\tFalse\n' run open_pr
+  [ "$status" -eq 0 ]
 }
