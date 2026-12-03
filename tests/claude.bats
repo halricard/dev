@@ -153,7 +153,7 @@ case "$1 $2" in
   "extension add") touch "$FAKE_AZ/ext" ;;
   "extension update") ;;
   "extension remove") rm -f "$FAKE_AZ/ext" ;;
-  "account show") exit "${FAKE_AZ_AUTH:-1}" ;;
+  "account get-access-token") exit "${FAKE_AZ_AUTH:-1}" ;;
 esac
 SH
   chmod +x "$STUBS_BIN/az"

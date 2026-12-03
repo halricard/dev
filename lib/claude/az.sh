@@ -11,6 +11,9 @@ CLAUDE_AZ_KEYRING="/etc/apt/keyrings/microsoft.gpg"
 CLAUDE_AZ_LIST="/etc/apt/sources.list.d/azure-cli.sources"
 CLAUDE_AZ_EXTENSION="azure-devops"
 CLAUDE_AZ_LOGIN="az login --use-device-code --allow-no-subscriptions"
+# Recurso do Azure DevOps no Entra ID: pedir um token para ele valida o login. O
+# az account show só lê a conta guardada e passa com um token revogado.
+CLAUDE_AZ_RESOURCE="499b84ac-1321-427f-aa17-267ca6975798"
 
 claude_az_title() { printf 'AZURE CLI\n'; }
 
@@ -20,10 +23,11 @@ claude_az_extension_version() {
   az extension show --name "$CLAUDE_AZ_EXTENSION" --query version -o tsv </dev/null 2>/dev/null || true
 }
 
-# Logado pela conta (az login) ou por um PAT do Azure DevOps.
+# Logado pela conta (az login), com um token que o Azure DevOps aceita, ou por
+# um PAT do Azure DevOps.
 claude_az_logged_in() {
   [[ -n "${AZURE_DEVOPS_EXT_PAT:-}" ]] && return 0
-  az account show </dev/null >/dev/null 2>&1
+  az account get-access-token --resource "$CLAUDE_AZ_RESOURCE" -o none </dev/null >/dev/null 2>&1
 }
 
 claude_az_check() {
@@ -42,7 +46,7 @@ claude_az_check() {
     CHECK_DETAIL="az $version, $CLAUDE_AZ_EXTENSION $extension, autenticado"
   else
     CHECK_STATE="action"
-    CHECK_DETAIL="az $version, $CLAUDE_AZ_EXTENSION $extension, sem login"
+    CHECK_DETAIL="az $version, $CLAUDE_AZ_EXTENSION $extension, sem login ou com o login expirado"
     CHECK_HINT="faça o login no terminal: $CLAUDE_AZ_LOGIN"
   fi
 }

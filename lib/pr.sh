@@ -11,6 +11,9 @@
 PR_PROVIDERS=(github azure)
 PR_MODES=(draft ready auto)
 PR_AZURE_LOGIN="az login --use-device-code --allow-no-subscriptions"
+# Recurso do Azure DevOps no Entra ID: pedir um token para ele valida o login. O
+# az account show só lê a conta guardada e passa com um token revogado.
+PR_AZURE_RESOURCE="499b84ac-1321-427f-aa17-267ca6975798"
 # Limite da descrição de um pull request no Azure DevOps, em caracteres.
 PR_AZURE_DESCRIPTION_MAX=4000
 
@@ -332,8 +335,9 @@ pr_login_problem() {
       gh auth status </dev/null >/dev/null 2>&1 \
         || { printf 'o gh está sem login — faça o login no terminal: gh auth login\n'; return 1; } ;;
     azure)
-      [[ -n "${AZURE_DEVOPS_EXT_PAT:-}" ]] || az account show </dev/null >/dev/null 2>&1 \
-        || { printf 'o az está sem login — faça o login no terminal: %s\n' "$PR_AZURE_LOGIN"; return 1; } ;;
+      [[ -n "${AZURE_DEVOPS_EXT_PAT:-}" ]] \
+        || az account get-access-token --resource "$PR_AZURE_RESOURCE" -o none </dev/null >/dev/null 2>&1 \
+        || { printf 'o az está sem login ou com o login expirado — faça o login no terminal: %s\n' "$PR_AZURE_LOGIN"; return 1; } ;;
   esac
   return 0
 }
@@ -656,7 +660,10 @@ pr_create() {
   if [[ -n "$url" ]]; then
     ok "o pull request já estava aberto: $url"
   else
-    url="$("pr_${PR_PROVIDER}_create" "$title" "$body_file")" || die "o $PR_PROVIDER não abriu o pull request"
+    url="$("pr_${PR_PROVIDER}_create" "$title" "$body_file")" || {
+      hint "para conferir e consertar o que o PR precisa: $DEV pr doctor --fix"
+      die "o $PR_PROVIDER não abriu o pull request; o push de $PR_BRANCH já foi feito, e rodar o dev pr de novo só abre o PR"
+    }
     ok "pull request aberto: $url"
   fi
   PR_URL="$url"
@@ -739,6 +746,19 @@ pr_azure_find() {
   printf '%s/pullrequest/%s\n' "$PR_AZURE_WEB" "$id"
 }
 
+# A linha do az que diz a causa e, num login expirado ou revogado (AADSTS), o
+# comando de login; na saída de erro, porque quem chama captura a saída padrão.
+pr_azure_failure() {
+  local cause
+  cause="$(printf '%s\n' "$1" | grep -m1 -E 'AADSTS|ERROR' || true)"
+  [[ -n "$cause" ]] || cause="$(printf '%s\n' "$1" | grep -v '^[[:space:]]*$' | tail -1 || true)"
+  [[ -n "$cause" ]] && info "az: $cause" >&2
+  if [[ "$1" == *AADSTS* || "$1" == *"az login"* ]]; then
+    hint "o login do az expirou ou foi revogado — faça o login no terminal: $PR_AZURE_LOGIN" >&2
+  fi
+  return 0
+}
+
 pr_azure_create() {
   local title="$1" body_file="$2" body id args=() draft=false
   body="$(cat "$body_file")"
@@ -751,7 +771,7 @@ pr_azure_create() {
     --source-branch "$PR_BRANCH" --target-branch "$PR_BASE" --title "$title"
     --description "$body" --draft "$draft" --query pullRequestId -o tsv)
   id="$(pr_az "${args[@]}" 2>"$DEV_TMP/az-create.err")" || {
-    tail -5 "$DEV_TMP/az-create.err" | sed 's/^/     /' >&2 || true
+    pr_azure_failure "$(cat "$DEV_TMP/az-create.err")"
     return 1
   }
   [[ -n "$id" ]] || return 1

@@ -17,7 +17,7 @@ setup() {
   mkdir -p "$HOME" "$DEV_HOME" "$TEST_PROJECT" "$STUBS_BIN"
   export PATH="$STUBS_BIN:/usr/bin:/bin"
   export DEV_PR_SETTLE=0 DEV_PR_POLL=0
-  unset FAKE_GH_CHECKS FAKE_GH_MERGE_FAIL FAKE_AZ_POLICIES
+  unset FAKE_GH_CHECKS FAKE_GH_MERGE_FAIL FAKE_AZ_POLICIES FAKE_AZ_CREATE_FAIL
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
   fake_gh
   fake_az
@@ -86,10 +86,15 @@ source "$FAKE/merge.sh"
 printf 'az %s\n' "$*" >> "$CALLS"
 case "$1 $2 $3" in
   "extension show "*) exit 0 ;;
-  "account show "*) [[ -f "$FAKE/az-login" ]] && exit 0; exit "${FAKE_AZ_AUTH:-0}" ;;
+  "account show "*) exit 0 ;;
+  "account get-access-token "*) [[ -f "$FAKE/az-login" ]] && exit 0; exit "${FAKE_AZ_AUTH:-0}" ;;
   "login --use-device-code "*) touch "$FAKE/az-login" ;;
   "repos pr list") [[ -f "$FAKE/az-open" ]] && cat "$FAKE/az-open"; exit 0 ;;
   "repos pr create")
+    if [[ -n "${FAKE_AZ_CREATE_FAIL:-}" ]]; then
+      echo "ERROR: AADSTS50173: The provided grant has expired due to it being revoked." >&2
+      exit 1
+    fi
     while [[ $# -gt 0 ]]; do
       [[ "$1" == --description ]] && printf '%s' "$2" > "$FAKE/az-description"
       shift
@@ -321,6 +326,33 @@ pr_tty() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
   ! remote_has origin feat/x
+}
+
+@test "login do az revogado, com a conta ainda guardada: doctor e dev pr param antes do push" {
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  FAKE_AZ_AUTH=1 run pr doctor
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"login    o az está sem login ou com o login expirado"*"az login --use-device-code --allow-no-subscriptions"* ]]
+  FAKE_AZ_AUTH=1 run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"dev pr doctor --fix"* ]]
+  ! remote_has origin feat/x
+}
+
+@test "falha do az ao abrir o PR mostra a causa, o login e o doctor" {
+  pushable_remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup --provider azure --remote origin --base main --mode draft
+  git -C "$TEST_PROJECT" commit -qam "chore: pr"
+  feature_branch
+  FAKE_AZ_CREATE_FAIL=1 run open_pr
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"az: ERROR: AADSTS50173: The provided grant has expired due to it being revoked."* ]]
+  [[ "$output" == *"o login do az expirou ou foi revogado"*"az login --use-device-code --allow-no-subscriptions"* ]]
+  [[ "$output" == *"dev pr doctor --fix"* ]]
+  [[ "$output" == *"o push de feat/x já foi feito"* ]]
 }
 
 # Remoto SSH do Azure DevOps num repositório local: o ssh do git é um falso que

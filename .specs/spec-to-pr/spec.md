@@ -1,5 +1,5 @@
 # Fluxo amarrado do /dev:spec até o pull request
-**Tamanho**: complexa · **Status**: concluída (2026-12-03, C1–C42) · C35–C42 aprovados (2026-12-03) - "Aprovar" · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
+**Tamanho**: complexa · **Status**: concluída (2026-12-03, C1–C44) · C35–C42 aprovados (2026-12-03) - "Aprovar" · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
 
 ## Objetivo
 Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprovações em menu, de medir até o pull request: medir, perguntar, spec, tarefas, gate e commits, review por um subagente de sessão limpa e PR no GitHub (`gh`) ou no Azure DevOps (`az`), em rascunho, pronto para revisão ou com merge automático. O `dev claude install` passa a deixar o usuário escolher os componentes opcionais e o padrão do PR da máquina; o `dev pr setup` grava o do projeto.
@@ -16,7 +16,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 
 ### Componente az
 - C7: QUANDO o `az` estiver selecionado e faltar, O SISTEMA DEVE, com confirmação, adicionar o repositório apt da Microsoft, instalar o `azure-cli` e a extensão `azure-devops`, e registrar `preexisting=1` se o `az` já existia.
-- C8: QUANDO conferir o `az`, O SISTEMA DEVE dizer se ele falta, se falta a extensão `azure-devops` ou se falta login (sem `az account show` válido e sem `AZURE_DEVOPS_EXT_PAT`), com o comando que resolve (`az login --use-device-code --allow-no-subscriptions`); o login é sempre manual.
+- C8: QUANDO conferir o `az`, O SISTEMA DEVE dizer se ele falta, se falta a extensão `azure-devops` ou se falta login (sem token do Azure DevOps por `az account get-access-token` e sem `AZURE_DEVOPS_EXT_PAT`; o `az account show` passa com um token revogado), com o comando que resolve (`az login --use-device-code --allow-no-subscriptions`); o login é sempre manual.
 - C9: QUANDO o `az` for removido, O SISTEMA DEVE tirar só o que o dev instalou; um `az` que já existia fica.
 
 ### Padrão do PR
@@ -35,6 +35,8 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - C40: QUANDO o push do `dev pr` falhar, O SISTEMA DEVE mostrar a linha do git com a causa e, se for chave SSH recusada, a dica do C36.
 - C41: QUANDO `dev pr` parar por ferramenta, login ou push, O SISTEMA DEVE indicar `dev pr doctor --fix`.
 - C42: O `dev doctor` NÃO DEVE conferir pull requests (substitui o C24): cada doctor fica no seu contexto (`dev doctor`, `dev claude doctor`, `dev pr doctor`).
+- C43: QUANDO conferir o login do `az` (no `dev pr`, no `dev pr doctor` e no `dev claude`), O SISTEMA DEVE pedir um token do Azure DevOps (`az account get-access-token`), para que um login revogado ou expirado pare antes do push, com o comando de login.
+- C44: SE o `az` falhar ao abrir o PR, ENTÃO O SISTEMA DEVE mostrar a linha de erro do `az`, o comando de login quando o erro for de login (`AADSTS`), indicar `dev pr doctor --fix` e dizer que o push já foi feito.
 
 ### dev pr
 - C16: QUANDO o usuário rodar `dev pr --title <t> --body-file <f>` num branch que não é o base, O SISTEMA DEVE fazer push do branch para `GIT_REMOTE` e abrir o PR para `GIT_BASE` no provedor, como rascunho em `draft` e pronto em `ready`, e imprimir a URL.
@@ -110,6 +112,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | Corpo do PR | Arquivo fora do projeto (`mktemp`) | O `dev pr` recusa árvore com mudança sem commit | suposição |
 | `dev doctor` do projeto | Sem seção de PR (substitui a decisão anterior) | Cada doctor no seu contexto: "ou o dev doctor varre tudo ou fica tudo separado" | usuário |
 | `dev pr doctor` | Confere chaves, remoto, ferramenta, login, acesso e base; `--fix` conserta chaves, ferramenta, login e agente/chave SSH | Pedido de um conserto pelo dev depois do push recusado por chave com senha sem agente | usuário |
+| Login do `az` | `az account get-access-token` para o recurso do Azure DevOps, no lugar do `az account show` | No portal, o token revogado por troca de senha (AADSTS50173) passou no doctor e só falhou no `az repos pr create`, depois do push | usuário ("faça o que for melhor recomendado") |
 | `--fix` sem terminal | Só confere e indica `! dev pr doctor --fix` | Senha, login e sudo precisam do usuário | usuário |
 | Agente em `~/.ssh/agent.sock` | O `dev pr` usa esse agente quando o do shell não responde | O shell do Claude Code não herda o agente do terminal | suposição |
 | `~/.bashrc` | O dev não mexe; só indica o `export SSH_AUTH_SOCK` | O shell é do usuário | suposição |
@@ -124,7 +127,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - Azure: `az repos pr create --source-branch --target-branch --title --description [--draft true]`; espera pelo status das políticas do PR; `az repos pr update --status completed --delete-source-branch true` (sem squash) e consulta até `completed`.
 - Fim do `auto`: `git switch <base>`, `git pull --ff-only`, `git branch -d <feature>`.
 
-**`lib/claude/az.sh` (novo)** no molde do `gh.sh`: chave em `/etc/apt/keyrings`, lista `packages.microsoft.com/repos/azure-cli`, `azure-cli`, `az extension add --name azure-devops`; check por `az version`, `az extension show` e `az account show` ou `AZURE_DEVOPS_EXT_PAT`.
+**`lib/claude/az.sh` (novo)** no molde do `gh.sh`: chave em `/etc/apt/keyrings`, lista `packages.microsoft.com/repos/azure-cli`, `azure-cli`, `az extension add --name azure-devops`; check por `az version`, `az extension show` e `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798` (o Azure DevOps) ou `AZURE_DEVOPS_EXT_PAT`.
 
 **Seleção (`lib/claude.sh`).** `CLAUDE_REQUIRED=(dev playwright gh)`, `CLAUDE_OPTIONAL=(impeccable rtk caveman context7 az)`, `CLAUDE_COMPONENTS` passa a ser a soma. `claude_selection` lê `~/.dev/claude/selection` (ou deriva do estado, C4); `claude_options` usa a seleção quando não há `--component`. Menu de marcação: `choose_many` novo em `lib/common.sh` (números separados por espaço; Enter mantém). `status`, `doctor` e `update` mostram os não selecionados com a marca neutra. O padrão do PR é perguntado no install, depois da seleção, por `choose` e `ask`.
 
@@ -152,6 +155,8 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | C37–C38 | `--fix` num terminal (setup, login, agente, `ssh-add` por askpass, nova conferência) e sem terminal | `./tools/test.sh tests/pr.bats` | ✔ passou (o `--fix` da ferramenta faltando chama o `dev claude install`, coberto em `tests/claude.bats`, não aqui) |
 | C39 | agente de `~/.ssh/agent.sock` no `dev pr doctor` e no push do `dev pr` | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C40–C41 | causa do push recusado e indicação do doctor | `./tools/test.sh tests/pr.bats` | ✔ passou |
+| C43 | token revogado com a conta guardada: doctor e `dev pr` param antes do push | `./tools/test.sh tests/pr.bats` | ✔ passou (az falso; o token revogado de verdade, AADSTS50173, foi o caso do portal) |
+| C44 | falha do `az repos pr create` com AADSTS | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C42 | `dev doctor` sem pull requests | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C25–C31 | frontmatter da skill e do agente, passos no texto | `./tools/test.sh tests/claude.bats` | ✔ passou (texto e frontmatter; o fluxo no Claude Code não foi rodado) |
 | C32 | ajudas | `./tools/test.sh tests/commands.bats` | ✔ passou |
