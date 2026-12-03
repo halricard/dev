@@ -274,14 +274,14 @@ claude_pr_defaults_menu() {
   step "PULL REQUESTS"
   info "padrão da máquina para o dev pr; cada projeto muda o dele com: $DEV pr setup"
   current="$(config_get GIT_PROVIDER)"
-  provider="$(claude_choose_first "provedor dos pull requests" "${current:-github}" \
+  provider="$(choose_current "provedor dos pull requests" "${current:-github}" \
     "github     GitHub, pelo gh" "azure      Azure DevOps, pelo az")" || return 0
   current="$(config_get GIT_REMOTE)"
   remote="$(ask "remoto do push" "${current:-origin}")" || return 0
   current="$(config_get GIT_BASE)"
   base="$(ask "branch base dos pull requests" "${current:-main}")" || return 0
   current="$(config_get PR_MODE)"
-  mode="$(claude_choose_first "modo do pull request" "${current:-draft}" \
+  mode="$(choose_current "modo do pull request" "${current:-draft}" \
     "draft      rascunho; você marca como pronto" \
     "ready      pronto para revisão" \
     "auto       pronto, espera o CI, faz o merge e atualiza o base local")" || return 0
@@ -291,22 +291,6 @@ claude_pr_defaults_menu() {
     info "az selecionado: o Azure DevOps precisa dele"
   fi
   return 0
-}
-
-# choose com a opção atual em primeiro, marcada; imprime a primeira palavra da
-# escolhida.
-claude_choose_first() {
-  local text="$1" current="$2" option first=() rest=() picked
-  shift 2
-  for option in "$@"; do
-    if [[ "${option%% *}" == "$current" ]]; then
-      first+=("$option (atual)")
-    else
-      rest+=("$option")
-    fi
-  done
-  picked="$(choose "$text" "${first[@]}" "${rest[@]}")" || return 1
-  printf '%s\n' "${picked%% *}"
 }
 
 claude_pr_defaults_write() {

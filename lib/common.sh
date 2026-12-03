@@ -591,6 +591,23 @@ choose() {
   done
 }
 
+# choose com a opção atual em primeiro, marcada "(atual)". Cada opção começa
+# pelo valor, seguido de espaço e da descrição; imprime só o valor escolhido.
+#   choose_current "<pergunta>" "<valor atual>" "<valor  descrição>"...
+choose_current() {
+  local text="$1" current="$2" option first=() rest=() picked
+  shift 2
+  for option in "$@"; do
+    if [[ "${option%% *}" == "$current" ]]; then
+      first+=("$option (atual)")
+    else
+      rest+=("$option")
+    fi
+  done
+  picked="$(choose "$text" "${first[@]}" "${rest[@]}")" || return 1
+  printf '%s\n' "${picked%% *}"
+}
+
 # Menu de marcação: mostra as opções com [x] nas marcadas e troca a marca dos
 # números digitados (separados por espaço ou vírgula); Enter confirma. Imprime
 # as marcadas, uma por linha, na ordem das opções. Sem terminal, falha.

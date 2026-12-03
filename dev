@@ -229,6 +229,10 @@ case "$subcommand" in
     source "$DEV_ROOT/lib/lint.sh"
     cmd_lint "$@"
     ;;
+  pr)
+    source "$DEV_ROOT/lib/pr.sh"
+    cmd_pr "$@"
+    ;;
   browser)
     source "$DEV_ROOT/lib/browser.sh"
     cmd_browser "$@"
