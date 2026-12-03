@@ -26,6 +26,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - C13: QUANDO `dev pr setup` vier com `--provider`, `--remote`, `--base` e `--mode`, O SISTEMA DEVE gravar sem perguntar (uso sem terminal, como pelo Claude Code).
 - C14: SE o remoto escolhido não existir ou não for do provedor escolhido, ENTÃO `dev pr setup` DEVE parar com erro, sem gravar.
 - C15: SE não houver `dev.conf`, ENTÃO `dev pr` e `dev pr setup` DEVEM parar com a mensagem de projeto ausente.
+- C34: QUANDO `dev pr setup` gravar `azure` e o `az` estiver instalado sem estar selecionado, O SISTEMA DEVE marcá-lo na seleção do `dev claude`, registrado como um `az` que já existia; SE o `az` não estiver instalado, ENTÃO não marca e só avisa como instalar.
 
 ### dev pr
 - C16: QUANDO o usuário rodar `dev pr --title <t> --body-file <f>` num branch que não é o base, O SISTEMA DEVE fazer push do branch para `GIT_REMOTE` e abrir o PR para `GIT_BASE` no provedor, como rascunho em `draft` e pronto em `ready`, e imprimir a URL.
@@ -74,6 +75,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | Chaves | `GIT_PROVIDER`, `GIT_REMOTE`, `GIT_BASE`, `PR_MODE` | O `dev.conf` vai para o git: o time herda | usuário |
 | Padrão da máquina | As quatro chaves em `~/.dev/config`, perguntadas no `dev claude install`; a do projeto prevalece | Decidir uma vez por máquina | usuário |
 | Gravação no projeto | `dev pr setup`, com menus e detecção pelos remotos; `init` e `new` não mudam | Comando próprio, muda quando quiser | usuário |
+| `az` no `dev pr setup` | Projeto `azure` com o `az` instalado marca o `az` na seleção; sem o `az`, não marca e avisa | "Só selecionar o que tem instalado. Se não está instalado, como vou selecionar?" | usuário |
 | Modos do PR | `draft`, `ready`, `auto` | Pedido do usuário | usuário |
 | Modo `auto` | PR pronto, espera o CI, merge, base local atualizado | Os repositórios do usuário não têm aprovador configurado; sem aprovação obrigatória, o merge é direto | usuário |
 | Proteção no `auto` | Nunca contorna; se o provedor recusar o merge, para e avisa | Contornar regra não é do dev | suposição |
@@ -130,6 +132,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | C10–C11 | padrão do PR no install | `./tools/test.sh tests/claude.bats` | ✔ passou |
 | C12–C15 | `dev pr setup` com remotos github, azure e os dois | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C16–C23 | `dev pr` em draft, ready e auto, PR existente, falhas | `./tools/test.sh tests/pr.bats` | ✔ passou (gh e az falsos; o PR de verdade não foi aberto) |
+| C34 | setup azure marca o `az` instalado | `./tools/test.sh tests/pr.bats` | ✔ passou (o `az` ausente não é testável aqui: há um `/usr/bin/az` na máquina) |
 | C24 | doctor com provedor sem ferramenta | `./tools/test.sh tests/pr.bats` | ✔ passou |
 | C25–C31 | frontmatter da skill e do agente, passos no texto | `./tools/test.sh tests/claude.bats` | ✔ passou (texto e frontmatter; o fluxo no Claude Code não foi rodado) |
 | C32 | ajudas | `./tools/test.sh tests/commands.bats` | ✔ passou |

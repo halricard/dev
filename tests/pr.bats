@@ -428,3 +428,22 @@ auto_azure() {
   run dev_cmd doctor
   [[ "$output" != *"PULL REQUESTS"* ]]
 }
+
+@test "setup azure marca o az instalado nas ferramentas do dev, uma vez, como um az que já existia" {
+  remote origin https://dev.azure.com/org/proj/_git/app
+  run pr setup
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"az marcado nas ferramentas do dev"* ]]
+  grep -qx az "$DEV_HOME/claude/selection"
+  grep -qx 'preexisting=1' "$DEV_HOME/claude/state/az"
+  run pr setup
+  [[ "$output" != *"az marcado"* ]]
+}
+
+@test "setup github não mexe na seleção do az" {
+  remote origin git@github.com:acme/app.git
+  run pr setup
+  [ "$status" -eq 0 ]
+  [ ! -f "$DEV_HOME/claude/state/az" ]
+  ! grep -qsx az "$DEV_HOME/claude/selection"
+}

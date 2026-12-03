@@ -226,8 +226,24 @@ pr_setup() {
   blank
   ok "dev.conf: GIT_PROVIDER=$provider GIT_REMOTE=$remote GIT_BASE=$base PR_MODE=$mode"
   hint "o dev.conf vai para o git: o time recebe a mesma escolha"
+  [[ "$provider" == azure ]] && pr_select_az
   pr_tool_hint "$provider"
   blank
+}
+
+# Projeto no Azure DevOps com o az já instalado: o az entra na seleção do dev
+# claude, como um az que já existia, para o status e o doctor o acompanharem.
+# Sem o az, nada é marcado; o aviso da ferramenta diz como instalar.
+pr_select_az() {
+  has az || return 0
+  (
+    # shellcheck source=lib/claude.sh
+    source "$DEV_ROOT/lib/claude.sh"
+    claude_selected az && exit 0
+    claude_recorded az || { claude_state_record az existing; claude_state_set az preexisting 1; }
+    claude_selection_add az
+    ok "az marcado nas ferramentas do dev: o dev claude status passa a conferi-lo"
+  )
 }
 
 pr_setup_show_remotes() {
