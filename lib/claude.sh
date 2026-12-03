@@ -33,6 +33,12 @@ CLAUDE_LOG="$DEV_CLAUDE/log/claude.log"
 
 CLAUDE_COMPONENTS=(dev impeccable rtk caveman context7 playwright gh)
 
+# O que todo dev claude instala e o que o usuário marca no install. A seleção
+# fica em ~/.dev/claude/selection, um componente por linha.
+CLAUDE_REQUIRED=(dev playwright gh)
+CLAUDE_OPTIONAL=(impeccable rtk caveman context7)
+CLAUDE_SELECTION="$DEV_CLAUDE/selection"
+
 # Plugins que o dev já instalou e deixou de oferecer: o install os tira, se
 # foram instalados pelo dev. id do componente antigo:plugin.
 CLAUDE_RETIRED=("mattpocock:mattpocock-skills@claude-plugins-official")
@@ -50,6 +56,8 @@ CLAUDE_PLAN=0
 CLAUDE_YES=0
 CLAUDE_RESET="ask"
 CLAUDE_SELECTED=()
+CLAUDE_EXPLICIT=0
+CLAUDE_ALL=0
 
 # shellcheck source=lib/claude_backup.sh
 source "$DEV_ROOT/lib/claude_backup.sh"
@@ -97,7 +105,8 @@ claude_help() {
   ${C_BOLD}dev claude${C_RESET}  ${C_DIM}ferramentas de IA do Claude Code, na configuração global do usuário${C_RESET}
 
     install             instala os componentes (--plan mostra e não instala)
-      --component a,b   só esses componentes: ${CLAUDE_COMPONENTS[*]}
+      --component a,b   só esses componentes, que entram na seleção: ${CLAUDE_COMPONENTS[*]}
+      --all             todos os componentes
       --reset           antes de instalar, tira o que veio de outras instalações
       --no-reset        não pergunta sobre o reset
       --yes             confirma sem perguntar (obrigatório sem terminal)
@@ -161,14 +170,111 @@ claude_options() {
         [[ -n "${2:-}" ]] || die "--component pede uma lista: ${CLAUDE_COMPONENTS[*]}"
         claude_select "$2"; shift ;;
       --component=*)       claude_select "${1#*=}" ;;
+      --all)               CLAUDE_ALL=1 ;;
       *)                   die "opção desconhecida: $1" ;;
     esac
     shift
   done
-  if (( ${#CLAUDE_SELECTED[@]} == 0 )); then
+  if (( CLAUDE_ALL )); then
     CLAUDE_SELECTED=("${CLAUDE_COMPONENTS[@]}")
+    CLAUDE_EXPLICIT=1
+  elif (( ${#CLAUDE_SELECTED[@]} )); then
+    CLAUDE_EXPLICIT=1
+  else
+    mapfile -t CLAUDE_SELECTED < <(claude_selection)
   fi
   return 0
+}
+
+# ------------------------------------------------------------------ seleção
+claude_required() { line_in "$1" < <(printf '%s\n' "${CLAUDE_REQUIRED[@]}"); }
+
+# Componentes selecionados, na ordem de CLAUDE_COMPONENTS: os obrigatórios e os
+# opcionais gravados. Sem seleção gravada (instalação de antes da seleção), os
+# opcionais que o dev já instalou.
+claude_selection() {
+  local id saved=()
+  [[ -f "$CLAUDE_SELECTION" ]] && mapfile -t saved < "$CLAUDE_SELECTION"
+  for id in "${CLAUDE_COMPONENTS[@]}"; do
+    if claude_required "$id"; then
+      printf '%s\n' "$id"
+    elif [[ -f "$CLAUDE_SELECTION" ]]; then
+      if line_in "$id" < <(printf '%s\n' "${saved[@]}"); then printf '%s\n' "$id"; fi
+    elif claude_recorded "$id"; then
+      printf '%s\n' "$id"
+    fi
+  done
+  return 0
+}
+
+claude_selected() { line_in "$1" < <(claude_selection); }
+
+# Grava a seleção: os obrigatórios entram sempre. A simulação não grava.
+claude_selection_write() {
+  (( CLAUDE_PLAN )) && return 0
+  local id tmp
+  mkdir -p "$DEV_CLAUDE"
+  tmp="$(mktemp -p "$DEV_TMP")"
+  for id in "${CLAUDE_COMPONENTS[@]}"; do
+    if claude_required "$id" || line_in "$id" < <(printf '%s\n' "$@"); then
+      printf '%s\n' "$id"
+    fi
+  done > "$tmp"
+  mv "$tmp" "$CLAUDE_SELECTION"
+}
+
+# Uma linha sobre cada opcional, para o menu do install.
+claude_about() {
+  case "$1" in
+    impeccable) printf 'design de telas, componentes e estilo\n' ;;
+    rtk)        printf 'encurta a saída dos comandos para gastar menos tokens\n' ;;
+    caveman)    printf 'respostas curtas em toda sessão\n' ;;
+    context7)   printf 'documentação atual de bibliotecas e frameworks\n' ;;
+    az)         printf 'Azure DevOps: pull requests pelo dev pr\n' ;;
+    *)          printf '\n' ;;
+  esac
+}
+
+# Menu do install: os obrigatórios fixos e os opcionais para marcar, com a
+# seleção atual marcada. Troca o CLAUDE_SELECTED pela escolha.
+claude_selection_menu() {
+  local id current=() options=() marked=() picked=() line
+  mapfile -t current < <(claude_selection)
+  step "COMPONENTES"
+  info "obrigatórios: ${CLAUDE_REQUIRED[*]}"
+  for id in "${CLAUDE_OPTIONAL[@]}"; do
+    line="$(printf '%-11s %s' "$id" "$(claude_about "$id")")"
+    options+=("$line")
+    line_in "$id" < <(printf '%s\n' "${current[@]}") && marked+=("$line")
+  done
+  mapfile -t picked < <(choose_many "opcionais: marque os que quer usar" \
+    "$(printf '%s\n' "${marked[@]}")" "${options[@]}")
+  CLAUDE_SELECTED=()
+  for id in "${CLAUDE_COMPONENTS[@]}"; do
+    if claude_required "$id"; then
+      CLAUDE_SELECTED+=("$id")
+      continue
+    fi
+    for line in "${picked[@]}"; do
+      [[ "${line%% *}" == "$id" ]] && CLAUDE_SELECTED+=("$id")
+    done
+  done
+  return 0
+}
+
+claude_selection_add() {
+  local current=()
+  mapfile -t current < <(claude_selection)
+  claude_selection_write "${current[@]}" "$@"
+}
+
+claude_selection_remove() {
+  local current=() kept=() id
+  mapfile -t current < <(claude_selection)
+  for id in "${current[@]}"; do
+    line_in "$id" < <(printf '%s\n' "$@") || kept+=("$id")
+  done
+  claude_selection_write "${kept[@]}"
 }
 
 # Confirmação das operações que mudam a máquina. Sem terminal, só com --yes:
@@ -561,8 +667,13 @@ claude_status() {
   label "versão" "$(claude_version)"
   label "configuração" "${CLAUDE_HOME/#$HOME/\~}"
   blank
-  local id hints=() states=()
-  for id in "${CLAUDE_SELECTED[@]}"; do
+  local id hints=() states=() listed=()
+  mapfile -t listed < <(claude_listed)
+  for id in "${listed[@]}"; do
+    if ! line_in "$id" < <(printf '%s\n' "${CLAUDE_SELECTED[@]}"); then
+      claude_unselected_line "$id"
+      continue
+    fi
     claude_check "$id"
     claude_check_line "$id"
     states+=("$CHECK_STATE")
@@ -588,8 +699,14 @@ claude_install() {
   claude_require
   claude_lock
 
+  if (( ! CLAUDE_EXPLICIT && ! CLAUDE_YES && ! CLAUDE_PLAN )) && [[ -t 0 ]]; then
+    claude_selection_menu
+  fi
+
   step "CLAUDE CODE $(claude_version)"
-  local id todo=() hints=()
+  local id todo=() hints=() drop=()
+  mapfile -t drop < <(claude_unselected_installed)
+  [[ -n "${drop[0]:-}" ]] || drop=()
   for id in "${CLAUDE_SELECTED[@]}"; do
     claude_check "$id"
     claude_check_line "$id"
@@ -631,9 +748,10 @@ claude_install() {
   [[ -n "${retired[0]:-}" ]] || retired=()
   (( CLAUDE_PLAN )) || claude_retired_forget
 
-  if (( ${#todo[@]} == 0 && ! do_reset && ${#retired[@]} == 0 )); then
+  if (( ${#todo[@]} == 0 && ! do_reset && ${#retired[@]} == 0 && ${#drop[@]} == 0 )); then
     blank
     ok "nada a instalar: os componentes escolhidos estão em dia"
+    claude_install_selection
     claude_print_hints "${hints[@]}"
     return 0
   fi
@@ -643,6 +761,9 @@ claude_install() {
   local item
   for item in "${retired[@]}"; do
     info "${item%%$'\t'*}: saiu do dev; desinstala o ${item#*$'\t'}"
+  done
+  for id in "${drop[@]}"; do
+    info "$id: desmarcado; remove o que o dev instalou"
   done
   (( node_missing )) && info "Node $NODE_VERSION do dev em ~/.dev/runtime/node (impeccable, caveman e playwright rodam nele)"
   for id in "${todo[@]}"; do
@@ -667,6 +788,11 @@ claude_install() {
     step "SAEM DO DEV"
     claude_retired_apply "${retired[@]}" || rc=1
   fi
+  for id in "${drop[@]}"; do
+    step "SAI: $("claude_${id}_title")"
+    if ( "claude_${id}_remove" ); then claude_state_clear "$id"; else rc=1; fi
+    claude_forget
+  done
 
   if (( node_missing )); then
     step "NODE DO DEV"
@@ -693,9 +819,45 @@ claude_install() {
       [[ "$CHECK_STATE" == broken || "$CHECK_STATE" == missing ]] && rc=1
     fi
   done
+  claude_install_selection
   claude_log "install: ${CLAUDE_SELECTED[*]} (saída $rc)"
   claude_report "${results[@]}"
   return "$rc"
+}
+
+# Opcionais que o dev instalou e o usuário desmarcou no menu: o install os tira.
+# Com --component, nada sai.
+claude_unselected_installed() {
+  (( CLAUDE_EXPLICIT )) && return 0
+  local id
+  for id in "${CLAUDE_OPTIONAL[@]}"; do
+    claude_recorded "$id" || continue
+    line_in "$id" < <(printf '%s\n' "${CLAUDE_SELECTED[@]}") || printf '%s\n' "$id"
+  done
+  return 0
+}
+
+# Componentes que o status e o doctor mostram: os pedidos, ou todos, com os não
+# selecionados marcados como tal.
+claude_listed() {
+  if (( CLAUDE_EXPLICIT )); then
+    printf '%s\n' "${CLAUDE_SELECTED[@]}"
+  else
+    printf '%s\n' "${CLAUDE_COMPONENTS[@]}"
+  fi
+}
+
+claude_unselected_line() {
+  printf '  %s  %-12s %s\n' "$(claude_mark none)" "$1" "não selecionado · $DEV claude install para marcar"
+}
+
+# O install com --component acrescenta à seleção; sem ele, grava a escolhida.
+claude_install_selection() {
+  if (( CLAUDE_EXPLICIT )); then
+    claude_selection_add "${CLAUDE_SELECTED[@]}"
+  else
+    claude_selection_write "${CLAUDE_SELECTED[@]}"
+  fi
 }
 
 # Converte o estado conferido em resultado do relatório.
@@ -839,6 +1001,8 @@ claude_uninstall() {
   claude_options "$@"
   claude_require
   claude_lock
+  # Sem --component, sai tudo o que o dev instalou, selecionado ou não.
+  (( CLAUDE_EXPLICIT )) || CLAUDE_SELECTED=("${CLAUDE_COMPONENTS[@]}")
   local id todo=()
   for id in "${CLAUDE_SELECTED[@]}"; do
     claude_recorded "$id" && todo+=("$id")
@@ -846,6 +1010,7 @@ claude_uninstall() {
   step "REMOÇÃO"
   if (( ${#todo[@]} == 0 )); then
     info "nenhum componente instalado pelo dev"
+    (( CLAUDE_PLAN )) || claude_uninstall_selection
     return 0
   fi
   for id in "${todo[@]}"; do
@@ -870,8 +1035,18 @@ claude_uninstall() {
     fi
     claude_forget
   done
+  claude_uninstall_selection
   blank
   return "$rc"
+}
+
+# O uninstall de alguns componentes os tira da seleção; o de todos a apaga.
+claude_uninstall_selection() {
+  if (( CLAUDE_EXPLICIT && ! CLAUDE_ALL )); then
+    claude_selection_remove "${CLAUDE_SELECTED[@]}"
+  else
+    rm -f "$CLAUDE_SELECTION"
+  fi
 }
 
 # --------------------------------------------------------------------- doctor
@@ -937,8 +1112,13 @@ claude_doctor() {
   has jq || { blank; return 1; }
 
   step "COMPONENTES"
-  local id hints=() states=()
-  for id in "${CLAUDE_SELECTED[@]}"; do
+  local id hints=() states=() listed=()
+  mapfile -t listed < <(claude_listed)
+  for id in "${listed[@]}"; do
+    if ! line_in "$id" < <(printf '%s\n' "${CLAUDE_SELECTED[@]}"); then
+      claude_unselected_line "$id"
+      continue
+    fi
     claude_check "$id"
     claude_check_line "$id"
     states+=("$CHECK_STATE")

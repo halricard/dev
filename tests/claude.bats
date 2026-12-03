@@ -288,7 +288,7 @@ JSON
 }
 
 @test "install --yes instala os componentes e registra o que é do dev" {
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   [ "$status" -eq 0 ]
   [[ "$output" == *"RESULTADO"* ]]
   [[ "$output" == *"backup"* ]]
@@ -317,13 +317,13 @@ JSON
 }
 
 @test "segunda execução do install não duplica plugin, MCP, hook nem skill" {
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   [ "$status" -eq 0 ]
   local installs adds npx
   installs="$(calls_count 'plugin install')"
   adds="$(calls_count 'mcp add')"
   npx="$(calls_count '^npx')"
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   [ "$status" -eq 0 ]
   [[ "$output" == *"nada a instalar"* ]]
   [ "$(calls_count 'plugin install')" -eq "$installs" ]
@@ -534,7 +534,7 @@ SH
   mkdir -p "$DEV_HOME/claude"
   exec 8>"$DEV_HOME/claude/lock"
   flock 8
-  run dev_cmd claude install --yes
+  run dev_cmd claude install --yes --all
   exec 8>&-
   [ "$status" -ne 0 ]
   [[ "$output" == *"outra operação do dev claude está em andamento"* ]]
@@ -566,7 +566,7 @@ SH
 }
 
 @test "reset preserva o que o dev instalou: hook do rtk, @RTK.md, skills e MCP" {
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   [ "$status" -eq 0 ]
   foreign_config
   # foreign_config reescreve o settings.json e o CLAUDE.md: devolve o que é do rtk.
@@ -692,7 +692,7 @@ SH
 # ----------------------------------------------------------------- uninstall
 
 @test "uninstall seletivo tira só o componente e não apaga o rtk que já existia" {
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   [ "$status" -eq 0 ]
   run dev_cmd claude uninstall --component caveman,rtk --yes
   [ "$status" -eq 0 ]
@@ -706,7 +706,7 @@ SH
 }
 
 @test "uninstall remove plugins, MCP e subagentes do dev" {
-  run dev_cmd claude install --yes --no-reset
+  run dev_cmd claude install --yes --no-reset --all
   run dev_cmd claude uninstall --yes
   [ "$status" -eq 0 ]
   grep -q 'plugin uninstall dev@dev' "$CALLS"
@@ -1438,18 +1438,18 @@ iso_git() {
   versions_setup
   iso_git
   run dev_iso claude install --yes --no-reset --component impeccable
-  npm_publish impeccable 4.13.0
-  run dev_iso claude upgrade --yes impeccable@4.13.0
+  npm_publish impeccable 88.0.0
+  run dev_iso claude upgrade --yes impeccable@88.0.0
   [ "$status" -eq 0 ]
-  pinned_line IMPECCABLE_VERSION | grep -q '^IMPECCABLE_VERSION="4.13.0"'
-  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
-  grep -q 'npx .*impeccable@4.13.0 install' "$CALLS"
-  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION} → 4.13.0"* ]]
-  [[ "$output" == *'+IMPECCABLE_VERSION="4.13.0"'* ]]
-  [[ "$output" == *'commit -m "chore(claude): impeccable 4.13.0" versions.sh'* ]]
+  pinned_line IMPECCABLE_VERSION | grep -q '^IMPECCABLE_VERSION="88.0.0"'
+  grep -qx 'version: 88.0.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  grep -q 'npx .*impeccable@88.0.0 install' "$CALLS"
+  [[ "$output" == *"impeccable   ${IMPECCABLE_VERSION} → 88.0.0"* ]]
+  [[ "$output" == *'+IMPECCABLE_VERSION="88.0.0"'* ]]
+  [[ "$output" == *'commit -m "chore(claude): impeccable 88.0.0" versions.sh'* ]]
   [[ "$output" == *"reinicie o Claude Code"* ]]
   [ "$(git -C "$ISO_ROOT" rev-list --count HEAD)" -eq 1 ]
-  grep -q '^version=4.13.0' "$DEV_HOME/claude/state/impeccable"
+  grep -q '^version=88.0.0' "$DEV_HOME/claude/state/impeccable"
 }
 
 @test "upgrade do rtk grava também os sha256 das duas arquiteturas" {
@@ -1467,12 +1467,12 @@ iso_git() {
 @test "upgrade sem argumentos leva os instalados à última e pula os outros" {
   versions_setup
   run dev_iso claude install --yes --no-reset --component impeccable,caveman
-  npm_publish impeccable 4.13.0
+  npm_publish impeccable 88.0.0
   gh_release JuliusBrussee/caveman v5.2.0
   npm_publish @playwright/mcp 0.0.99
   run dev_iso claude upgrade --yes
   [ "$status" -eq 0 ]
-  pinned_line IMPECCABLE_VERSION | grep -q '"4.13.0"'
+  pinned_line IMPECCABLE_VERSION | grep -q '"88.0.0"'
   pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
   grep -q 'JuliusBrussee/caveman@v5.2.0' "$CALLS"
   [ "$(pinned_line PLAYWRIGHT_MCP_VERSION)" == "$(grep '^PLAYWRIGHT_MCP_VERSION=' "$ROOT/versions.sh")" ]
@@ -1482,10 +1482,10 @@ iso_git() {
 
 @test "upgrade de um componente que o dev não instalou grava e instala" {
   versions_setup
-  npm_publish impeccable 4.13.0
+  npm_publish impeccable 88.0.0
   run dev_iso claude upgrade --yes impeccable
   [ "$status" -eq 0 ]
-  grep -qx 'version: 4.13.0' "$HOME/.claude/skills/impeccable/SKILL.md"
+  grep -qx 'version: 88.0.0' "$HOME/.claude/skills/impeccable/SKILL.md"
   [ -f "$DEV_HOME/claude/state/impeccable" ]
 }
 
@@ -1503,14 +1503,14 @@ iso_git() {
 @test "upgrade que falha devolve só as linhas do componente e segue com os outros" {
   versions_setup
   run dev_iso claude install --yes --no-reset --component impeccable,caveman
-  npm_publish impeccable 4.13.0
+  npm_publish impeccable 88.0.0
   gh_release JuliusBrussee/caveman v5.2.0
   before="$(pinned_line IMPECCABLE_VERSION)"
-  FAKE_NPX_FAIL="impeccable@4.13.0" run dev_iso claude upgrade --yes impeccable caveman
+  FAKE_NPX_FAIL="impeccable@88.0.0" run dev_iso claude upgrade --yes impeccable caveman
   [ "$status" -eq 1 ]
   [ "$(pinned_line IMPECCABLE_VERSION)" == "$before" ]
   pinned_line CAVEMAN_VERSION | grep -q '"v5.2.0"'
-  [[ "$output" == *"a 4.13.0 falhou; o versions.sh voltou para a ${IMPECCABLE_VERSION}"* ]]
+  [[ "$output" == *"a 88.0.0 falhou; o versions.sh voltou para a ${IMPECCABLE_VERSION}"* ]]
   [[ "$output" == *"claude update --component impeccable"* ]]
   [[ "$output" == *"caveman      ${CAVEMAN_VERSION#v} → 5.2.0"* ]]
 }
@@ -1531,11 +1531,11 @@ iso_git() {
 @test "upgrade --plan mostra a troca sem mudar nada" {
   versions_setup
   run dev_iso claude install --yes --no-reset --component impeccable
-  npm_publish impeccable 4.13.0
+  npm_publish impeccable 88.0.0
   before="$(snapshot)"
   run dev_iso claude upgrade --plan impeccable
   [ "$status" -eq 0 ]
-  [[ "$output" == *"${IMPECCABLE_VERSION} → 4.13.0"* ]]
+  [[ "$output" == *"${IMPECCABLE_VERSION} → 88.0.0"* ]]
   [[ "$output" == *"nada foi modificado"* ]]
   cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
   [ "$before" == "$(snapshot)" ]
@@ -1559,9 +1559,9 @@ iso_git() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"a origem não respondeu; fica na ${IMPECCABLE_VERSION}"* ]]
   cmp "$ROOT/versions.sh" "$ISO_ROOT/versions.sh"
-  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable@4.13.0
+  FAKE_WEB_DOWN=registry.npmjs.org run dev_iso claude upgrade --yes impeccable@88.0.0
   [ "$status" -eq 1 ]
-  [[ "$output" == *"não consegui conferir a versão 4.13.0"* ]]
+  [[ "$output" == *"não consegui conferir a versão 88.0.0"* ]]
 }
 
 @test "a ajuda mostra upgrade e outdated e separa do update" {
@@ -1574,4 +1574,93 @@ iso_git() {
   [[ "$output" == *"update | upgrade | outdated"* ]]
   run dev_cmd help
   [[ "$output" == *"claude upgrade"* && "$output" == *"claude outdated"* ]]
+}
+
+# ------------------------------------------------------------------ seleção
+
+selection() { cat "$DEV_HOME/claude/selection"; }
+
+@test "sem seleção gravada, o install instala só os obrigatórios e grava a seleção" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  for id in dev playwright gh; do grep -qx "$id" "$DEV_HOME/claude/selection"; done
+  [ "$(selection | wc -l)" -eq 3 ]
+  [ -f "$DEV_HOME/claude/state/dev" ]
+  [ ! -f "$DEV_HOME/claude/state/impeccable" ]
+  [ ! -f "$DEV_HOME/claude/state/caveman" ]
+}
+
+@test "instalação de antes da seleção migra com os opcionais que o dev já instalou" {
+  run dev_cmd claude install --yes --no-reset --all
+  rm -f "$DEV_HOME/claude/selection" "$DEV_HOME/claude/state/caveman"
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  selection | grep -qx impeccable
+  selection | grep -qx rtk
+  ! selection | grep -qx caveman
+}
+
+@test "install --all seleciona todos; --component acrescenta e o uninstall tira da seleção" {
+  run dev_cmd claude install --yes --no-reset --component caveman
+  [ "$status" -eq 0 ]
+  [ "$(selection | tr '\n' ' ')" == "dev caveman playwright gh " ]
+  run dev_cmd claude install --yes --no-reset --component impeccable
+  selection | grep -qx caveman
+  selection | grep -qx impeccable
+  run dev_cmd claude uninstall --yes --component caveman
+  [ "$status" -eq 0 ]
+  ! selection | grep -qx caveman
+  selection | grep -qx impeccable
+  run dev_cmd claude uninstall --yes --component dev
+  selection | grep -qx dev
+  run dev_cmd claude install --yes --no-reset --all
+  [ "$(selection | wc -l)" -eq "$(printf '%s\n' dev impeccable rtk caveman context7 playwright gh | wc -l)" ]
+  run dev_cmd claude uninstall --yes
+  [ ! -f "$DEV_HOME/claude/selection" ]
+}
+
+@test "install --plan não grava a seleção" {
+  run dev_cmd claude install --plan --all
+  [ "$status" -eq 0 ]
+  [ ! -f "$DEV_HOME/claude/selection" ]
+}
+
+@test "choose_many troca as marcas pelos números e confirma com Enter" {
+  run script -qec "bash -c 'source \"$ROOT/lib/common.sh\"; choose_many pergunta b a b c > \"$BATS_TEST_TMPDIR/out\"'" /dev/null <<< $'1 2\n3\n\n'
+  [ "$status" -eq 0 ]
+  [ "$(tr '\n' ' ' < "$BATS_TEST_TMPDIR/out")" == "a c " ]
+  run bash -c "source '$ROOT/lib/common.sh'; choose_many pergunta '' a b" </dev/null
+  [ "$status" -ne 0 ]
+}
+
+@test "install num terminal mostra os obrigatórios e o menu dos opcionais e instala só o marcado" {
+  run dev_tty '2\n\ns\n' claude install --no-reset
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"obrigatórios: dev playwright gh"* ]]
+  [[ "$output" == *"[ ] impeccable"* ]]
+  [[ "$output" == *"[x] rtk"* ]]
+  selection | grep -qx rtk
+  [ -f "$DEV_HOME/claude/state/rtk" ]
+  [ ! -f "$DEV_HOME/claude/state/impeccable" ]
+}
+
+@test "opcional desmarcado no menu sai no install" {
+  run dev_cmd claude install --yes --no-reset --component rtk
+  [ -f "$DEV_HOME/claude/state/rtk" ]
+  run dev_tty '2\n\ns\n' claude install --no-reset
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"rtk: desmarcado"* ]]
+  [ ! -f "$DEV_HOME/claude/state/rtk" ]
+  ! selection | grep -qx rtk
+}
+
+@test "opcional não selecionado aparece no status e no doctor sem pedir install" {
+  run dev_cmd claude install --yes --no-reset
+  [ "$status" -eq 0 ]
+  run dev_cmd claude status
+  [[ "$output" == *"caveman      não selecionado"* ]]
+  [[ "$output" != *"rode: "* ]]
+  run dev_cmd claude doctor
+  [[ "$output" == *"impeccable   não selecionado"* ]]
+  [[ "$output" != *"rode: "* ]]
 }
