@@ -12,7 +12,7 @@ setup() {
   export DEV_HOME="$BATS_TEST_TMPDIR/sandbox"
   export DEV_CACHE="$BATS_TEST_TMPDIR/cache"
   export NO_COLOR=1
-  unset DEV_YES CLAUDE_CONFIG_DIR FAKE_NPX_FAIL FAKE_GH_AUTH
+  unset DEV_YES CLAUDE_CONFIG_DIR FAKE_NPX_FAIL FAKE_GH_AUTH FAKE_AZ_AUTH AZURE_DEVOPS_EXT_PAT
   export CALLS="$BATS_TEST_TMPDIR/calls"
   export FAKE_CLAUDE="$BATS_TEST_TMPDIR/fake-claude"
   export FAKE_CAVEMAN_VERSION="${CAVEMAN_VERSION#v}"
@@ -27,6 +27,7 @@ setup() {
   fake_claude
   fake_rtk
   fake_gh
+  fake_az
   fake_node
   fake_browser
   printf '#!/bin/sh\nexit 1\n' > "$STUBS_BIN/pgrep"; chmod +x "$STUBS_BIN/pgrep"
@@ -137,6 +138,25 @@ case "$1" in
 esac
 SH
   chmod +x "$STUBS_BIN/gh"
+}
+
+# az falso: a extensão azure-devops é um arquivo; o login vem de FAKE_AZ_AUTH.
+fake_az() {
+  export FAKE_AZ="$BATS_TEST_TMPDIR/fake-az"
+  mkdir -p "$FAKE_AZ"
+  cat > "$STUBS_BIN/az" <<'SH'
+#!/usr/bin/env bash
+printf 'az %s\n' "$*" >> "$CALLS"
+case "$1 $2" in
+  "version --query") echo "2.94.0" ;;
+  "extension show") [[ -f "$FAKE_AZ/ext" ]] && echo "1.0.12" || exit 1 ;;
+  "extension add") touch "$FAKE_AZ/ext" ;;
+  "extension update") ;;
+  "extension remove") rm -f "$FAKE_AZ/ext" ;;
+  "account show") exit "${FAKE_AZ_AUTH:-1}" ;;
+esac
+SH
+  chmod +x "$STUBS_BIN/az"
 }
 
 # Node do dev falso, com npx e npm que imitam os instaladores.
@@ -1630,7 +1650,7 @@ selection() { cat "$DEV_HOME/claude/selection"; }
   run dev_cmd claude uninstall --yes --component dev
   selection | grep -qx dev
   run dev_cmd claude install --yes --no-reset --all
-  [ "$(selection | wc -l)" -eq "$(printf '%s\n' dev impeccable rtk caveman context7 playwright gh | wc -l)" ]
+  [ "$(selection | wc -l)" -eq "$(printf '%s\n' dev impeccable rtk caveman context7 playwright gh az | wc -l)" ]
   run dev_cmd claude uninstall --yes
   [ ! -f "$DEV_HOME/claude/selection" ]
 }
@@ -1679,4 +1699,43 @@ selection() { cat "$DEV_HOME/claude/selection"; }
   run dev_cmd claude doctor
   [[ "$output" == *"impeccable   não selecionado"* ]]
   [[ "$output" != *"rode: "* ]]
+}
+
+# ----------------------------------------------------------------------- az
+
+@test "az sem a extensão falta; com ela e sem login pede o login com device code" {
+  run dev_cmd claude status --component az
+  [[ "$output" == *"az 2.94.0, sem a extensão azure-devops"* ]]
+  [[ "$output" == *"rode: "* ]]
+  touch "$FAKE_AZ/ext"
+  run dev_cmd claude status --component az
+  [[ "$output" == *"azure-devops 1.0.12, sem login"* ]]
+  [[ "$output" == *"az login --use-device-code --allow-no-subscriptions"* ]]
+  FAKE_AZ_AUTH=0 run dev_cmd claude status --component az
+  [[ "$output" == *"autenticado"* ]]
+  AZURE_DEVOPS_EXT_PAT=x run dev_cmd claude status --component az
+  [[ "$output" == *"autenticado"* ]]
+}
+
+@test "install do az que já existia acrescenta a extensão; o uninstall tira só a extensão" {
+  run dev_cmd claude install --yes --component az
+  [ "$status" -eq 0 ]
+  grep -q 'az extension add --name azure-devops' "$CALLS"
+  grep -qx 'preexisting=1' "$DEV_HOME/claude/state/az"
+  selection | grep -qx az
+  run dev_cmd claude uninstall --yes --component az
+  [ "$status" -eq 0 ]
+  grep -q 'az extension remove --name azure-devops' "$CALLS"
+  [[ "$output" == *"o az que já existia antes do dev fica"* ]]
+  ! grep -q 'apt-get' "$CALLS"
+  [ ! -f "$DEV_HOME/claude/state/az" ]
+}
+
+@test "uninstall não tira a extensão azure-devops que o usuário já tinha" {
+  touch "$FAKE_AZ/ext"
+  run dev_cmd claude install --yes --component az
+  run dev_cmd claude uninstall --yes --component az
+  [ "$status" -eq 0 ]
+  ! grep -q 'az extension remove' "$CALLS"
+  [ -f "$FAKE_AZ/ext" ]
 }

@@ -10,6 +10,7 @@
 #   context7     documentação atualizada (plugin oficial, MCP hospedado, login OAuth)
 #   playwright   servidor MCP fixado, com o Chrome for Testing do dev
 #   gh           GitHub CLI pelo repositório apt oficial; o login é manual
+#   az           Azure CLI pelo apt da Microsoft, com a extensão azure-devops; o login é manual
 #
 # Cada componente fica em lib/claude/<id>.sh e responde às funções
 # claude_<id>_title, _check, _plan, _install, _update e _remove. O _check
@@ -31,12 +32,12 @@ CLAUDE_SETTINGS="$CLAUDE_HOME/settings.json"
 DEV_CLAUDE="$DEV_HOME/claude"
 CLAUDE_LOG="$DEV_CLAUDE/log/claude.log"
 
-CLAUDE_COMPONENTS=(dev impeccable rtk caveman context7 playwright gh)
+CLAUDE_COMPONENTS=(dev impeccable rtk caveman context7 playwright gh az)
 
 # O que todo dev claude instala e o que o usuário marca no install. A seleção
 # fica em ~/.dev/claude/selection, um componente por linha.
 CLAUDE_REQUIRED=(dev playwright gh)
-CLAUDE_OPTIONAL=(impeccable rtk caveman context7)
+CLAUDE_OPTIONAL=(impeccable rtk caveman context7 az)
 CLAUDE_SELECTION="$DEV_CLAUDE/selection"
 
 # Plugins que o dev já instalou e deixou de oferecer: o install os tira, se
@@ -1031,7 +1032,7 @@ claude_uninstall() {
   for id in "${todo[@]}"; do
     info "$("claude_${id}_title")"
   done
-  hint "binários que já existiam antes do dev (rtk, gh) ficam; os backups também"
+  hint "binários que já existiam antes do dev (rtk, gh, az) ficam; os backups também"
   if (( CLAUDE_PLAN )); then
     blank
     info "apenas simulação (--plan); nada foi modificado"
