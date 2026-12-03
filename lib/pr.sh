@@ -420,6 +420,10 @@ pr_ssh_hint() {
   esac
 }
 
+# O SSH recusou a chave: "Permission denied (publickey)." no GitHub,
+# "Permission denied (password,publickey)." no Azure DevOps.
+pr_ssh_denied() { [[ "$1" =~ Permission\ denied\ \([^\)]*publickey ]]; }
+
 # A linha do git que diz a causa de uma falha.
 pr_git_cause() {
   local cause
@@ -436,7 +440,7 @@ pr_push_failed() {
   local cause
   cause="$(pr_git_cause "$1")"
   [[ -n "$cause" ]] && info "git: $cause"
-  if [[ "$cause" == *"Permission denied (publickey"* ]]; then
+  if pr_ssh_denied "$cause"; then
     pr_ssh_diagnose
     pr_ssh_hint
   fi
@@ -554,7 +558,7 @@ pr_doctor_access() {
   local fix="$1" status=0
   pr_access_check || status=$?
   if (( status != 0 && status != 2 )) && (( fix )) \
-     && [[ "$(pr_git_cause "$PR_ACCESS_OUTPUT")" == *"Permission denied (publickey"* ]]; then
+     && pr_ssh_denied "$(pr_git_cause "$PR_ACCESS_OUTPUT")"; then
     pr_ssh_diagnose
     if [[ "$PR_SSH_CAUSE" == noagent || "$PR_SSH_CAUSE" == unloaded ]]; then
       pr_ssh_fix && PR_DOCTOR_FIXED=1
@@ -567,7 +571,7 @@ pr_doctor_access() {
     2) pr_doctor_bad acesso "$PR_REMOTE responde, mas não tem o base $PR_BASE — rode: $DEV pr setup --base <branch>, ou publique o base: git push $PR_REMOTE $PR_BASE" ;;
     *)
       pr_doctor_bad acesso "$PR_REMOTE não responde — git: $(pr_git_cause "$PR_ACCESS_OUTPUT")"
-      if [[ "$(pr_git_cause "$PR_ACCESS_OUTPUT")" == *"Permission denied (publickey"* ]]; then
+      if pr_ssh_denied "$(pr_git_cause "$PR_ACCESS_OUTPUT")"; then
         pr_ssh_diagnose
         pr_ssh_hint
       fi ;;

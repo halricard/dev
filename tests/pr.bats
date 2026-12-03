@@ -332,7 +332,7 @@ denied_remote() {
   cat > "$STUBS_BIN/fake-ssh" <<'SSH'
 #!/usr/bin/env bash
 if ! ssh-add -l >/dev/null 2>&1; then
-  echo "git@ssh.dev.azure.com: Permission denied (publickey)." >&2
+  echo "git@ssh.dev.azure.com: Permission denied (password,publickey)." >&2
   exit 255
 fi
 case "${*: -1}" in
@@ -357,7 +357,7 @@ publish_base() { git -C "$TEST_PROJECT" push -q "$BATS_TEST_TMPDIR/remote-origin
   feature_branch
   SSH_AUTH_SOCK= run open_pr
   [ "$status" -ne 0 ]
-  [[ "$output" == *"git: git@ssh.dev.azure.com: Permission denied (publickey)."* ]]
+  [[ "$output" == *"git: git@ssh.dev.azure.com: Permission denied (password,publickey)."* ]]
   [[ "$output" == *"tem senha e não há agente SSH"* ]]
   [[ "$output" == *'eval "$(ssh-agent)" && ssh-add ~/.ssh/id_test'* ]]
   [[ "$output" == *"nada foi enviado e o PR não foi aberto"* ]]
@@ -506,7 +506,7 @@ auto_azure() {
   run pr setup --provider azure --remote origin --base main --mode draft
   run pr doctor
   [ "$status" -ne 0 ]
-  [[ "$output" == *"acesso   origin não responde — git: git@ssh.dev.azure.com: Permission denied (publickey)."* ]]
+  [[ "$output" == *"acesso   origin não responde — git: git@ssh.dev.azure.com: Permission denied (password,publickey)."* ]]
   [[ "$output" == *"tem senha e não há agente SSH"*"ssh-add ~/.ssh/id_test"* ]]
 }
 
