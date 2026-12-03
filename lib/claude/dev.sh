@@ -17,18 +17,34 @@ CLAUDE_DEV_PLUGIN="dev@dev"
 CLAUDE_DEV_BLOCK_BEGIN="<!-- >>> dev claude -->"
 CLAUDE_DEV_BLOCK_END="<!-- <<< dev claude -->"
 
+# As linhas do Context7, do Impeccable e do Playwright só entram com o
+# componente selecionado: a instrução não aponta para o que não está instalado.
 claude_dev_block() {
+  printf '%s\n' "$CLAUDE_DEV_BLOCK_BEGIN" '## Ferramentas de IA do dev'
   cat <<'MD'
-<!-- >>> dev claude -->
-## Ferramentas de IA do dev
 - Fale com o usuário em português do Brasil: respostas, perguntas, opções de menu e resumos, mesmo quando a skill estiver em inglês.
 - Feature nova ou mudança com várias partes: use a skill `spec` do dev (`/dev:spec`).
-- Documentação de biblioteca ou framework: consulte o Context7 antes de escrever código que dependa da API.
-- Tela, componente ou estilo: use a skill `impeccable`.
-- Depois de mudar a interface, confira no navegador com o Playwright (projetos do dev: `https://<projeto>.localhost`).
-- Em projeto com `dev.conf`, rode PHP, Composer, Node, testes e lint pelo `dev` (skill `dev-environment`).
-<!-- <<< dev claude -->
 MD
+  if claude_block_selected context7; then
+    printf '%s\n' '- Documentação de biblioteca ou framework: consulte o Context7 antes de escrever código que dependa da API.'
+  fi
+  if claude_block_selected impeccable; then
+    printf '%s\n' '- Tela, componente ou estilo: use a skill `impeccable`.'
+  fi
+  if claude_block_selected playwright; then
+    printf '%s\n' '- Depois de mudar a interface, confira no navegador com o Playwright (projetos do dev: `https://<projeto>.localhost`).'
+  fi
+  printf '%s\n' '- Em projeto com `dev.conf`, rode PHP, Composer, Node, testes e lint pelo `dev` (skill `dev-environment`).' \
+    "$CLAUDE_DEV_BLOCK_END"
+}
+
+# A seleção que o install vai gravar, quando há uma; senão, a gravada.
+claude_block_selected() {
+  if (( ${#CLAUDE_PENDING_SELECTION[@]} )); then
+    line_in "$1" < <(printf '%s\n' "${CLAUDE_PENDING_SELECTION[@]}")
+  else
+    claude_selected "$1"
+  fi
 }
 
 claude_dev_language() {
@@ -86,6 +102,14 @@ claude_dev_block_write() {
   fi
   mv "$tmp" "$file" || return 1
   ok "instruções do dev no CLAUDE.md global"
+}
+
+# Depois de mudar a seleção: o bloco do dev instalado segue a seleção nova.
+claude_dev_block_sync() {
+  (( CLAUDE_PLAN )) && return 0
+  claude_recorded dev || return 0
+  claude_dev_block_current && return 0
+  claude_dev_block_write
 }
 
 claude_dev_block_remove() {

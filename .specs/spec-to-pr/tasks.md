@@ -3,7 +3,7 @@
 
 - [x] T1 Menu de marcação `choose_many` em `lib/common.sh` e seleção gravada (`CLAUDE_REQUIRED`, `CLAUDE_OPTIONAL`, `~/.dev/claude/selection`, migração pelo estado, `--all`, `--component` no install e no uninstall) · critérios C2, C4, C5 · depende de: - · gate: `./tools/test.sh tests/claude.bats`
 - [x] T2 Install com o menu dos opcionais; `status`, `doctor` e `update` com "não selecionado" fora do próximo passo · critérios C1, C3 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
-- [ ] T3 Bloco do `CLAUDE.md` gerado pela seleção · critérios C6 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
+- [x] T3 Bloco do `CLAUDE.md` gerado pela seleção · critérios C6 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
 - [ ] T4 Componente `az` (`lib/claude/az.sh`): install, check com extensão e login, update, remove · critérios C7, C8, C9 · depende de: T1 · gate: `./tools/test.sh tests/claude.bats`
 - [ ] T5 Padrão do PR da máquina no install (`~/.dev/config`), `azure` seleciona o `az` · critérios C10, C11 · depende de: T2, T4 · gate: `./tools/test.sh tests/claude.bats`
 - [ ] T6 `lib/pr.sh` e `dev pr setup`: resolução das chaves, detecção pelos remotos, menus, flags, validação · critérios C12, C13, C14, C15, C17 · depende de: - · gate: `./tools/test.sh tests/pr.bats`

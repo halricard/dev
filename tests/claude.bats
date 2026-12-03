@@ -950,12 +950,28 @@ dev_block_count() { grep -c '^<!-- >>> dev claude -->$' "$HOME/.claude/CLAUDE.md
 
 @test "install cria o CLAUDE.md global com o bloco do dev quando ele não existe" {
   [ ! -e "$HOME/.claude/CLAUDE.md" ]
-  run dev_cmd claude install --yes --component dev
+  run dev_cmd claude install --yes --component dev,context7,impeccable
   [ "$status" -eq 0 ]
   [ "$(dev_block_count)" -eq 1 ]
   grep -q 'Context7' "$HOME/.claude/CLAUDE.md"
   grep -q 'impeccable' "$HOME/.claude/CLAUDE.md"
   grep -q 'Playwright' "$HOME/.claude/CLAUDE.md"
+}
+
+@test "o bloco do dev só cita Context7 e Impeccable selecionados e segue a seleção" {
+  run dev_cmd claude install --yes --component dev
+  [ "$status" -eq 0 ]
+  ! grep -q 'Context7' "$HOME/.claude/CLAUDE.md"
+  ! grep -q 'impeccable' "$HOME/.claude/CLAUDE.md"
+  grep -q 'Playwright' "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude install --yes --component context7
+  [ "$status" -eq 0 ]
+  grep -q 'Context7' "$HOME/.claude/CLAUDE.md"
+  [ "$(dev_block_count)" -eq 1 ]
+  run dev_cmd claude uninstall --yes --component context7
+  ! grep -q 'Context7' "$HOME/.claude/CLAUDE.md"
+  run dev_cmd claude status --component dev
+  [[ "$output" != *"sem as instruções atuais"* ]]
 }
 
 @test "o bloco do dev entra no fim do CLAUDE.md global sem tocar no resto e não duplica" {

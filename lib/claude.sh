@@ -58,6 +58,7 @@ CLAUDE_RESET="ask"
 CLAUDE_SELECTED=()
 CLAUDE_EXPLICIT=0
 CLAUDE_ALL=0
+CLAUDE_PENDING_SELECTION=()
 
 # shellcheck source=lib/claude_backup.sh
 source "$DEV_ROOT/lib/claude_backup.sh"
@@ -702,6 +703,7 @@ claude_install() {
   if (( ! CLAUDE_EXPLICIT && ! CLAUDE_YES && ! CLAUDE_PLAN )) && [[ -t 0 ]]; then
     claude_selection_menu
   fi
+  claude_pending_selection
 
   step "CLAUDE CODE $(claude_version)"
   local id todo=() hints=() drop=()
@@ -851,13 +853,26 @@ claude_unselected_line() {
   printf '  %s  %-12s %s\n' "$(claude_mark none)" "$1" "não selecionado · $DEV claude install para marcar"
 }
 
-# O install com --component acrescenta à seleção; sem ele, grava a escolhida.
-claude_install_selection() {
+# A seleção que o install grava: com --component, a atual mais os pedidos; sem
+# ele, a escolhida. O bloco do CLAUDE.md já sai com ela.
+claude_pending_selection() {
+  local current=() id
   if (( CLAUDE_EXPLICIT )); then
-    claude_selection_add "${CLAUDE_SELECTED[@]}"
+    mapfile -t current < <(claude_selection)
+    CLAUDE_PENDING_SELECTION=()
+    for id in "${CLAUDE_COMPONENTS[@]}"; do
+      if line_in "$id" < <(printf '%s\n' "${current[@]}" "${CLAUDE_SELECTED[@]}"); then
+        CLAUDE_PENDING_SELECTION+=("$id")
+      fi
+    done
   else
-    claude_selection_write "${CLAUDE_SELECTED[@]}"
+    CLAUDE_PENDING_SELECTION=("${CLAUDE_SELECTED[@]}")
   fi
+}
+
+claude_install_selection() {
+  claude_selection_write "${CLAUDE_PENDING_SELECTION[@]}"
+  claude_dev_block_sync
 }
 
 # Converte o estado conferido em resultado do relatório.
@@ -1044,6 +1059,7 @@ claude_uninstall() {
 claude_uninstall_selection() {
   if (( CLAUDE_EXPLICIT && ! CLAUDE_ALL )); then
     claude_selection_remove "${CLAUDE_SELECTED[@]}"
+    claude_dev_block_sync
   else
     rm -f "$CLAUDE_SELECTION"
   fi
