@@ -8,7 +8,6 @@
 # O dev nunca aprova o próprio PR nem contorna proteção de branch ou política:
 # no modo auto, se o provedor recusa o merge, o dev para e avisa.
 
-PR_KEYS=(GIT_PROVIDER GIT_REMOTE GIT_BASE PR_MODE)
 PR_PROVIDERS=(github azure)
 PR_MODES=(draft ready auto)
 PR_AZURE_LOGIN="az login --use-device-code --allow-no-subscriptions"
@@ -18,6 +17,7 @@ PR_AZURE_DESCRIPTION_MAX=4000
 cmd_pr() {
   case "${1:-}" in
     setup)          shift; pr_setup "$@" ;;
+    doctor)         shift; pr_doctor "$@" ;;
     help|-h|--help) pr_help ;;
     *)              pr_create "$@" ;;
   esac
@@ -33,6 +33,10 @@ pr_help() {
                                      e grava no dev.conf (detecta pelos remotos do git)
       --provider github|azure  --remote <nome>  --base <branch>  --mode draft|ready|auto
                                      gravam sem perguntar
+    pr doctor                        confere chaves, remoto, ferramenta, login, acesso SSH
+                                     e o base no remoto
+      --fix                          num terminal, conserta: dev pr setup, instala o gh ou
+                                     o az, faz o login, sobe o agente SSH e roda o ssh-add
 
   ${C_BOLD}Modos${C_RESET}
     draft   rascunho; você marca como pronto
@@ -255,12 +259,45 @@ pr_setup_show_remotes() {
 }
 
 pr_setup_check_remote() {
+  local problem
+  problem="$(pr_remote_problem "$1" "$2")" || die "$problem"
+}
+
+# O remoto não existe ou é de outro provedor; nada quando está certo.
+pr_remote_problem() {
   local provider="$1" remote="$2" url remotes=()
   mapfile -t remotes < <(pr_remotes)
-  pr_in_list "$remote" "${remotes[@]}" || die "o remoto '$remote' não existe — confira com: git remote -v"
+  pr_in_list "$remote" "${remotes[@]}" \
+    || { printf "o remoto '%s' não existe — confira com: git remote -v\n" "$remote"; return 1; }
   url="$(pr_remote_url "$remote")"
   [[ "$(pr_provider_of_url "$url")" == "$provider" ]] \
-    || die "o remoto '$remote' ($url) não é do $provider"
+    || { printf "o remoto '%s' (%s) não é do %s\n" "$remote" "$url" "$provider"; return 1; }
+  return 0
+}
+
+# As quatro chaves, do dev.conf ou da máquina, em PR_PROVIDER, PR_REMOTE, PR_BASE
+# e PR_MODE.
+pr_load_keys() {
+  PR_PROVIDER="$(pr_conf GIT_PROVIDER)"
+  PR_REMOTE="$(pr_conf GIT_REMOTE)"
+  PR_BASE="$(pr_conf GIT_BASE)"
+  PR_MODE="$(pr_conf PR_MODE)"
+}
+
+# Chave faltando ou com valor desconhecido, com o comando que resolve.
+pr_keys_problem() {
+  local missing=()
+  [[ -n "$PR_PROVIDER" ]] || missing+=(GIT_PROVIDER)
+  [[ -n "$PR_REMOTE" ]] || missing+=(GIT_REMOTE)
+  [[ -n "$PR_BASE" ]] || missing+=(GIT_BASE)
+  [[ -n "$PR_MODE" ]] || missing+=(PR_MODE)
+  (( ${#missing[@]} == 0 )) \
+    || { printf 'faltam %s no dev.conf e no padrão da máquina — rode: %s pr setup\n' "${missing[*]}" "$DEV"; return 1; }
+  pr_in_list "$PR_PROVIDER" "${PR_PROVIDERS[@]}" \
+    || { printf 'GIT_PROVIDER desconhecido: %s — rode: %s pr setup\n' "$PR_PROVIDER" "$DEV"; return 1; }
+  pr_in_list "$PR_MODE" "${PR_MODES[@]}" \
+    || { printf 'PR_MODE desconhecido: %s — rode: %s pr setup\n' "$PR_MODE" "$DEV"; return 1; }
+  return 0
 }
 
 # Aviso, sem parar, quando a ferramenta do provedor falta ou está sem login.
@@ -274,19 +311,296 @@ pr_tool_hint() {
 # A falta da ferramenta do provedor ou do login, com o comando que resolve;
 # nada quando está pronta.
 pr_tool_problem() {
+  pr_tool_missing "$1" && pr_login_problem "$1"
+}
+
+pr_tool_missing() {
   case "$1" in
     github)
-      has gh || { printf 'falta o gh — instale com: %s claude install --component gh\n' "$DEV"; return 1; }
-      gh auth status </dev/null >/dev/null 2>&1 \
-        || { printf 'o gh está sem login — faça o login no terminal: gh auth login\n'; return 1; } ;;
+      has gh || { printf 'falta o gh — instale com: %s claude install --component gh\n' "$DEV"; return 1; } ;;
     azure)
       has az || { printf 'falta o az — instale com: %s claude install --component az\n' "$DEV"; return 1; }
       az extension show --name azure-devops </dev/null >/dev/null 2>&1 \
-        || { printf 'falta a extensão azure-devops do az — instale com: %s claude install --component az\n' "$DEV"; return 1; }
+        || { printf 'falta a extensão azure-devops do az — instale com: %s claude install --component az\n' "$DEV"; return 1; } ;;
+  esac
+  return 0
+}
+
+pr_login_problem() {
+  case "$1" in
+    github)
+      gh auth status </dev/null >/dev/null 2>&1 \
+        || { printf 'o gh está sem login — faça o login no terminal: gh auth login\n'; return 1; } ;;
+    azure)
       [[ -n "${AZURE_DEVOPS_EXT_PAT:-}" ]] || az account show </dev/null >/dev/null 2>&1 \
         || { printf 'o az está sem login — faça o login no terminal: %s\n' "$PR_AZURE_LOGIN"; return 1; } ;;
   esac
   return 0
+}
+
+pr_tool_name() { case "$1" in github) printf 'gh\n' ;; azure) printf 'az\n' ;; esac; }
+
+# --------------------------------------------------------------------- SSH
+# Agente SSH fixo, que sobrevive ao shell que o subiu: o dev pr doctor --fix o
+# sobe, e o dev pr o usa quando o agente do shell não responde (o shell do
+# Claude Code não herda o agente do terminal).
+PR_SSH_AGENT_SOCK="$HOME/.ssh/agent.sock"
+
+# 0: o agente responde (com ou sem chaves); 2: nenhum agente.
+pr_ssh_agent_state() {
+  local status=0
+  has ssh-add || { printf '2\n'; return 0; }
+  ssh-add -l >/dev/null 2>&1 || status=$?
+  (( status == 1 )) && status=0
+  printf '%s\n' "$status"
+}
+
+pr_ssh_agent_env() {
+  [[ "$(pr_ssh_agent_state)" == 2 && -S "$PR_SSH_AGENT_SOCK" ]] || return 0
+  [[ "$(SSH_AUTH_SOCK="$PR_SSH_AGENT_SOCK" pr_ssh_agent_state)" == 0 ]] || return 0
+  export SSH_AUTH_SOCK="$PR_SSH_AGENT_SOCK"
+}
+
+# O host de um remoto SSH (git@host:caminho ou ssh://git@host[:porta]/caminho).
+pr_ssh_host() {
+  local host=""
+  case "$1" in
+    ssh://*) host="${1#ssh://}"; host="${host%%/*}"; host="${host#*@}"; host="${host%%:*}" ;;
+    *://*)   host="" ;;
+    *:*)     host="${1%%:*}"; host="${host#*@}" ;;
+  esac
+  printf '%s\n' "$host"
+}
+
+# A primeira chave que existe entre as que o ssh usaria para o host.
+pr_ssh_key() {
+  local config="$HOME/.ssh/config" file
+  [[ -n "$1" ]] || return 0
+  [[ -f "$config" ]] || config=/dev/null
+  while read -r file; do
+    file="${file/#\~/$HOME}"
+    [[ -f "$file" ]] && { printf '%s\n' "$file"; return 0; }
+  done < <(ssh -G -F "$config" "$1" 2>/dev/null | awk '$1 == "identityfile" { print $2 }')
+  return 0
+}
+
+# A chave está no agente: a impressão digital dela aparece no ssh-add -l.
+pr_ssh_key_loaded() {
+  local source="$1" fingerprint
+  [[ -f "$1.pub" ]] && source="$1.pub"
+  fingerprint="$(ssh-keygen -l -f "$source" 2>/dev/null | awk '{ print $2 }')" || true
+  [[ -n "$fingerprint" ]] && ssh-add -l 2>/dev/null | grep -qF "$fingerprint"
+}
+
+# Por que o SSH recusou a chave do remoto: PR_SSH_HOST, PR_SSH_KEY e
+# PR_SSH_CAUSE (nokey, noagent, unloaded ou unregistered).
+pr_ssh_diagnose() {
+  PR_SSH_HOST="$(pr_ssh_host "$(pr_remote_url "$PR_REMOTE")")"
+  PR_SSH_KEY="$(pr_ssh_key "$PR_SSH_HOST")"
+  if [[ -z "$PR_SSH_KEY" ]]; then
+    PR_SSH_CAUSE=nokey
+  elif ssh-keygen -y -P "" -f "$PR_SSH_KEY" >/dev/null 2>&1; then
+    PR_SSH_CAUSE=unregistered
+  elif [[ "$(pr_ssh_agent_state)" == 2 ]]; then
+    PR_SSH_CAUSE=noagent
+  elif pr_ssh_key_loaded "$PR_SSH_KEY"; then
+    PR_SSH_CAUSE=unregistered
+  else
+    PR_SSH_CAUSE=unloaded
+  fi
+}
+
+pr_ssh_hint() {
+  local shown="${PR_SSH_KEY/#"$HOME"/\~}"
+  case "$PR_SSH_CAUSE" in
+    nokey)        hint "nenhuma chave SSH para $PR_SSH_HOST — crie uma (ssh-keygen) e cadastre a pública no $PR_PROVIDER" ;;
+    unregistered) hint "o $PR_SSH_HOST recusou a chave $shown — confira se $shown.pub está cadastrada no $PR_PROVIDER" ;;
+    unloaded)     hint "a chave $shown tem senha e não está no agente SSH — carregue no terminal: ssh-add $shown" ;;
+    noagent)      hint "a chave $shown tem senha e não há agente SSH neste shell — suba um e carregue a chave no terminal: eval \"\$(ssh-agent)\" && ssh-add $shown" ;;
+  esac
+}
+
+# A linha do git que diz a causa de uma falha.
+pr_git_cause() {
+  local cause
+  cause="$(printf '%s\n' "$1" | grep -m1 -E 'Permission denied|rejected|error:|fatal:' || true)"
+  [[ -n "$cause" ]] || cause="$(printf '%s\n' "$1" | grep -m1 -v '^[[:space:]]*$' || true)"
+  printf '%s\n' "$cause"
+}
+
+# -------------------------------------------------------------------- push
+# O push falhou: mostra a linha do git que diz a causa e, quando o SSH recusou a
+# chave, o que resolve. Uma chave com senha só funciona carregada num agente
+# SSH: o dev pr roda sem terminal e o ssh não tem como pedir a senha.
+pr_push_failed() {
+  local cause
+  cause="$(pr_git_cause "$1")"
+  [[ -n "$cause" ]] && info "git: $cause"
+  if [[ "$cause" == *"Permission denied (publickey"* ]]; then
+    pr_ssh_diagnose
+    pr_ssh_hint
+  fi
+  hint "para conferir e consertar o que o PR precisa: $DEV pr doctor --fix"
+  die "o push de $PR_BRANCH para $PR_REMOTE falhou; nada foi enviado e o PR não foi aberto"
+}
+
+# ------------------------------------------------------------------- doctor
+pr_doctor() {
+  local fix=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --fix) fix=1 ;;
+      *) die "opção desconhecida: $1 — veja: $DEV pr --help" ;;
+    esac
+    shift
+  done
+
+  require_project
+  pr_git rev-parse --git-dir >/dev/null 2>&1 || die "o projeto não é um repositório git: $PROJECT_DIR"
+  pr_ssh_agent_env
+
+  if (( fix )) && [[ ! -t 0 ]]; then
+    warn "o --fix precisa de um terminal (senha, login, sudo): só confiro, sem mudar nada"
+    hint "rode no terminal: $DEV pr doctor --fix (no Claude Code: ! $DEV pr doctor --fix)"
+    fix=0
+  fi
+
+  step "PULL REQUESTS DE $PROJECT_NAME"
+  pr_doctor_pass "$fix"
+  if (( PR_DOCTOR_FIXED )); then
+    step "CONFERÊNCIA DEPOIS DO --fix"
+    pr_doctor_pass 0
+  fi
+  blank
+  if (( PR_DOCTOR_PROBLEMS )); then
+    (( fix )) || hint "para consertar: $DEV pr doctor --fix"
+    exit 1
+  fi
+  ok "pronto para o dev pr"
+  blank
+}
+
+pr_doctor_ok() { ok "$(printf '%-8s %s' "$1" "$2")"; }
+
+pr_doctor_bad() {
+  warn "$(printf '%-8s %s' "$1" "$2")"
+  PR_DOCTOR_PROBLEMS=$(( PR_DOCTOR_PROBLEMS + 1 ))
+}
+
+# Uma rodada de conferência; com fix=1, conserta cada item antes de seguir,
+# porque os seguintes dependem dele.
+pr_doctor_pass() {
+  local fix="$1" problem tool
+  PR_DOCTOR_PROBLEMS=0
+  PR_DOCTOR_FIXED=0
+
+  pr_load_keys
+  if ! problem="$(pr_keys_problem)" && (( fix )); then
+    pr_doctor_fix "$DEV pr setup" pr_setup
+    pr_load_keys
+  fi
+  if ! problem="$(pr_keys_problem)"; then
+    pr_doctor_bad chaves "$problem"
+    return 0
+  fi
+  pr_doctor_ok chaves "$PR_PROVIDER · remoto $PR_REMOTE · base $PR_BASE · modo $PR_MODE"
+
+  if ! problem="$(pr_remote_problem "$PR_PROVIDER" "$PR_REMOTE")" && (( fix )); then
+    pr_doctor_fix "$DEV pr setup" pr_setup
+    pr_load_keys
+  fi
+  if ! problem="$(pr_remote_problem "$PR_PROVIDER" "$PR_REMOTE")"; then
+    pr_doctor_bad remoto "$problem — rode: $DEV pr setup"
+    return 0
+  fi
+  pr_doctor_ok remoto "$PR_REMOTE $(pr_remote_url "$PR_REMOTE")"
+
+  tool="$(pr_tool_name "$PR_PROVIDER")"
+  if ! problem="$(pr_tool_missing "$PR_PROVIDER")" && (( fix )); then
+    pr_doctor_fix "$DEV claude install --component $tool" "$DEV_ROOT/dev" claude install --component "$tool"
+  fi
+  if problem="$(pr_tool_missing "$PR_PROVIDER")"; then
+    pr_doctor_ok "$tool" "instalado"
+    if ! problem="$(pr_login_problem "$PR_PROVIDER")" && (( fix )); then
+      if [[ "$PR_PROVIDER" == github ]]; then
+        pr_doctor_fix "gh auth login" gh auth login
+      else
+        pr_doctor_fix "$PR_AZURE_LOGIN" az login --use-device-code --allow-no-subscriptions
+      fi
+    fi
+    if problem="$(pr_login_problem "$PR_PROVIDER")"; then
+      pr_doctor_ok login "autenticado"
+    else
+      pr_doctor_bad login "$problem"
+    fi
+  else
+    pr_doctor_bad "$tool" "$problem"
+  fi
+
+  pr_doctor_access "$fix"
+}
+
+# Acesso ao remoto e base, sem pedir senha nem usuário: o ls-remote sai com 2
+# quando o remoto responde mas o base não existe.
+pr_access_check() {
+  local ssh_command status=0
+  ssh_command="${GIT_SSH_COMMAND:-$(pr_git config --get core.sshCommand || printf 'ssh')}"
+  PR_ACCESS_OUTPUT="$(GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$ssh_command -o BatchMode=yes" \
+    git -C "$PROJECT_DIR" ls-remote --exit-code --heads "$PR_REMOTE" "$PR_BASE" </dev/null 2>&1)" || status=$?
+  return "$status"
+}
+
+pr_doctor_access() {
+  local fix="$1" status=0
+  pr_access_check || status=$?
+  if (( status != 0 && status != 2 )) && (( fix )) \
+     && [[ "$(pr_git_cause "$PR_ACCESS_OUTPUT")" == *"Permission denied (publickey"* ]]; then
+    pr_ssh_diagnose
+    if [[ "$PR_SSH_CAUSE" == noagent || "$PR_SSH_CAUSE" == unloaded ]]; then
+      pr_ssh_fix && PR_DOCTOR_FIXED=1
+      status=0
+      pr_access_check || status=$?
+    fi
+  fi
+  case "$status" in
+    0) pr_doctor_ok acesso "$PR_REMOTE responde; o base $PR_BASE existe" ;;
+    2) pr_doctor_bad acesso "$PR_REMOTE responde, mas não tem o base $PR_BASE — rode: $DEV pr setup --base <branch>, ou publique o base: git push $PR_REMOTE $PR_BASE" ;;
+    *)
+      pr_doctor_bad acesso "$PR_REMOTE não responde — git: $(pr_git_cause "$PR_ACCESS_OUTPUT")"
+      if [[ "$(pr_git_cause "$PR_ACCESS_OUTPUT")" == *"Permission denied (publickey"* ]]; then
+        pr_ssh_diagnose
+        pr_ssh_hint
+      fi ;;
+  esac
+}
+
+# Sobe o agente em ~/.ssh/agent.sock, se nenhum responde, e carrega a chave do
+# host; o ssh-add pede a senha no terminal.
+pr_ssh_fix() {
+  local shown="${PR_SSH_KEY/#"$HOME"/\~}" shell_sock="${SSH_AUTH_SOCK:-}"
+  if [[ "$PR_SSH_CAUSE" == noagent ]]; then
+    mkdir -p "$(dirname "$PR_SSH_AGENT_SOCK")"
+    rm -f "$PR_SSH_AGENT_SOCK"
+    eval "$(ssh-agent -s -a "$PR_SSH_AGENT_SOCK")" >/dev/null || { warn "não consegui subir o agente SSH"; return 1; }
+    ok "agente SSH em ${PR_SSH_AGENT_SOCK/#"$HOME"/\~}"
+  fi
+  info "ssh-add $shown"
+  ssh-add "$PR_SSH_KEY" || { warn "a chave $shown não foi carregada"; return 1; }
+  if [[ "$shell_sock" != "$PR_SSH_AGENT_SOCK" && "$SSH_AUTH_SOCK" == "$PR_SSH_AGENT_SOCK" ]]; then
+    hint "o dev pr acha esse agente sozinho; para o git do seu terminal: export SSH_AUTH_SOCK=${PR_SSH_AGENT_SOCK/#"$HOME"/\~} (no ~/.bashrc, vale para todo shell)"
+  fi
+}
+
+# Roda um conserto no terminal, com o comando na tela.
+pr_doctor_fix() {
+  local shown="$1"
+  shift
+  info "conserto: $shown"
+  if ( "$@" ); then
+    PR_DOCTOR_FIXED=1
+  else
+    warn "o conserto não terminou: $shown"
+  fi
 }
 
 # ------------------------------------------------------------------- create
@@ -308,26 +622,17 @@ pr_create() {
   [[ -n "$body_file" && -f "$body_file" ]] || die "falta o arquivo do corpo: --body-file <arquivo>"
   pr_git rev-parse --git-dir >/dev/null 2>&1 || die "o projeto não é um repositório git: $PROJECT_DIR"
 
-  local key missing=()
-  PR_PROVIDER="$(pr_conf GIT_PROVIDER)"
-  PR_REMOTE="$(pr_conf GIT_REMOTE)"
-  PR_BASE="$(pr_conf GIT_BASE)"
-  PR_MODE="$(pr_conf PR_MODE)"
-  for key in "${PR_KEYS[@]}"; do
-    case "$key" in
-      GIT_PROVIDER) [[ -n "$PR_PROVIDER" ]] || missing+=("$key") ;;
-      GIT_REMOTE)   [[ -n "$PR_REMOTE" ]] || missing+=("$key") ;;
-      GIT_BASE)     [[ -n "$PR_BASE" ]] || missing+=("$key") ;;
-      PR_MODE)      [[ -n "$PR_MODE" ]] || missing+=("$key") ;;
-    esac
-  done
-  (( ${#missing[@]} == 0 )) || die "faltam ${missing[*]} no dev.conf e no padrão da máquina — rode: $DEV pr setup"
-  pr_in_list "$PR_PROVIDER" "${PR_PROVIDERS[@]}" || die "GIT_PROVIDER desconhecido: $PR_PROVIDER — rode: $DEV pr setup"
-  pr_in_list "$PR_MODE" "${PR_MODES[@]}" || die "PR_MODE desconhecido: $PR_MODE — rode: $DEV pr setup"
-  pr_setup_check_remote "$PR_PROVIDER" "$PR_REMOTE"
-
   local problem
-  problem="$(pr_tool_problem "$PR_PROVIDER")" || die "$problem"
+  pr_load_keys
+  problem="$(pr_keys_problem)" || die "$problem"
+  pr_setup_check_remote "$PR_PROVIDER" "$PR_REMOTE"
+  pr_ssh_agent_env
+
+  if ! problem="$(pr_tool_problem "$PR_PROVIDER")"; then
+    bad "$problem"
+    hint "para conferir e consertar o que o PR precisa: $DEV pr doctor --fix"
+    exit 1
+  fi
 
   PR_BRANCH="$(pr_git branch --show-current)"
   [[ -n "$PR_BRANCH" ]] || die "o HEAD não está num branch — mude para o branch da feature"
@@ -337,8 +642,9 @@ pr_create() {
   "pr_${PR_PROVIDER}_target"
 
   step "PULL REQUEST $PR_BRANCH → $PR_BASE ($PR_PROVIDER, $PR_MODE)"
-  pr_git push -u "$PR_REMOTE" "$PR_BRANCH" </dev/null >/dev/null 2>&1 \
-    || die "o push para $PR_REMOTE falhou — rode: git push -u $PR_REMOTE $PR_BRANCH"
+  local push_output
+  push_output="$(pr_git push -u "$PR_REMOTE" "$PR_BRANCH" </dev/null 2>&1)" \
+    || pr_push_failed "$push_output"
   ok "push de $PR_BRANCH para $PR_REMOTE"
 
   local url

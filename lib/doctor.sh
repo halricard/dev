@@ -75,24 +75,6 @@ build_tools_line() {
   fi
 }
 
-# Num projeto com provedor de PR (dev.conf ou padrão da máquina), a ferramenta
-# dele precisa estar instalada e com login antes do dev pr.
-doctor_pr() {
-  load_project || return 0
-  # shellcheck source=lib/pr.sh
-  source "$DEV_ROOT/lib/pr.sh"
-  local provider problem
-  provider="$(pr_conf GIT_PROVIDER)"
-  [[ -n "$provider" ]] || return 0
-  step "PULL REQUESTS"
-  if problem="$(pr_tool_problem "$provider")"; then
-    ok "$(printf '%-10s %s' "$provider" "pronto para o dev pr")"
-    return 0
-  fi
-  warn "$(printf '%-10s %s' "$provider" "$problem")"
-  return 1
-}
-
 cmd_doctor() {
   source "$DEV_ROOT/lib/config.sh"
   source "$DEV_ROOT/lib/services.sh"
@@ -203,8 +185,6 @@ cmd_doctor() {
     warn "certificado de site ausente"; hint "$DEV install"
     problems=$(( problems + 1 ))
   fi
-
-  doctor_pr || problems=$(( problems + 1 ))
 
   # O diagnóstico do Claude Code é à parte: consulta o claude e não o ambiente.
   if has claude; then

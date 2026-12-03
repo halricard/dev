@@ -1,5 +1,5 @@
 # Fluxo amarrado do /dev:spec até o pull request
-**Tamanho**: complexa · **Status**: concluída (2026-12-03) · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
+**Tamanho**: complexa · **Status**: em execução (C35–C42, aprovados em 2026-12-03 - "Aprovar") · concluída (2026-12-03, C1–C34) · aprovada (2026-12-03) - "aprovo. mas preciso documentar o login no az para que você ajuste o USERGUIDE e as mensagens do install e comandos de configuração do pr, caso precise."
 
 ## Objetivo
 Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprovações em menu, de medir até o pull request: medir, perguntar, spec, tarefas, gate e commits, review por um subagente de sessão limpa e PR no GitHub (`gh`) ou no Azure DevOps (`az`), em rascunho, pronto para revisão ou com merge automático. O `dev claude install` passa a deixar o usuário escolher os componentes opcionais e o padrão do PR da máquina; o `dev pr setup` grava o do projeto.
@@ -27,6 +27,14 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - C14: SE o remoto escolhido não existir ou não for do provedor escolhido, ENTÃO `dev pr setup` DEVE parar com erro, sem gravar.
 - C15: SE não houver `dev.conf`, ENTÃO `dev pr` e `dev pr setup` DEVEM parar com a mensagem de projeto ausente.
 - C34: QUANDO `dev pr setup` gravar `azure` e o `az` estiver instalado sem estar selecionado, O SISTEMA DEVE marcá-lo na seleção do `dev claude`, registrado como um `az` que já existia; SE o `az` não estiver instalado, ENTÃO não marca e só avisa como instalar.
+- C35: QUANDO `dev pr doctor` rodar num projeto, O SISTEMA DEVE mostrar uma linha por item (chaves do `dev.conf` ou da máquina; remoto existente e do provedor; ferramenta e extensão; login; acesso ao remoto por `git ls-remote` sem pedir senha, com `BatchMode=yes`; base existente no remoto), cada problema com o comando que resolve, e sair com erro se houver problema.
+- C36: SE o SSH recusar a chave, ENTÃO `dev pr doctor` e `dev pr` DEVEM dizer a chave do host (pelo `~/.ssh/config`) e a causa: com senha e sem agente; com senha e fora do agente; sem senha (ou já no agente), com a pública não cadastrada no provedor.
+- C37: QUANDO `dev pr doctor --fix` rodar num terminal, O SISTEMA DEVE consertar, nessa ordem, as chaves faltando (`dev pr setup`), a ferramenta faltando (`dev claude install --component gh|az`), o login (`gh auth login` ou `az login --use-device-code --allow-no-subscriptions`) e o agente e a chave SSH (sobe o agente em `~/.ssh/agent.sock` se nenhum responder e roda o `ssh-add` da chave do host), e conferir tudo de novo no fim.
+- C38: SE `dev pr doctor --fix` rodar sem terminal, ENTÃO O SISTEMA DEVE só conferir, sem mudar nada, e indicar o terminal (no Claude Code, `! dev pr doctor --fix`).
+- C39: QUANDO o agente SSH do shell não responder e o de `~/.ssh/agent.sock` responder, `dev pr` e `dev pr doctor` DEVEM usar o de `~/.ssh/agent.sock`.
+- C40: QUANDO o push do `dev pr` falhar, O SISTEMA DEVE mostrar a linha do git com a causa e, se for chave SSH recusada, a dica do C36.
+- C41: QUANDO `dev pr` parar por ferramenta, login ou push, O SISTEMA DEVE indicar `dev pr doctor --fix`.
+- C42: O `dev doctor` NÃO DEVE conferir pull requests (substitui o C24): cada doctor fica no seu contexto (`dev doctor`, `dev claude doctor`, `dev pr doctor`).
 
 ### dev pr
 - C16: QUANDO o usuário rodar `dev pr --title <t> --body-file <f>` num branch que não é o base, O SISTEMA DEVE fazer push do branch para `GIT_REMOTE` e abrir o PR para `GIT_BASE` no provedor, como rascunho em `draft` e pronto em `ready`, e imprimir a URL.
@@ -39,7 +47,7 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - C23: SE o corpo passar do limite de descrição do Azure DevOps, ENTÃO O SISTEMA DEVE cortá-lo no limite, com aviso.
 
 ### dev doctor
-- C24: QUANDO `dev doctor` rodar num projeto com `GIT_PROVIDER`, O SISTEMA DEVE avisar se a ferramenta do provedor (`gh` ou `az` com a extensão) falta ou está sem login, com o comando que resolve.
+- C24 (substituído pelo C42): QUANDO `dev doctor` rodar num projeto com `GIT_PROVIDER`, O SISTEMA DEVE avisar se a ferramenta do provedor (`gh` ou `az` com a extensão) falta ou está sem login, com o comando que resolve.
 
 ### Skill e revisor
 - C25: QUANDO a spec ou as tarefas estiverem prontas para aprovação, a skill DEVE perguntar por menu (Aprovar / Ajustar); Aprovar grava o status e segue sem outra parada.
@@ -61,6 +69,8 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 - Revisores, work items do Azure e labels no PR.
 - Review e PR fora de projeto com `dev.conf`.
 - Perguntas do PR no `dev init` e no `dev new`.
+- `--fix` no `dev doctor` e no `dev claude doctor`.
+- Credencial HTTPS do git (PAT) no `dev pr doctor`.
 
 ## Suposições e decisões
 | Item | Escolha | Motivo | Origem |
@@ -98,7 +108,11 @@ Um pedido no `/dev:spec` vai, sem intervenção além das perguntas e das aprova
 | Permissões | `allowed-tools` no frontmatter da skill, com cada regra de `git` também na forma `rtk git` | O hook do RTK reescreve `git …` para `rtk git …` sem decidir a permissão (conferido com `rtk hook claude`); o `dev` ele não reescreve | usuário |
 | URL do PR | Mostrada, não gravada no `spec.md` | Gravar depois do PR suja a árvore (no `auto`, já no base); retomar é rodar o `dev pr` de novo, que reaproveita o PR aberto | suposição |
 | Corpo do PR | Arquivo fora do projeto (`mktemp`) | O `dev pr` recusa árvore com mudança sem commit | suposição |
-| `dev doctor` do projeto | Avisa ferramenta do provedor ausente ou sem login | A falha aparece antes do PR | usuário |
+| `dev doctor` do projeto | Sem seção de PR (substitui a decisão anterior) | Cada doctor no seu contexto: "ou o dev doctor varre tudo ou fica tudo separado" | usuário |
+| `dev pr doctor` | Confere chaves, remoto, ferramenta, login, acesso e base; `--fix` conserta chaves, ferramenta, login e agente/chave SSH | Pedido de um conserto pelo dev depois do push recusado por chave com senha sem agente | usuário |
+| `--fix` sem terminal | Só confere e indica `! dev pr doctor --fix` | Senha, login e sudo precisam do usuário | usuário |
+| Agente em `~/.ssh/agent.sock` | O `dev pr` usa esse agente quando o do shell não responde | O shell do Claude Code não herda o agente do terminal | suposição |
+| `~/.bashrc` | O dev não mexe; só indica o `export SSH_AUTH_SOCK` | O shell é do usuário | suposição |
 | Login do Azure DevOps | `az login --use-device-code --allow-no-subscriptions`: código no navegador do Windows; contas só com acesso ao tenant, sem assinatura | Formato que funcionou na máquina do usuário, no WSL | usuário |
 | Padrões do `az devops configure` | Opcionais; o `dev pr` passa organização, projeto e repositório tirados do remoto | Funciona com mais de uma organização | suposição |
 | Exemplos na documentação | Nomes genéricos (`<organização>`, `<projeto>`), nunca os da organização do usuário | Repositório público | suposição |
