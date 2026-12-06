@@ -1,0 +1,3020 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agentic Studio — Protótipo UI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+    /* Hero SVG Flow Animations */
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -36; }
+    }
+    @keyframes dashFlowSlow {
+      to { stroke-dashoffset: -48; }
+    }
+    @keyframes nodeBreath {
+      0%, 100% { stroke-opacity: 0.35; }
+      50% { stroke-opacity: 0.95; }
+    }
+    @keyframes tddRedGreen {
+      0%, 40% { fill: #f87171; }
+      50%, 95% { fill: #34d399; }
+      100% { fill: #f87171; }
+    }
+    @keyframes tddBarGrow {
+      0%, 15% { width: 28px; fill: #f87171; }
+      45%, 52% { width: 76px; fill: #fbbf24; }
+      62%, 92% { width: 128px; fill: #34d399; }
+      100% { width: 28px; fill: #f87171; }
+    }
+    @keyframes prHalo {
+      0%, 100% { opacity: 0.12; transform: scale(1); }
+      50% { opacity: 0.32; transform: scale(1.06); }
+    }
+    @keyframes stepPulse {
+      0%, 18%, 100% { opacity: 0.45; }
+      6%, 12% { opacity: 1; }
+    }
+
+    .svg-dash {
+      stroke-dasharray: 5 7;
+      animation: dashFlow 1.6s linear infinite;
+    }
+    .svg-arc-dash {
+      stroke-dasharray: 4 6;
+      animation: dashFlowSlow 2.8s linear infinite;
+    }
+    .svg-tdd-dot {
+      animation: tddRedGreen 4.8s ease-in-out infinite;
+    }
+    .svg-tdd-bar {
+      animation: tddBarGrow 4.8s ease-in-out infinite;
+    }
+    .svg-pr-halo {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: prHalo 3.2s ease-in-out infinite;
+    }
+    .node-ring-1 { animation: stepPulse 7.2s ease-in-out infinite 0s; }
+    .node-ring-2 { animation: stepPulse 7.2s ease-in-out infinite 1.2s; }
+    .node-ring-3 { animation: stepPulse 7.2s ease-in-out infinite 2.4s; }
+    .node-ring-4 { animation: stepPulse 7.2s ease-in-out infinite 3.6s; }
+    .node-ring-5 { animation: stepPulse 7.2s ease-in-out infinite 4.8s; }
+    .node-ring-6 { animation: stepPulse 7.2s ease-in-out infinite 6.0s; }
+
+    /* Crisp Toggle Switch (Slider) */
+    .toggle-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      transition: background-color 180ms ease, border-color 180ms ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-switch[data-on="true"] {
+      background: #059669;
+      border-color: #10b981;
+    }
+    .toggle-switch .toggle-knob {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #f4f4f5;
+      transform: translateX(2px);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+    .toggle-switch[data-on="true"] .toggle-knob {
+      transform: translateX(16px);
+    }
+
+    /* Semantic Avatar States in Delivery Pipeline */
+    .avatar-state-done {
+      filter: url(#avatar-done-green);
+    }
+    .avatar-state-active {
+      filter: none;
+    }
+    .avatar-state-pending {
+      filter: grayscale(100%) brightness(0.8);
+      opacity: 0.45;
+    }
+    @keyframes shutterFlash {
+      0% { box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.95), inset 0 0 0 1px rgba(52, 211, 153, 0.55); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+    .preview-shutter {
+      animation: shutterFlash 550ms ease-out;
+    }
+
+    /* Live Workspace 3+3 Mission-Control Animations */
+    @keyframes wsActiveHalo {
+      0%, 100% { stroke-opacity: 0.45; }
+      50% { stroke-opacity: 1; }
+    }
+    @keyframes wsProgressSweep {
+      0% { width: 32px; }
+      55% { width: 138px; }
+      85% { width: 162px; }
+      100% { width: 32px; }
+    }
+    @keyframes wsLivePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .ws-active-halo {
+      animation: wsActiveHalo 2.2s ease-in-out infinite;
+    }
+    .ws-progress-sweep {
+      animation: wsProgressSweep 3.8s ease-in-out infinite;
+    }
+    .ws-live-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: wsLivePulse 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#09090b] text-zinc-200 font-sans antialiased h-screen w-screen flex flex-col overflow-hidden selection:bg-zinc-700 selection:text-zinc-100">
+
+  <!-- Reusable Brand Icons + 5 Bespoke Subagent Face Avatars -->
+  <svg width="0" height="0" class="absolute overflow-hidden pointer-events-none" aria-hidden="true">
+    <defs>
+      <linearGradient id="brandAgyGrad" x1="3" y1="19" x2="21" y2="7" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#4285F4" />
+        <stop offset="28%" stop-color="#34A853" />
+        <stop offset="54%" stop-color="#FBBC04" />
+        <stop offset="76%" stop-color="#EA4335" />
+        <stop offset="100%" stop-color="#4285F4" />
+      </linearGradient>
+      <linearGradient id="designerVisorGrad" x1="10" y1="18" x2="30" y2="18" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#f472b6" />
+        <stop offset="100%" stop-color="#38bdf8" />
+      </linearGradient>
+      <!-- Emerald success tint filter for completed subagent avatars -->
+      <filter id="avatar-done-green" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="
+          0.075 0.147 0.028 0 0
+          0.344 0.675 0.131 0 0
+          0.233 0.458 0.089 0 0
+          0     0     0     1 0" />
+      </filter>
+      <symbol id="icon-claude" viewBox="0 0 24 24">
+        <g stroke="#D97757" stroke-width="1.9" stroke-linecap="round">
+          <line x1="12" y1="2.4" x2="12" y2="9.2" />
+          <line x1="12" y1="14.8" x2="12" y2="21.6" />
+          <line x1="2.4" y1="12" x2="9.2" y2="12" />
+          <line x1="14.8" y1="12" x2="21.6" y2="12" />
+          <line x1="4.7" y1="5.3" x2="9.6" y2="9.9" />
+          <line x1="14.4" y1="14.1" x2="19.3" y2="18.7" />
+          <line x1="19.3" y1="5.3" x2="14.4" y2="9.9" />
+          <line x1="9.6" y1="14.1" x2="4.7" y2="18.7" />
+          <line x1="7.2" y1="3.4" x2="10.6" y2="9.3" />
+          <line x1="13.4" y1="14.7" x2="16.8" y2="20.6" />
+          <line x1="16.8" y1="3.4" x2="13.4" y2="9.3" />
+          <line x1="10.6" y1="14.7" x2="7.2" y2="20.6" />
+        </g>
+        <circle cx="12" cy="12" r="2.7" fill="#D97757" />
+      </symbol>
+      <symbol id="icon-agy" viewBox="0 0 24 24">
+        <path d="M 12 2.4 C 14.2 2.4 16.3 6.4 19.7 19 C 20.1 20.6 18.8 21.8 17.4 20.9 C 15.6 19.7 14.3 15.6 12 15.6 C 9.7 15.6 8.4 19.7 6.6 20.9 C 5.2 21.8 3.9 20.6 4.3 19 C 7.7 6.4 9.8 2.4 12 2.4 Z" fill="url(#brandAgyGrad)" />
+      </symbol>
+
+      <!-- 1. PLANEJADOR: Optical Strategist Unit — faceted helm + split laser visor + blueprint diamond (Violet) -->
+      <symbol id="avatar-planner" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="9" fill="#111116" stroke="#2e2a3d" stroke-width="1.2" />
+        <path d="M13 8 H27 L32 13 V25.5 L27 32 H13 L8 25.5 V13 Z" fill="#181821" stroke="#6d28d9" stroke-width="1.25" />
+        <path d="M20 9.6 L22.5 12.1 L20 14.6 L17.5 12.1 Z" fill="none" stroke="#a78bfa" stroke-width="1.25" />
+        <rect x="10.4" y="16.8" width="19.2" height="5.8" rx="1.4" fill="#09090d" stroke="#5b21b6" stroke-width="1" />
+        <rect x="12.4" y="18.8" width="5.8" height="1.8" rx="0.9" fill="#a78bfa" />
+        <rect x="21.8" y="18.8" width="5.8" height="1.8" rx="0.9" fill="#a78bfa" />
+        <line x1="20" y1="17.3" x2="20" y2="22.1" stroke="#3b2f63" stroke-width="1" />
+        <path d="M15 27.6 L17 29.2 H23 L25 27.6" fill="none" stroke="#4c4661" stroke-width="1.2" stroke-linecap="round" />
+      </symbol>
+
+      <!-- 2. DESIGNER UI/UX: Precision Aesthetic Unit — sculpted monolith helm + prism gradient visor (Rose/Cyan) -->
+      <symbol id="avatar-designer" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="9" fill="#141115" stroke="#3b2333" stroke-width="1.2" />
+        <path d="M12.5 8.8 C16 7.3, 24 7.3, 27.5 8.8 C31 10.6, 32 14.2, 31.2 22.8 C30.4 28.5, 25.6 32.2, 20 32.2 C14.4 32.2, 9.6 28.5, 8.8 22.8 C8 14.2, 9 10.6, 12.5 8.8 Z" fill="#1a161c" stroke="#9d174d" stroke-width="1.25" />
+        <path d="M10.2 15.4 C15.2 13.7, 24.8 13.7, 29.8 15.4 L29 22.2 C24.4 23.6, 15.6 23.6, 11 22.2 Z" fill="#09090d" stroke="url(#designerVisorGrad)" stroke-width="1.2" />
+        <path d="M12.6 19.3 Q20 17.3, 27.4 19.3" fill="none" stroke="url(#designerVisorGrad)" stroke-width="1.9" stroke-linecap="round" />
+        <circle cx="13.2" cy="19.1" r="1.15" fill="#f472b6" />
+        <circle cx="26.8" cy="19.1" r="1.15" fill="#38bdf8" />
+        <line x1="16.2" y1="27.8" x2="23.8" y2="27.8" stroke="#523747" stroke-width="1.2" stroke-linecap="round" />
+      </symbol>
+
+      <!-- 3. DESENVOLVEDOR: Terminal Core Unit — industrial chamfered chassis + obsidian >_ visor (Cyan) -->
+      <symbol id="avatar-coder" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="9" fill="#0e1318" stroke="#1e3447" stroke-width="1.2" />
+        <rect x="6" y="15.2" width="2" height="8.6" rx="0.8" fill="#0369a1" />
+        <rect x="32" y="15.2" width="2" height="8.6" rx="0.8" fill="#0369a1" />
+        <path d="M11 8.5 H29 L32 12 V26 L28.5 31.5 H11.5 L8 26 V12 Z" fill="#151b22" stroke="#0284c7" stroke-width="1.25" />
+        <rect x="10.8" y="13.6" width="18.4" height="11.4" rx="2" fill="#070a0f" stroke="#0369a1" stroke-width="1.1" />
+        <path d="M14.2 16.6 L18.3 19.3 L14.2 22" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <line x1="20.4" y1="21.7" x2="26.2" y2="21.7" stroke="#38bdf8" stroke-width="1.9" stroke-linecap="round" />
+        <line x1="14.5" y1="28.3" x2="18.5" y2="28.3" stroke="#334155" stroke-width="1.2" stroke-linecap="round" />
+        <line x1="21.5" y1="28.3" x2="25.5" y2="28.3" stroke="#334155" stroke-width="1.2" stroke-linecap="round" />
+      </symbol>
+
+      <!-- 4. REVISOR: Audit Optics Unit — austere sentinel mask + precision targeting reticle (Amber) -->
+      <symbol id="avatar-reviewer" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="9" fill="#15120d" stroke="#3f311b" stroke-width="1.2" />
+        <path d="M12.5 8 H27.5 L31.5 13.5 L29.8 26.5 L24 32.2 H16 L10.2 26.5 L8.5 13.5 Z" fill="#1b1812" stroke="#b45309" stroke-width="1.25" />
+        <rect x="10.6" y="15.2" width="18.8" height="7.6" rx="1.5" fill="#0a0907" stroke="#78350f" stroke-width="1" />
+        <rect x="12.4" y="18.2" width="5.4" height="1.6" rx="0.8" fill="#d97706" />
+        <circle cx="24.4" cy="19" r="4.5" fill="#0c0a07" stroke="#fbbf24" stroke-width="1.45" />
+        <circle cx="24.4" cy="19" r="1.4" fill="#fde68a" />
+        <line x1="24.4" y1="13.2" x2="24.4" y2="15" stroke="#fbbf24" stroke-width="1.1" stroke-linecap="round" />
+        <line x1="24.4" y1="23" x2="24.4" y2="24.8" stroke="#fbbf24" stroke-width="1.1" stroke-linecap="round" />
+        <line x1="18.6" y1="19" x2="20.4" y2="19" stroke="#fbbf24" stroke-width="1.1" stroke-linecap="round" />
+        <line x1="28.4" y1="19" x2="30.2" y2="19" stroke="#fbbf24" stroke-width="1.1" stroke-linecap="round" />
+        <line x1="20" y1="26.2" x2="20" y2="30" stroke="#57472b" stroke-width="1.2" stroke-linecap="round" />
+      </symbol>
+
+      <!-- 5. INTEGRADOR: Autopilot Orbital Unit — stealth flight helm + V-HUD visor + merge glyph (Emerald) -->
+      <symbol id="avatar-integrator" viewBox="0 0 40 40">
+        <rect x="2" y="2" width="36" height="36" rx="9" fill="#0d1512" stroke="#193d30" stroke-width="1.2" />
+        <path d="M13 8.2 H27 C30.6 10.6, 32 14, 31.4 23 L27.2 31.6 H12.8 L8.6 23 C8 14, 9.4 10.6, 13 8.2 Z" fill="#131d19" stroke="#059669" stroke-width="1.25" />
+        <path d="M17.8 10.5 L20 12.8 L22.2 10.5 M20 12.8 V14.6" fill="none" stroke="#6ee7b7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M10.8 16.4 L20 19.2 L29.2 16.4 L28.2 22.8 L20 25.2 L11.8 22.8 Z" fill="#06140e" stroke="#10b981" stroke-width="1.15" />
+        <line x1="13.6" y1="19.5" x2="18.2" y2="21.1" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+        <line x1="26.4" y1="19.5" x2="21.8" y2="21.1" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+        <line x1="16.5" y1="28.4" x2="23.5" y2="28.4" stroke="#1e4d3b" stroke-width="1.3" stroke-linecap="round" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ==================== TOP BAR (44px) ==================== -->
+  <header class="h-11 bg-[#0c0c0e] border-b border-zinc-800/80 px-4 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-zinc-800"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-zinc-800"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-zinc-800"></span>
+      </div>
+      <div class="h-3.5 w-[1px] bg-zinc-800"></div>
+      <div class="flex items-center gap-2 text-xs font-medium text-zinc-200 truncate">
+        <svg class="w-3.5 h-3.5 text-zinc-100 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Agentic Studio</span>
+        <span id="header-target-badge" class="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 border border-zinc-800 font-mono">WSL: Ubuntu-24.04</span>
+      </div>
+    </div>
+
+    <!-- Screen Switcher -->
+    <nav class="flex items-center bg-zinc-950 p-0.5 rounded-md border border-zinc-800/90 text-[11px]">
+      <button onclick="switchScreen('onboarding')" id="tab-onboarding" class="px-2.5 py-1 rounded bg-zinc-800 text-zinc-100 font-medium transition">Onboarding</button>
+      <button onclick="switchScreen('wizard')" id="tab-wizard" class="px-2.5 py-1 rounded text-zinc-400 hover:text-zinc-200 transition">Wizard</button>
+      <button onclick="switchScreen('environment')" id="tab-environment" class="px-2.5 py-1 rounded text-zinc-400 hover:text-zinc-200 transition">Máquina</button>
+      <button onclick="switchScreen('workspace')" id="tab-workspace" class="px-2.5 py-1 rounded text-zinc-400 hover:text-zinc-200 transition">Workspace</button>
+      <button onclick="switchScreen('settings')" id="tab-settings" class="px-2.5 py-1 rounded text-zinc-400 hover:text-zinc-200 transition">Configurações</button>
+    </nav>
+
+    <!-- Compact Telemetry -->
+    <div class="flex items-center gap-2 text-[11px]">
+      <button onclick="switchScreen('settings')" id="header-mode-pill" class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 font-mono text-[10px] transition" title="Orquestração por papéis + Handoff espelhado sempre ativo">
+        <svg class="w-3.5 h-3.5 shrink-0"><use id="header-icon-primary" href="#icon-claude" /></svg>
+        <span id="header-mode-sep" class="text-zinc-500">⇄</span>
+        <svg class="w-3.5 h-3.5 shrink-0"><use id="header-icon-secondary" href="#icon-agy" /></svg>
+        <span id="header-mode-text" class="ml-0.5">5 Papéis • Handoff</span>
+      </button>
+      <button onclick="switchScreen('environment')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-[10px] font-mono transition" title="Serviços ativos">
+        <span id="header-services-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span id="header-services-label">5/5</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== SCREEN 1: ONBOARDING (ABOVE THE FOLD) ==================== -->
+  <main id="screen-onboarding" class="flex-1 min-h-0 flex items-center justify-center px-6 py-2.5 overflow-hidden">
+    <div class="max-w-6xl w-full h-full max-h-[700px] flex flex-col justify-between gap-2.5">
+
+      <!-- Minimal Hero Title -->
+      <div class="text-center space-y-0.5 shrink-0">
+        <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-zinc-900/90 border border-zinc-800 text-[10px] font-mono text-zinc-400">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>Sem Docker • WSL2 + Windows • Economia de Tokens</span>
+        </div>
+        <h1 class="text-xl lg:text-2xl xl:text-3xl font-semibold tracking-tight text-zinc-100">
+          Da ideia ao merge na main, no piloto automático.
+        </h1>
+        <p class="text-[11px] lg:text-xs text-zinc-400">
+          Aprove a spec — do código e testes locais ao CI/CD e merge na <code class="text-zinc-300">main</code>.
+        </p>
+      </div>
+
+      <!-- Fluid Animated Feature Pipeline SVG -->
+      <div class="bg-[#0e0e11] border border-zinc-800/90 rounded-xl px-4 py-2.5 flex-1 min-h-0 flex flex-col justify-between relative overflow-hidden">
+        <!-- Failover Preview Switch inside Hero -->
+        <div class="flex items-center justify-between gap-2 z-10 shrink-0">
+          <div id="hero-flow-caption" class="flex items-center gap-1.5 text-[11px] font-mono text-zinc-300 truncate">
+            <svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-claude" /></svg>
+            <span>Plan/Review</span>
+            <span class="text-zinc-600">•</span>
+            <svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-agy" /></svg>
+            <span>UI/Code</span>
+            <span class="text-zinc-600">•</span>
+            <span class="text-emerald-400">Effort auto</span>
+          </div>
+          <div class="flex items-center bg-zinc-950 p-0.5 rounded-md border border-zinc-800 text-[10px] font-mono shrink-0">
+            <button onclick="setFailoverState('none')" id="hero-failover-none" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-100 font-medium transition">Padrão</button>
+            <button onclick="setFailoverState('claude_limited')" id="hero-failover-claude" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200 transition">Cota Claude →</button>
+            <button onclick="setFailoverState('gemini_limited')" id="hero-failover-gemini" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200 transition">Cota Gemini →</button>
+          </div>
+        </div>
+
+        <!-- Animated SVG Canvas (edge-to-edge, proportional to screen & UI typography) -->
+        <div class="flex-1 min-h-0 w-full flex items-center justify-center">
+          <svg id="hero-flow-svg" viewBox="0 0 1120 222" preserveAspectRatio="xMidYMid meet" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fluxo animado de uma feature com agentes por propósito e handoff espelhado">
+            <defs>
+              <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="0.9" fill="#27272a" />
+              </pattern>
+              <linearGradient id="trackGrad" x1="95" y1="111" x2="1025" y2="111" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#52525b" />
+                <stop offset="50%" stop-color="#a1a1aa" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+              <linearGradient id="effortArcGrad" x1="281" y1="20" x2="1025" y2="20" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#e4e4e7" stop-opacity="0.85" />
+                <stop offset="50%" stop-color="#34d399" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#a1a1aa" stop-opacity="0.85" />
+              </linearGradient>
+              <radialGradient id="prGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#34d399" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+              </radialGradient>
+              <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Subtle Background Dot Grid -->
+            <rect width="1120" height="222" fill="url(#dotGrid)" opacity="0.55" />
+
+            <!-- Top Arc: App calibrates Planner -> Planner sizes dynamic effort per task -->
+            <g id="svg-effort-arc">
+              <path d="M 281 58 C 281 10, 839 10, 839 58" stroke="url(#effortArcGrad)" stroke-width="1.35" class="svg-arc-dash" />
+              <rect x="336" y="6" width="448" height="25" rx="12.5" fill="#111115" stroke="#2e2e36" />
+              <use id="svg-icon-arc" href="#icon-claude" x="349" y="11" width="14" height="14" />
+              <text id="svg-arc-label" x="568" y="22.5" text-anchor="middle" fill="#d4d4d8" font-family="JetBrains Mono, monospace" font-size="11">App calibra Planejador → Planejador define effort/task</text>
+              <circle r="3" fill="#e4e4e7" filter="url(#glow)">
+                <animateMotion dur="5.2s" repeatCount="indefinite" path="M 281 58 C 281 10, 839 10, 839 58" />
+              </circle>
+            </g>
+
+            <!-- Bottom Mirrored Handoff Arc (Configurable via Slider) -->
+            <g id="svg-handoff-arc" opacity="0.82">
+              <path id="svg-handoff-path" d="M 281 164 C 281 210, 1025 210, 1025 164" stroke="#52525b" stroke-width="1.3" class="svg-arc-dash" />
+              <rect id="svg-handoff-pill" x="352" y="189" width="416" height="26" rx="13" fill="#111115" stroke="#2e2e36" />
+              <use id="svg-icon-handoff-l" href="#icon-claude" x="366" y="195" width="14" height="14" />
+              <text id="svg-bottom-label" x="560" y="206" text-anchor="middle" fill="#d4d4d8" font-family="JetBrains Mono, monospace" font-size="11">Handoff ON • Opus ↔ Neon • Sonnet ↔ Hydrogen</text>
+              <use id="svg-icon-handoff-r" href="#icon-agy" x="740" y="195" width="14" height="14" />
+            </g>
+
+            <!-- Main Feature Spine -->
+            <path id="mainFlowPath" d="M 95 111 L 1025 111" stroke="#222228" stroke-width="2" />
+            <path d="M 95 111 L 1025 111" stroke="url(#trackGrad)" stroke-width="1.6" class="svg-dash" opacity="0.7" />
+
+            <!-- Moving Energy Pulses along the Main Spine -->
+            <circle r="3.8" fill="#e4e4e7" filter="url(#glow)">
+              <animateMotion dur="7.2s" repeatCount="indefinite" path="M 95 111 L 1025 111" />
+            </circle>
+            <circle r="3" fill="#34d399" filter="url(#glow)">
+              <animateMotion dur="7.2s" begin="3.6s" repeatCount="indefinite" path="M 95 111 L 1025 111" />
+            </circle>
+
+            <!-- NODE 1: IDEIA / PRINT (x=15..175, y=58..164) -->
+            <g transform="translate(15, 58)">
+              <rect width="160" height="106" rx="11" fill="#111115" stroke="#27272a" stroke-width="1.25" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#71717a" stroke-width="1.2" class="node-ring-1" />
+              <rect x="14" y="14" width="36" height="36" rx="9" fill="#16161b" stroke="#2e2e36" stroke-width="1.1" />
+              <rect x="22" y="23" width="20" height="18" rx="3" fill="#0d0d11" stroke="#71717a" stroke-width="1.2" />
+              <line x1="25.5" y1="28.5" x2="36.5" y2="28.5" stroke="#e4e4e7" stroke-width="1.4" stroke-linecap="round" />
+              <line x1="25.5" y1="33" x2="33" y2="33" stroke="#71717a" stroke-width="1.4" stroke-linecap="round" />
+              <circle cx="38.5" cy="36.5" r="2" fill="#e4e4e7" />
+              <text x="58" y="30" fill="#f4f4f5" font-family="Inter, sans-serif" font-size="14" font-weight="600">Ideia</text>
+              <text x="58" y="45" fill="#71717a" font-family="JetBrains Mono, monospace" font-size="10.5">Texto / Print</text>
+              <rect x="14" y="68" width="132" height="24" rx="6" fill="#0a0a0d" stroke="#222228" />
+              <text x="80" y="84" text-anchor="middle" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="11">Você descreve</text>
+            </g>
+
+            <!-- NODE 2: PLANEJADOR (x=201..361, y=58..164) -->
+            <g transform="translate(201, 58)" class="cursor-pointer" onclick="toggleSquadModal(true)">
+              <rect id="svg-box-planning" width="160" height="106" rx="11" fill="#111115" stroke="#27272a" stroke-width="1.25" />
+              <rect x="14" y="0.5" width="44" height="2" rx="1" fill="#a78bfa" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#a78bfa" stroke-width="1.2" class="node-ring-2" />
+              <use href="#avatar-planner" x="14" y="14" width="36" height="36" />
+              <text x="58" y="30" fill="#f4f4f5" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Planejador</text>
+              <text x="58" y="45" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">Spec • Effort</text>
+              <rect id="svg-badge-planning" x="14" y="68" width="132" height="24" rx="6" fill="#0c0c10" stroke="#27272a" />
+              <use id="svg-icon-planning" href="#icon-claude" x="21" y="72.5" width="14" height="14" />
+              <text id="svg-role-planning" x="86" y="84" text-anchor="middle" fill="#e4e4e7" font-family="JetBrains Mono, monospace" font-size="11">Claude Opus</text>
+            </g>
+
+            <!-- NODE 3: DESIGNER UI/UX (x=387..547, y=58..164) -->
+            <g transform="translate(387, 58)" class="cursor-pointer" onclick="toggleSquadModal(true)">
+              <rect id="svg-box-uiux" width="160" height="106" rx="11" fill="#111115" stroke="#27272a" stroke-width="1.25" />
+              <rect x="14" y="0.5" width="44" height="2" rx="1" fill="#f472b6" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#f472b6" stroke-width="1.2" class="node-ring-3" />
+              <use href="#avatar-designer" x="14" y="14" width="36" height="36" />
+              <text x="58" y="30" fill="#f4f4f5" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Designer</text>
+              <text x="58" y="45" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">UI/UX • Views</text>
+              <rect id="svg-badge-uiux" x="14" y="68" width="132" height="24" rx="6" fill="#0c0c10" stroke="#27272a" />
+              <use id="svg-icon-uiux" href="#icon-agy" x="21" y="72.5" width="14" height="14" />
+              <text id="svg-role-uiux" x="86" y="84" text-anchor="middle" fill="#e4e4e7" font-family="JetBrains Mono, monospace" font-size="11">Gemini Neon</text>
+            </g>
+
+            <!-- NODE 4: DESENVOLVEDOR (x=573..733, y=58..164) -->
+            <g transform="translate(573, 58)" class="cursor-pointer" onclick="toggleSquadModal(true)">
+              <rect id="svg-box-coding" width="160" height="106" rx="11" fill="#111115" stroke="#27272a" stroke-width="1.25" />
+              <rect x="14" y="0.5" width="44" height="2" rx="1" fill="#38bdf8" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#38bdf8" stroke-width="1.2" class="node-ring-4" />
+              <use href="#avatar-coder" x="14" y="13" width="36" height="36" />
+              <text x="56" y="29" fill="#f4f4f5" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">Desenvolvedor</text>
+              <text x="56" y="44" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">TDD • Portões</text>
+              <rect x="14" y="56" width="132" height="4" rx="2" fill="#222228" />
+              <rect x="14" y="56" height="4" rx="2" class="svg-tdd-bar" />
+              <rect id="svg-badge-coding" x="14" y="68" width="132" height="24" rx="6" fill="#0c0c10" stroke="#27272a" />
+              <use id="svg-icon-coding" href="#icon-agy" x="21" y="72.5" width="14" height="14" />
+              <text id="svg-role-coding" x="86" y="84" text-anchor="middle" fill="#e4e4e7" font-family="JetBrains Mono, monospace" font-size="11">Gemini Neon</text>
+            </g>
+
+            <!-- NODE 5: REVISOR (x=759..919, y=58..164) -->
+            <g transform="translate(759, 58)" class="cursor-pointer" onclick="toggleSquadModal(true)">
+              <rect id="svg-box-review" width="160" height="106" rx="11" fill="#111115" stroke="#27272a" stroke-width="1.25" />
+              <rect x="14" y="0.5" width="44" height="2" rx="1" fill="#fbbf24" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#fbbf24" stroke-width="1.2" class="node-ring-5" />
+              <use href="#avatar-reviewer" x="14" y="14" width="36" height="36" />
+              <text x="58" y="30" fill="#f4f4f5" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Revisor</text>
+              <text x="58" y="45" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10">Sessão limpa</text>
+              <rect id="svg-badge-review" x="14" y="68" width="132" height="24" rx="6" fill="#0c0c10" stroke="#27272a" />
+              <use id="svg-icon-review" href="#icon-claude" x="21" y="72.5" width="14" height="14" />
+              <text id="svg-role-review" x="86" y="84" text-anchor="middle" fill="#e4e4e7" font-family="JetBrains Mono, monospace" font-size="11">Claude Opus</text>
+            </g>
+
+            <!-- NODE 6: INTEGRADOR (x=945..1105, y=58..164) -->
+            <g transform="translate(945, 58)" class="cursor-pointer" onclick="toggleSquadModal(true)">
+              <circle cx="80" cy="53" r="62" fill="url(#prGlow)" class="svg-pr-halo" />
+              <rect id="svg-box-cicd" width="160" height="106" rx="11" fill="#0e1613" stroke="#194233" stroke-width="1.3" />
+              <rect x="14" y="0.5" width="44" height="2" rx="1" fill="#34d399" />
+              <rect width="160" height="106" rx="11" fill="none" stroke="#34d399" stroke-width="1.35" class="node-ring-6" />
+              <use href="#avatar-integrator" x="14" y="14" width="36" height="36" />
+              <text x="58" y="30" fill="#ecfdf5" font-family="Inter, sans-serif" font-size="13.5" font-weight="600">Integrador</text>
+              <text x="58" y="45" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10">PR → main</text>
+              <rect id="svg-badge-cicd" x="14" y="68" width="132" height="24" rx="6" fill="#081b14" stroke="#14533c" />
+              <use id="svg-icon-cicd" href="#icon-claude" x="21" y="72.5" width="14" height="14" />
+              <text id="svg-role-cicd" x="86" y="84" text-anchor="middle" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="10.5">Claude Sonnet</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Ultra-compact 4-pillar micro strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-zinc-800/70 text-[11px] text-zinc-400 shrink-0">
+          <div class="flex items-center gap-1.5"><span class="text-violet-400">◆</span><span><strong class="text-zinc-200 font-medium">Planejador</strong> define effort/task</span></div>
+          <div class="flex items-center gap-1.5"><span class="text-sky-400">◆</span><span><strong class="text-zinc-200 font-medium">Designer + Dev</strong> em TDD local</span></div>
+          <div class="flex items-center gap-1.5"><span class="text-amber-400">◆</span><span><strong class="text-zinc-200 font-medium">Revisor</strong> audita em sessão limpa</span></div>
+          <div class="flex items-center gap-1.5"><span class="text-emerald-400">◆</span><span><strong class="text-zinc-200 font-medium">Integrador</strong> PR → main + Handoff</span></div>
+        </div>
+      </div>
+
+      <!-- Compact Project & WSL2 Setup Dock -->
+      <div class="bg-[#121215] border border-zinc-800/90 rounded-xl p-3 space-y-2.5 shrink-0">
+        <!-- WSL Ready Row -->
+        <div id="wsl-ready-box" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div class="md:col-span-3">
+            <label class="block text-[10px] text-zinc-500 uppercase tracking-wider mb-1">Motor WSL2 (v1)</label>
+            <select id="wsl-distro-select" onchange="updateTargetLabels()" class="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-zinc-600">
+              <option value="Ubuntu-24.04">Ubuntu-24.04 (ext4)</option>
+              <option value="Ubuntu-22.04">Ubuntu-22.04</option>
+              <option value="Debian">Debian 12</option>
+            </select>
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-[10px] text-zinc-500 uppercase tracking-wider mb-1">Diretório do Projeto</label>
+            <input type="text" value="/home/user/Code/checkout-pix" class="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs font-mono text-zinc-200 focus:outline-none focus:border-zinc-600" />
+          </div>
+          <div class="md:col-span-3 flex items-center justify-between md:justify-end gap-2 pb-0.5">
+            <span title="Planejado para v2 via ExecutionTarget" class="text-[10px] font-mono px-2 py-1 rounded bg-zinc-950 border border-zinc-800/80 text-zinc-600 cursor-not-allowed">Win/SSH (v2)</span>
+            <button onclick="toggleWslMissingDemo()" class="text-[10px] text-zinc-500 hover:text-zinc-300 underline">Sem WSL2?</button>
+          </div>
+        </div>
+
+        <!-- WSL Missing Inline State (replaces ready row without changing height) -->
+        <div id="wsl-missing-box" class="hidden flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/40">
+          <div class="text-xs text-amber-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span>WSL2 não detectado. Instale automaticamente com Ubuntu-24.04 em 1 clique.</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="alert('Executando: wsl --install -d Ubuntu-24.04'); toggleWslMissingDemo();" class="px-3 py-1 bg-zinc-100 hover:bg-white text-zinc-950 text-[11px] font-medium rounded transition">Instalar WSL2</button>
+            <button onclick="toggleWslMissingDemo()" class="text-[10px] text-zinc-400 hover:text-zinc-200 underline">Voltar</button>
+          </div>
+        </div>
+
+        <!-- Bottom Action Strip -->
+        <div class="pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="text-zinc-400 mr-1">Detectado:</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">PHP 8.5</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">Node 24</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">MySQL 8.4</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-400">Nginx + Mailpit</span>
+          </div>
+          <button onclick="switchScreen('wizard')" class="px-4 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium rounded-md transition flex items-center gap-1.5 shrink-0">
+            <span>Configurar Ambiente</span>
+            <span>→</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 2: WIZARD AMBIENTE (ABOVE THE FOLD) ==================== -->
+  <main id="screen-wizard" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
+    <div class="flex-1 min-h-0 px-6 py-2.5 max-w-6xl mx-auto w-full flex flex-col justify-center overflow-hidden">
+      <div class="w-full flex flex-col gap-2.5">
+
+      <!-- Top Header -->
+      <div class="flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-sm lg:text-base font-semibold text-zinc-100">Wizard por Stacks</h2>
+          <span id="wizard-target-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">WSL2: Ubuntu-24.04</span>
+          <span class="hidden sm:inline text-[11px] text-zinc-500">Sandbox <code class="text-zinc-400">~/.agentic-studio</code></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <button onclick="selectStacks(['php','node'])" class="px-2.5 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition">Auto</button>
+          <button onclick="selectStacks(['php','python','node','go','rust'])" class="px-2.5 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition">Todas</button>
+        </div>
+      </div>
+
+      <!-- Row 1: 5 Stacks in Horizontal Strip -->
+      <section class="bg-[#121215] border border-zinc-800/90 rounded-xl overflow-hidden shrink-0">
+        <div class="px-3.5 py-1.5 border-b border-zinc-800/80 flex items-center justify-between text-[10px]">
+          <span class="font-medium uppercase tracking-wider text-zinc-400">1. Stacks de Linguagem</span>
+          <span class="font-mono text-zinc-500">Runtime + extensões + Nginx HTTPS + Mailpit inclusos</span>
+        </div>
+
+        <div class="p-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          <!-- PHP -->
+          <label class="wizard-card cursor-pointer p-2 rounded-lg bg-zinc-950 border border-zinc-600 hover:border-zinc-500 transition flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <input type="checkbox" checked data-group="stack" data-id="php" data-size="65" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <span class="text-xs font-medium text-zinc-100">PHP</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Instalado"></span>
+              </div>
+              <select onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-300">
+                <option>8.5</option>
+                <option>8.4</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-500">
+              <span class="truncate text-zinc-400">Laravel • WP • Moodle</span>
+              <span class="font-mono shrink-0 ml-1">65M</span>
+            </div>
+          </label>
+
+          <!-- Python -->
+          <label class="wizard-card cursor-pointer p-2 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <input type="checkbox" data-group="stack" data-id="python" data-size="90" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <span class="text-xs font-medium text-zinc-100">Python</span>
+              </div>
+              <select onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-300">
+                <option>3.13</option>
+                <option>3.12</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-500">
+              <span class="truncate text-zinc-400">Django • FastAPI • uv</span>
+              <span class="font-mono shrink-0 ml-1">90M</span>
+            </div>
+          </label>
+
+          <!-- Node -->
+          <label class="wizard-card cursor-pointer p-2 rounded-lg bg-zinc-950 border border-zinc-600 hover:border-zinc-500 transition flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <input type="checkbox" checked data-group="stack" data-id="node" data-size="55" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <span class="text-xs font-medium text-zinc-100">Node.js</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Instalado"></span>
+              </div>
+              <select onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-300">
+                <option>24 LTS</option>
+                <option>22 LTS</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-500">
+              <span class="truncate text-zinc-400">Next • Vite • NestJS</span>
+              <span class="font-mono shrink-0 ml-1">55M</span>
+            </div>
+          </label>
+
+          <!-- Go -->
+          <label class="wizard-card cursor-pointer p-2 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <input type="checkbox" data-group="stack" data-id="go" data-size="110" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <span class="text-xs font-medium text-zinc-100">Go</span>
+              </div>
+              <select onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-300">
+                <option>1.24</option>
+                <option>1.23</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-500">
+              <span class="truncate text-zinc-400">Goravel • Gin • Fiber</span>
+              <span class="font-mono shrink-0 ml-1">110M</span>
+            </div>
+          </label>
+
+          <!-- Rust -->
+          <label class="wizard-card cursor-pointer p-2 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1.5">
+                <input type="checkbox" data-group="stack" data-id="rust" data-size="240" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <span class="text-xs font-medium text-zinc-100">Rust</span>
+              </div>
+              <select onclick="event.stopPropagation()" class="bg-zinc-900 border border-zinc-800 rounded px-1 py-0.5 text-[10px] font-mono text-zinc-300">
+                <option>stable</option>
+                <option>1.86</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-500">
+              <span class="truncate text-zinc-400">Loco.rs • Axum • Actix</span>
+              <span class="font-mono shrink-0 ml-1">240M</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- Auto Base Strip -->
+        <div class="px-3.5 py-1.5 bg-zinc-950/70 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+          <div class="flex items-center gap-2 text-zinc-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="text-zinc-300">Base automática:</span>
+            <span>Nginx HTTPS (*.localhost)</span>
+            <span class="text-zinc-700">•</span>
+            <span>Mailpit (:11025)</span>
+          </div>
+          <div id="stack-auto-badges" class="flex flex-wrap gap-1.5 text-zinc-400"></div>
+        </div>
+      </section>
+
+      <!-- Row 2: Databases (Left) + AI & Orchestration (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+
+        <!-- 2. Databases -->
+        <section class="lg:col-span-5 bg-[#121215] border border-zinc-800/90 rounded-xl flex flex-col overflow-hidden">
+          <div class="px-3.5 py-1.5 border-b border-zinc-800/80 flex items-center justify-between text-[10px]">
+            <span class="font-medium uppercase tracking-wider text-zinc-400">2. Bancos de Dados</span>
+            <span id="adminer-auto-pill" class="font-mono text-emerald-400">✓ Adminer incluso</span>
+          </div>
+          <div class="p-2 flex-1 flex flex-col justify-between gap-1.5">
+            <label class="wizard-card cursor-pointer px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" data-group="db" data-id="postgres" data-size="95" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <div class="leading-tight">
+                  <div class="text-xs font-medium text-zinc-100">PostgreSQL <span class="text-[10px] font-mono text-zinc-500 ml-1">v17</span></div>
+                  <div class="text-[10px] font-mono text-zinc-500">127.0.0.1:15432</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-zinc-500">95M</span>
+            </label>
+
+            <label class="wizard-card cursor-pointer px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-600 hover:border-zinc-500 transition flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" checked data-group="db" data-id="mysql" data-size="140" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <div class="leading-tight">
+                  <div class="text-xs font-medium text-zinc-100">MySQL <span class="text-[10px] font-mono text-zinc-500 ml-1">8.4 LTS</span> <span class="text-[10px] text-emerald-400 ml-1">●</span></div>
+                  <div class="text-[10px] font-mono text-zinc-500">127.0.0.1:13306</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-zinc-500">140M</span>
+            </label>
+
+            <label class="wizard-card cursor-pointer px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-600 hover:border-zinc-500 transition flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <input type="checkbox" checked data-group="db" data-id="sqlite" data-size="4" onchange="onWizardChange()" class="accent-zinc-100 w-3.5 h-3.5" />
+                <div class="leading-tight">
+                  <div class="text-xs font-medium text-zinc-100">SQLite <span class="text-[10px] font-mono text-zinc-500 ml-1">v3</span></div>
+                  <div class="text-[10px] font-mono text-zinc-500">Arquivo local • 0 RAM</div>
+                </div>
+              </div>
+              <span class="text-[10px] font-mono text-zinc-500">4M</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 3. Definição de Agentes & Git -->
+        <section class="lg:col-span-7 bg-[#121215] border border-zinc-800/90 rounded-xl flex flex-col justify-between overflow-hidden">
+          <div class="px-3.5 py-1.5 border-b border-zinc-800/80 flex items-center justify-between text-[10px]">
+            <span class="font-medium uppercase tracking-wider text-zinc-400">3. Definição de Agentes &amp; Git</span>
+            <div class="flex items-center gap-2 font-mono">
+              <span class="hidden sm:inline text-zinc-500">Effort no planejamento</span>
+              <span class="hidden sm:inline text-zinc-700">•</span>
+              <button onclick="toggleSquadModal(true)" class="text-zinc-300 hover:text-white transition">Perfis →</button>
+            </div>
+          </div>
+
+          <div class="p-2 flex-1 flex flex-col justify-between gap-2">
+            <!-- Local subscriptions & live quota status row -->
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div class="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-claude" /></svg>
+                  <span class="font-medium text-zinc-100 truncate">Claude Code</span>
+                  <span id="wiz-quota-claude" class="text-[9.5px] font-mono text-zinc-400 shrink-0">68%</span>
+                </div>
+                <span class="text-[10px] text-emerald-400 font-mono shrink-0">✓ OK</span>
+              </div>
+
+              <div class="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-agy" /></svg>
+                  <span class="font-medium text-zinc-100 truncate">Antigravity <span id="agy-ver" class="font-mono text-[10px] text-amber-400">0.9.4</span></span>
+                  <span id="wiz-quota-gemini" class="text-[9.5px] font-mono text-zinc-400 shrink-0">34%</span>
+                </div>
+                <span id="agy-badge" class="text-[10px] text-amber-400 font-mono shrink-0">Atualizar</span>
+              </div>
+            </div>
+
+            <!-- 5 Agent Bot Avatars + Model Pickers + Interactive Handoff Slider (2x3 Compact Bento) -->
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-6 h-6 shrink-0"><use href="#avatar-planner" /></svg>
+                  <span class="text-zinc-200 text-[10.5px] font-medium truncate">Planejador</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <svg class="w-3 h-3 shrink-0"><use id="wiz-icon-planning" href="#icon-claude" /></svg>
+                  <select id="wiz-role-planning" onchange="setRoleModel('planning', this.value)" class="bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+                    <option value="claude-opus" selected>Claude Opus</option>
+                    <option value="claude-sonnet">Claude Sonnet</option>
+                    <option value="gemini-neon">Gemini Neon</option>
+                    <option value="gemini-hydrogen">Gemini Hydrogen</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-6 h-6 shrink-0"><use href="#avatar-designer" /></svg>
+                  <span class="text-zinc-200 text-[10.5px] font-medium truncate">Designer UI/UX</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <svg class="w-3 h-3 shrink-0"><use id="wiz-icon-uiux" href="#icon-agy" /></svg>
+                  <select id="wiz-role-uiux" onchange="setRoleModel('uiux', this.value)" class="bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+                    <option value="claude-opus">Claude Opus</option>
+                    <option value="claude-sonnet">Claude Sonnet</option>
+                    <option value="gemini-neon" selected>Gemini Neon</option>
+                    <option value="gemini-hydrogen">Gemini Hydrogen</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-6 h-6 shrink-0"><use href="#avatar-coder" /></svg>
+                  <span class="text-zinc-200 text-[10.5px] font-medium truncate">Desenvolvedor</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <svg class="w-3 h-3 shrink-0"><use id="wiz-icon-coding" href="#icon-agy" /></svg>
+                  <select id="wiz-role-coding" onchange="setRoleModel('coding', this.value)" class="bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+                    <option value="claude-opus">Claude Opus</option>
+                    <option value="claude-sonnet">Claude Sonnet</option>
+                    <option value="gemini-neon" selected>Gemini Neon</option>
+                    <option value="gemini-hydrogen">Gemini Hydrogen</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-6 h-6 shrink-0"><use href="#avatar-reviewer" /></svg>
+                  <span class="text-zinc-200 text-[10.5px] font-medium truncate">Revisor</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <svg class="w-3 h-3 shrink-0"><use id="wiz-icon-review" href="#icon-claude" /></svg>
+                  <select id="wiz-role-review" onchange="setRoleModel('review', this.value)" class="bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+                    <option value="claude-opus" selected>Claude Opus</option>
+                    <option value="claude-sonnet">Claude Sonnet</option>
+                    <option value="gemini-neon">Gemini Neon</option>
+                    <option value="gemini-hydrogen">Gemini Hydrogen</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="px-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <svg class="w-6 h-6 shrink-0"><use href="#avatar-integrator" /></svg>
+                  <span class="text-zinc-200 text-[10.5px] font-medium truncate">Integrador</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <svg class="w-3 h-3 shrink-0"><use id="wiz-icon-cicd" href="#icon-claude" /></svg>
+                  <select id="wiz-role-cicd" onchange="setRoleModel('cicd', this.value)" class="bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 text-[10px] font-mono text-zinc-200 focus:outline-none">
+                    <option value="claude-opus">Claude Opus</option>
+                    <option value="claude-sonnet" selected>Claude Sonnet</option>
+                    <option value="gemini-neon">Gemini Neon</option>
+                    <option value="gemini-hydrogen">Gemini Hydrogen</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Interactive Handoff Slider Card -->
+              <div id="wiz-handoff-card" onclick="toggleHandoffEnabled()" class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-emerald-950/20 border border-emerald-800/50 flex flex-col justify-center leading-tight transition select-none">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="wiz-handoff-title" class="text-[10px] font-mono text-emerald-400 truncate">⇄ Handoff de cota</span>
+                  <button type="button" role="switch" aria-checked="true" id="wiz-handoff-switch" class="toggle-switch" data-on="true" aria-label="Ativar ou desativar handoff de cota">
+                    <span class="toggle-knob"></span>
+                  </button>
+                </div>
+                <div id="wiz-handoff-sub" class="text-[9.5px] font-mono text-zinc-400 truncate mt-0.5">Opus↔Neon • Sonnet↔Hydrogen</div>
+              </div>
+            </div>
+
+            <!-- Embedded tools + Git -->
+            <div class="pt-1.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+              <span class="font-mono text-zinc-500">Embutido: Spec • Effort Auto • Caveman • RTK • Playwright</span>
+              <div class="flex items-center gap-3 text-zinc-300">
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked class="accent-zinc-100 w-3 h-3" /> GitHub (<code>gh</code>)
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" class="accent-zinc-100 w-3 h-3" /> Azure (<code>az</code>)
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+      </div>
+    </div>
+
+    <!-- Sticky Wizard Footer (44px) with inline progress -->
+    <div class="h-11 bg-[#0c0c0e] border-t border-zinc-800/80 px-6 flex items-center justify-between shrink-0 gap-4">
+      <div class="flex items-center gap-3 text-xs min-w-0 flex-1">
+        <button onclick="switchScreen('onboarding')" class="text-zinc-400 hover:text-zinc-200 shrink-0">← Voltar</button>
+        <div class="h-3.5 w-[1px] bg-zinc-800 shrink-0"></div>
+        <span id="wizard-summary" class="text-zinc-400 font-mono text-[11px] truncate">2 stacks, 2 bancos + Nginx & Mailpit • ~297 MB</span>
+        <div id="wizard-progress-inline" class="hidden flex-1 max-w-md flex items-center gap-2.5">
+          <div class="flex-1 h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+            <div id="wizard-progress-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="wizard-progress-detail" class="font-mono text-[10px] text-emerald-400 shrink-0">0%</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="runWizardInstall()" id="btn-wizard-install" class="px-3.5 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium rounded-md transition">
+          Instalar / Atualizar
+        </button>
+        <button onclick="switchScreen('environment')" class="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium rounded-md transition">
+          Máquina →
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 3: MÁQUINA LOCAL (ABOVE THE FOLD) ==================== -->
+  <main id="screen-environment" class="hidden flex-1 min-h-0 flex items-center justify-center px-6 py-2.5 overflow-hidden">
+    <div class="max-w-6xl w-full h-full max-h-[560px] flex flex-col gap-2.5 overflow-hidden">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-base font-semibold text-zinc-100">Máquina Local</h2>
+        <span id="env-target-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">WSL: Ubuntu-24.04</span>
+        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/40 border border-emerald-800/40 text-emerald-400">HTTPS Confiado</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-[11px]">
+        <button onclick="toggleAllServices(true)" class="px-2.5 py-1 bg-zinc-100 hover:bg-white text-zinc-950 font-medium rounded transition">Iniciar Todos</button>
+        <button onclick="toggleAllServices(false)" class="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 rounded transition">Parar Todos</button>
+        <button onclick="switchScreen('wizard')" class="px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 rounded transition">+ Stack</button>
+      </div>
+    </div>
+
+    <!-- Bento 3-Column Grid (100% Above the Fold) -->
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+
+      <!-- Col 1: Supervised Services (5 cols) -->
+      <section class="lg:col-span-5 bg-[#121215] border border-zinc-800/90 rounded-xl flex flex-col overflow-hidden">
+        <div class="px-3.5 py-2 border-b border-zinc-800/80 flex items-center justify-between text-[10px] shrink-0">
+          <span class="font-medium uppercase tracking-wider text-zinc-400">Serviços</span>
+          <span class="font-mono text-zinc-500">Sem Docker / systemd</span>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto divide-y divide-zinc-800/60 text-xs">
+          <!-- Nginx -->
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="dot-nginx" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="font-medium text-zinc-100">Nginx <span class="text-[10px] font-mono text-zinc-500">1.30</span></div>
+                <div class="text-[10px] font-mono text-zinc-500 truncate">:80 / :443 • 3 vhosts</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="status-nginx" class="text-[10px] font-mono text-emerald-400">12 MB</span>
+              <button onclick="toggleService('nginx')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">On/Off</button>
+            </div>
+          </div>
+
+          <!-- PostgreSQL -->
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="dot-postgres" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="font-medium text-zinc-100">PostgreSQL <span class="text-[10px] font-mono text-zinc-500">17.4</span></div>
+                <div class="text-[10px] font-mono text-zinc-500 truncate">127.0.0.1:15432</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="status-postgres" class="text-[10px] font-mono text-emerald-400">34 MB</span>
+              <button onclick="toggleService('postgres')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">On/Off</button>
+            </div>
+          </div>
+
+          <!-- MySQL -->
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="dot-mysql" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="font-medium text-zinc-100">MySQL <span class="text-[10px] font-mono text-zinc-500">8.4 LTS</span></div>
+                <div class="text-[10px] font-mono text-zinc-500 truncate">127.0.0.1:13306</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="status-mysql" class="text-[10px] font-mono text-emerald-400">88 MB</span>
+              <button onclick="toggleService('mysql')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">On/Off</button>
+            </div>
+          </div>
+
+          <!-- PHP-FPM + Vite -->
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="dot-appserver" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="font-medium text-zinc-100">PHP-FPM + Vite</div>
+                <div class="text-[10px] font-mono text-zinc-500 truncate">php-8.5.sock • HMR :5173</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="status-appserver" class="text-[10px] font-mono text-emerald-400">41 MB</span>
+              <button onclick="toggleService('appserver')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">On/Off</button>
+            </div>
+          </div>
+
+          <!-- Mailpit -->
+          <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span id="dot-mailpit" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="min-w-0">
+                <div class="font-medium text-zinc-100">Mailpit <span class="text-[10px] font-mono text-zinc-500">1.31</span></div>
+                <div class="text-[10px] font-mono text-zinc-500 truncate">SMTP :11025 • API :18025</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="status-mailpit" class="text-[10px] font-mono text-emerald-400">9 MB</span>
+              <button onclick="toggleService('mailpit')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">On/Off</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Col 2: URLs + Runtimes + Snapshots (3 cols) -->
+      <div class="lg:col-span-3 flex flex-col gap-3 min-h-0">
+        <!-- URLs -->
+        <section class="bg-[#121215] border border-zinc-800/90 rounded-xl p-3 space-y-2 shrink-0">
+          <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">HTTPS Local</div>
+          <div class="space-y-1.5 font-mono text-[10px]">
+            <button onclick="switchScreen('workspace')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 text-zinc-200 transition">
+              <span class="truncate">checkout-pix.localhost</span><span class="text-zinc-500 ml-1">↗</span>
+            </button>
+            <button onclick="alert('Adminer aberto com auto-login local')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 text-zinc-300 transition">
+              <span class="truncate">db.localhost</span><span class="text-zinc-500 ml-1">Adminer</span>
+            </button>
+            <button onclick="switchMailTab('inbox')" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800/80 text-zinc-300 transition">
+              <span class="truncate">mail.localhost</span><span class="text-emerald-400 ml-1">3</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Runtimes -->
+        <section class="bg-[#121215] border border-zinc-800/90 rounded-xl p-3 space-y-2 shrink-0">
+          <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Runtimes</div>
+          <div class="flex flex-wrap gap-1 font-mono text-[10px]">
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-200">PHP 8.5</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-200">Node 24</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-400">Py 3.13</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-400">Go 1.24</span>
+            <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 text-zinc-400">Rust 1.86</span>
+          </div>
+        </section>
+
+        <!-- Snapshots -->
+        <section class="bg-[#121215] border border-zinc-800/90 rounded-xl p-3 flex-1 min-h-0 flex flex-col gap-2">
+          <div class="flex items-center justify-between shrink-0">
+            <span class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Snapshots</span>
+            <button onclick="createSnapshot()" class="text-[10px] px-2 py-0.5 rounded bg-zinc-100 hover:bg-white text-zinc-950 font-medium">+ Novo</button>
+          </div>
+          <div id="snapshots-list" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 text-[10px]">
+            <div class="p-2 rounded bg-zinc-950 border border-zinc-800/80 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-mono text-zinc-200 truncate">pre-checkout-pix</div>
+                <div class="text-zinc-500">21:40 • 18 MB</div>
+              </div>
+              <button onclick="alert('Snapshot restaurado!')" class="text-zinc-400 hover:text-zinc-100 shrink-0">Restaurar</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Col 3: Mailpit Tabbed (Inbox | SMTP Config) (4 cols) -->
+      <section class="lg:col-span-4 bg-[#121215] border border-zinc-800/90 rounded-xl flex flex-col overflow-hidden">
+        <div class="px-3.5 py-2 border-b border-zinc-800/80 flex items-center justify-between shrink-0">
+          <span class="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Mailpit</span>
+          <div class="flex items-center bg-zinc-950 p-0.5 rounded border border-zinc-800 text-[10px]">
+            <button onclick="switchMailTab('inbox')" id="mail-tab-inbox" class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-100 font-medium">Inbox (3)</button>
+            <button onclick="switchMailTab('smtp')" id="mail-tab-smtp" class="px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200">SMTP</button>
+          </div>
+        </div>
+
+        <!-- Tab: Inbox -->
+        <div id="mail-pane-inbox" class="flex-1 min-h-0 overflow-y-auto divide-y divide-zinc-800/60 text-xs">
+          <div class="p-3 hover:bg-zinc-900/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-zinc-100 font-medium text-[11px] truncate">Pagamento Pix Confirmado #4092</span>
+              <span class="text-[10px] font-mono text-emerald-400 shrink-0 ml-2">agora</span>
+            </div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">cliente@exemplo.com • SMTP :11025</div>
+          </div>
+          <div class="p-3 hover:bg-zinc-900/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-zinc-300 text-[11px] truncate">QR Code Pix Gerado (15 min)</span>
+              <span class="text-[10px] font-mono text-zinc-500 shrink-0 ml-2">2m</span>
+            </div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">cliente@exemplo.com • HTML + Texto</div>
+          </div>
+          <div class="p-3 hover:bg-zinc-900/40 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-zinc-400 text-[11px] truncate">[E2E] Verificação de conta</span>
+              <span class="text-[10px] font-mono text-zinc-500 shrink-0 ml-2">14m</span>
+            </div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">Validado via API :18025</div>
+          </div>
+        </div>
+
+        <!-- Tab: SMTP Config -->
+        <div id="mail-pane-smtp" class="hidden flex-1 min-h-0 p-3 flex flex-col gap-2.5 overflow-hidden">
+          <div class="flex items-center justify-between gap-1 text-[10px] font-mono shrink-0">
+            <div class="flex items-center gap-1">
+              <button onclick="showMailSnippet('php')" id="mail-lang-php" class="mail-lang-btn px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-100">PHP</button>
+              <button onclick="showMailSnippet('python')" id="mail-lang-python" class="mail-lang-btn px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200">Py</button>
+              <button onclick="showMailSnippet('node')" id="mail-lang-node" class="mail-lang-btn px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200">Node</button>
+              <button onclick="showMailSnippet('go')" id="mail-lang-go" class="mail-lang-btn px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200">Go</button>
+              <button onclick="showMailSnippet('rust')" id="mail-lang-rust" class="mail-lang-btn px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200">Rust</button>
+            </div>
+            <button onclick="alert('Variáveis SMTP aplicadas ao .env!')" class="text-zinc-300 hover:text-white underline">Aplicar .env</button>
+          </div>
+          <pre id="mail-snippet-code" class="flex-1 min-h-0 p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[10px] text-zinc-300 overflow-auto leading-relaxed"># php.ini (auto)
+sendmail_path = "mailpit sendmail --smtp-addr 127.0.0.1:11025"
+
+# .env
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=11025</pre>
+        </div>
+      </section>
+
+    </div>
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN 4: WORKSPACE (ABOVE THE FOLD) ==================== -->
+  <main id="screen-workspace" class="hidden flex-1 min-h-0 flex overflow-hidden">
+
+    <!-- Left Sidebar -->
+    <aside class="w-52 bg-[#0c0c0e] border-r border-zinc-800/80 flex flex-col justify-between shrink-0">
+      <div class="p-2.5 space-y-2.5">
+        <button class="w-full py-1.5 px-2.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-md text-xs font-medium text-zinc-200 flex items-center justify-between transition">
+          <span>+ Nova Entrega</span>
+          <span class="text-[10px] text-zinc-500 font-mono">⌘N</span>
+        </button>
+
+        <div class="space-y-1">
+          <div class="px-2 text-[10px] uppercase tracking-wider text-zinc-500">Entregas</div>
+          <div class="px-2.5 py-2 rounded-md bg-zinc-800/80 border border-zinc-700/60 text-xs text-zinc-100 space-y-1">
+            <div class="font-medium truncate">Checkout Pix</div>
+            <div class="flex items-center justify-between text-[10px] text-zinc-400 font-mono">
+              <span class="inline-flex items-center gap-1 min-w-0">
+                <svg class="w-4 h-4 shrink-0"><use id="sidebar-agent-avatar" href="#avatar-coder" /></svg>
+                <span id="sidebar-phase-tag" class="truncate">Desenvolvedor</span>
+              </span>
+              <span id="sidebar-agent-tag" class="text-emerald-400 shrink-0">Neon</span>
+            </div>
+          </div>
+          <div class="px-2.5 py-2 rounded-md hover:bg-zinc-900/70 text-xs text-zinc-400 space-y-0.5 cursor-pointer">
+            <div class="truncate">Auth Sanctum</div>
+            <div class="text-[10px] text-emerald-500">✓ PR #14</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shrink-0">
+        <!-- Live Subscription Quota Meters (Claude & Gemini) -->
+        <div class="p-2.5 border-t border-zinc-800/80 space-y-2">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="uppercase tracking-wider text-zinc-500">Cotas de Uso</span>
+            <span id="sidebar-quota-mode" class="font-mono text-[9px] text-emerald-400">Handoff ON</span>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="inline-flex items-center gap-1 text-zinc-300">
+                <svg class="w-3 h-3 shrink-0"><use href="#icon-claude" /></svg>
+                <span>Claude</span>
+              </span>
+              <span id="quota-claude-pct" class="text-zinc-300">68%</span>
+            </div>
+            <div class="h-1 bg-zinc-900 rounded-full overflow-hidden">
+              <div id="quota-claude-bar" class="h-full bg-zinc-300 rounded-full transition-all duration-300" style="width: 68%"></div>
+            </div>
+            <div id="quota-claude-reset" class="text-[9px] font-mono text-zinc-500 flex justify-between">
+              <span>Janela 5h</span><span>reset 2h15m</span>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="inline-flex items-center gap-1 text-zinc-300">
+                <svg class="w-3 h-3 shrink-0"><use href="#icon-agy" /></svg>
+                <span>Gemini</span>
+              </span>
+              <span id="quota-gemini-pct" class="text-zinc-300">34%</span>
+            </div>
+            <div class="h-1 bg-zinc-900 rounded-full overflow-hidden">
+              <div id="quota-gemini-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 34%"></div>
+            </div>
+            <div id="quota-gemini-reset" class="text-[9px] font-mono text-zinc-500 flex justify-between">
+              <span>Cota diária</span><span>reset 3h50m</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-2.5 border-t border-zinc-800/80 space-y-1.5 text-[10px] font-mono">
+          <div class="flex justify-between text-zinc-500"><span>Branch</span><span id="sidebar-branch-label" class="text-zinc-300">feat/pix</span></div>
+          <div class="flex justify-between text-zinc-500"><span>Alvo</span><span id="sidebar-target-label" class="text-zinc-300">WSL: Ubuntu</span></div>
+          <div class="flex justify-between text-zinc-500"><span>Stack</span><span class="text-zinc-300">PHP 8.5 • MySQL</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: Orchestration Bar + Chat + Composer -->
+    <section class="flex-1 flex flex-col bg-[#09090b] min-w-0 min-h-0">
+
+      <!-- Orchestration Status Bar (5-Subagent Squad Pipeline + Always-On Failover Simulator) -->
+      <div class="h-10 border-b border-zinc-800/80 px-3.5 flex items-center justify-between gap-2 bg-[#0c0c0e]/70 shrink-0">
+        <div class="flex items-center gap-1 text-[10px] font-mono min-w-0 overflow-x-auto">
+          <button onclick="toggleSquadModal(true)" id="phase-pill-planning" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 shrink-0" title="Planejador — Arquiteto Pragmático">
+            <svg id="ws-avatar-planning" class="w-4 h-4 shrink-0 avatar-state-done"><use href="#avatar-planner" /></svg>
+            <span id="ws-lbl-planning">Plan ✓</span>
+          </button>
+          <span class="text-zinc-700 shrink-0">→</span>
+          <button onclick="toggleSquadModal(true)" id="phase-pill-uiux" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400 shrink-0" title="Designer UI/UX — Diretor de Arte Minimalista">
+            <svg id="ws-avatar-uiux" class="w-4 h-4 shrink-0 avatar-state-done"><use href="#avatar-designer" /></svg>
+            <span id="ws-lbl-uiux">UI ✓</span>
+          </button>
+          <span class="text-zinc-700 shrink-0">→</span>
+          <button onclick="toggleSquadModal(true)" id="phase-pill-coding" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/50 border border-emerald-700/60 text-emerald-300 font-medium shrink-0" title="Desenvolvedor — Engenheiro Disciplinado TDD">
+            <svg id="ws-avatar-coding" class="w-4 h-4 shrink-0 avatar-state-active"><use href="#avatar-coder" /></svg>
+            <span id="ws-lbl-coding">Dev ●</span>
+          </button>
+          <span class="text-zinc-700 shrink-0">→</span>
+          <button onclick="toggleSquadModal(true)" id="phase-pill-review" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-500 shrink-0" title="Revisor — Staff Engineer Cético">
+            <svg id="ws-avatar-review" class="w-4 h-4 shrink-0 avatar-state-pending"><use href="#avatar-reviewer" /></svg>
+            <span id="ws-lbl-review">Rev</span>
+          </button>
+          <span class="text-zinc-700 shrink-0">→</span>
+          <button onclick="toggleSquadModal(true)" id="phase-pill-cicd" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-500 shrink-0" title="Integrador — Guardião da main">
+            <svg id="ws-avatar-cicd" class="w-4 h-4 shrink-0 avatar-state-pending"><use href="#avatar-integrator" /></svg>
+            <span id="ws-lbl-cicd">Int</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="ws-failover-select" onchange="setFailoverState(this.value)" title="Simular limite de cota (handoff espelhado)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[10px] font-mono text-zinc-300 focus:outline-none">
+            <option value="none">Cota: OK</option>
+            <option value="claude_limited">⚡ Limite Claude → Gemini</option>
+            <option value="gemini_limited">⚡ Limite Gemini → Claude</option>
+          </select>
+          <button onclick="advancePipelineStage()" id="btn-advance-phase" class="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-[10px] text-zinc-200 transition">
+            → Revisor
+          </button>
+          <button onclick="alert('git reset --hard a84f19c')" class="px-2 py-1 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400 hover:text-zinc-200 transition">
+            Reverter
+          </button>
+        </div>
+      </div>
+
+      <!-- Chat Stream -->
+      <div id="chat-stream" class="flex-1 min-h-0 overflow-y-auto px-5 py-3.5">
+        <div id="chat-messages" class="max-w-3xl mx-auto space-y-3">
+
+          <!-- User Prompt -->
+          <div class="flex justify-end">
+            <div class="max-w-lg bg-zinc-800/90 border border-zinc-700/70 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 space-y-2">
+              <p>Adicionar pagamento Pix no checkout com QR dinâmico, polling de confirmação e e-mail de recibo.</p>
+              <div class="inline-flex items-center gap-2 p-1 pr-2.5 rounded-md bg-zinc-950/80 border border-zinc-700/60">
+                <div class="w-7 h-7 rounded bg-zinc-200 p-0.5 grid grid-cols-3 gap-0.5 shrink-0">
+                  <div class="bg-zinc-950 col-span-2"></div><div class="bg-zinc-950"></div>
+                  <div class="bg-zinc-950"></div><div class="bg-zinc-950 col-span-2"></div>
+                  <div class="bg-zinc-950 col-span-2"></div><div class="bg-zinc-950"></div>
+                </div>
+                <span class="text-[10px] font-mono text-zinc-300">referencia-pix.png</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Scope & Complexity Card (Planejador) -->
+          <div class="bg-[#121215] border border-zinc-800 rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-medium text-zinc-200 flex items-center gap-2">
+                <svg class="w-6 h-6 shrink-0"><use href="#avatar-planner" /></svg>
+                <span>Planejador • Spec aprovada</span>
+                <span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[9.5px] text-violet-300">Média-Alta</span>
+              </span>
+              <span id="spec-owner-badge" class="font-mono text-[10px] text-zinc-400 shrink-0">Claude Opus • Effort High</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex gap-1" data-opt-group="polling">
+                  <button onclick="selectOption(this)" class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 font-medium">Polling 3s</button>
+                  <button onclick="selectOption(this)" class="px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800">WebSocket</button>
+                </div>
+                <span class="text-zinc-700">|</span>
+                <div class="inline-flex gap-1" data-opt-group="ttl">
+                  <button onclick="selectOption(this)" class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 font-medium">Expira 15m</button>
+                  <button onclick="selectOption(this)" class="px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800">30m</button>
+                </div>
+              </div>
+              <span class="font-mono text-[9.5px] text-zinc-500">Efforts: 3×High • 1×Med • 1×Low</span>
+            </div>
+          </div>
+
+          <!-- Live 3+3 Animated Agent Flow Board (Real-Time Mission Control) -->
+          <div class="bg-[#0e0e12] border border-zinc-800/90 rounded-xl overflow-hidden text-xs">
+            <!-- Header Bar -->
+            <div class="px-3.5 py-2 border-b border-zinc-800/80 flex items-center justify-between gap-2 bg-[#111116]">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="ws-flow-live-dot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+                <span class="font-medium text-zinc-100">Fluxo de Entrega</span>
+                <span id="ws-flow-active-pill" class="px-1.5 py-0.5 rounded bg-sky-950/50 border border-sky-800/60 font-mono text-[9.5px] text-sky-300 truncate">Desenvolvedor trabalhando</span>
+              </div>
+              <div class="flex items-center gap-2 font-mono text-[10px] shrink-0">
+                <span id="ws-flow-timer" class="text-zinc-500">01:42</span>
+                <span class="text-zinc-700">•</span>
+                <span id="progress-counter" class="text-zinc-300">3/5 etapas</span>
+              </div>
+            </div>
+
+            <!-- 3-Top + 3-Bottom Animated SVG Pipeline -->
+            <div class="px-2.5 pt-2.5 pb-1.5">
+              <svg id="ws-live-flow-svg" viewBox="0 0 680 264" preserveAspectRatio="xMidYMid meet" class="w-full h-auto block" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fluxo de entrega em tempo real com os 5 agentes">
+                <!-- Populated & updated live by renderWorkspacePipeline() -->
+              </svg>
+            </div>
+
+            <!-- Live Agent Activity Telemetry Strip -->
+            <div class="px-3.5 py-2 border-t border-zinc-800/80 bg-[#0a0a0d] flex items-center justify-between gap-2 font-mono text-[10px]">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="ws-ticker-prefix" class="text-sky-400 shrink-0">▶</span>
+                <span id="ws-ticker-text" class="text-zinc-300 truncate">Desenvolvedor: executando php artisan test --filter=PixCheckoutTest (TDD Green)</span>
+              </div>
+              <span id="ws-ticker-meta" class="text-[9.5px] text-zinc-500 shrink-0">RTK -72% tokens</span>
+            </div>
+          </div>
+
+          <!-- Mirrored Handoff / Quota Paused Banner -->
+          <div id="handoff-card" class="hidden bg-amber-950/20 border border-amber-800/50 rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span id="handoff-card-title" class="font-medium text-amber-300">⚡ Handoff espelhado ativo (cota Claude → Gemini)</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="handoff-card-meta" class="text-[10px] font-mono text-amber-400/80">Effort preservado • 0% perda</span>
+                <button id="btn-enable-handoff-now" onclick="toggleHandoffEnabled(true)" class="hidden px-2 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-700/60 text-[10px] font-mono text-emerald-300 transition">Ativar Handoff</button>
+                <button onclick="setFailoverState('none')" class="px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-amber-700/50 text-[10px] font-mono text-amber-200 transition">Resetar cota</button>
+              </div>
+            </div>
+            <p id="handoff-card-desc" class="text-[11px] text-zinc-300">Espelhamento automático: <code>Claude Opus → Gemini Neon</code> e <code>Claude Sonnet → Gemini Hydrogen</code> via <code>.specs/</code> + diff RTK.</p>
+          </div>
+
+          <!-- Final Code Review + Integrador Autopilot Banner -->
+          <div id="review-card" class="hidden bg-emerald-950/20 border border-emerald-800/50 rounded-xl p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-emerald-300 flex items-center gap-2">
+                <svg class="w-6 h-6 shrink-0"><use href="#avatar-reviewer" /></svg>
+                <span>Revisor aprovou • Liberado p/ Integrador</span>
+              </span>
+              <span class="text-[10px] font-mono text-emerald-400">Sessão limpa</span>
+            </div>
+            <p id="review-card-desc" class="text-[11px] text-zinc-300"></p>
+            <button onclick="switchInspector('versions'); runAutopilotShip();" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-600/50 text-emerald-300 text-[10px] font-mono transition">
+              <svg class="w-4 h-4 shrink-0"><use href="#avatar-integrator" /></svg>
+              <span>Acionar Integrador (Push → PR → CI/CD → main) →</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Compact Multimodal Composer -->
+      <div class="px-5 pb-3.5 pt-2 shrink-0">
+        <div id="composer-box"
+             ondragover="handleComposerDragOver(event)"
+             ondragleave="handleComposerDragLeave(event)"
+             ondrop="handleComposerDrop(event)"
+             class="max-w-3xl mx-auto bg-[#141418] border border-zinc-700/80 focus-within:border-zinc-500 rounded-xl shadow-xl transition overflow-hidden">
+          <div id="composer-attachments" class="hidden px-3 pt-2.5 flex flex-wrap gap-2"></div>
+          <div class="px-3.5 pt-2.5 pb-1.5">
+            <textarea id="chat-input"
+                      rows="2"
+                      onpaste="handleChatPaste(event)"
+                      onkeydown="handleChatKeydown(event)"
+                      placeholder="Descreva a feature ou cole um print (Ctrl+V)..."
+                      class="w-full bg-transparent text-xs text-zinc-100 placeholder-zinc-500 resize-none focus:outline-none leading-relaxed"></textarea>
+          </div>
+          <div class="px-3 py-2 flex items-center justify-between gap-2 border-t border-zinc-800/70 bg-[#111114]/70">
+            <div class="flex items-center gap-1.5">
+              <input id="screenshot-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelect(event)" />
+              <button onclick="document.getElementById('screenshot-file-input').click()" class="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-[10px] transition">Print</button>
+              <button onclick="capturePreviewScreenshot()" onmouseenter="highlightPreviewViewport(true)" onmouseleave="highlightPreviewViewport(false)" title="Tira um print do WebView Preview à direita e anexa ao chat" class="px-2 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-[10px] transition">📸 Preview → Chat</button>
+              <button onclick="insertContextChip('@checkout.blade.php')" class="hidden sm:inline px-2 py-1 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-400 font-mono text-[10px]">+@arquivo</button>
+            </div>
+            <button onclick="sendChatMessage()" class="px-3.5 py-1 bg-zinc-100 hover:bg-white text-zinc-950 text-[11px] font-semibold rounded-md transition">
+              Enviar →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector -->
+    <aside class="w-80 xl:w-96 bg-[#0c0c0e] border-l border-zinc-800/80 flex flex-col shrink-0 min-h-0">
+      <div class="h-10 border-b border-zinc-800/80 px-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-1 text-[11px]">
+          <button onclick="switchInspector('preview')" id="insp-tab-preview" class="px-2 py-1 rounded bg-zinc-800 text-zinc-100 font-medium">Preview</button>
+          <button onclick="switchInspector('mail')" id="insp-tab-mail" class="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200">E-mail <span class="text-[9px] font-mono text-zinc-400">2</span></button>
+          <button onclick="switchInspector('plan')" id="insp-tab-plan" class="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200">Spec</button>
+          <button onclick="switchInspector('versions')" id="insp-tab-versions" class="px-2 py-1 rounded text-zinc-400 hover:text-zinc-200">CI/CD</button>
+        </div>
+        <span class="text-[10px] font-mono text-emerald-400">HTTPS</span>
+      </div>
+
+      <!-- Inspector: Preview (Embedded WebView2 Browser) -->
+      <div id="insp-preview" class="flex-1 min-h-0 p-3 flex flex-col justify-between overflow-y-auto gap-2.5">
+        <div id="preview-viewport" class="flex-1 flex flex-col rounded-lg border border-zinc-800 bg-zinc-950/80 overflow-hidden transition">
+          <!-- Mini-Browser Address & Capture Toolbar -->
+          <div class="px-2 py-1.5 bg-zinc-950 border-b border-zinc-800 flex items-center justify-between gap-1.5 text-[10px] font-mono">
+            <div class="flex items-center gap-1.5 min-w-0 text-zinc-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Live HTTPS"></span>
+              <span class="truncate text-zinc-300">checkout-pix.localhost/checkout</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="capturePreviewScreenshot()" title="Capturar screenshot deste Preview e enviar para o chat" class="px-1.5 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-zinc-200 text-[9.5px] transition">📸 Chat</button>
+              <button onclick="alert('Preview recarregado')" title="Recarregar WebView" class="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200">↻</button>
+              <button onclick="alert('Abrindo https://checkout-pix.localhost/checkout no navegador do Windows')" title="Abrir no navegador externo" class="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200">↗</button>
+            </div>
+          </div>
+
+          <!-- Embedded App Content -->
+          <div class="p-3 space-y-3 flex-1">
+            <div class="bg-zinc-900/60 border border-zinc-800 rounded-lg p-3.5 space-y-3">
+              <div class="flex items-center justify-between border-b border-zinc-800 pb-2 text-xs">
+                <span class="text-zinc-300">Pedido #4092</span>
+                <span class="font-semibold text-zinc-100">R$ 249,00</span>
+              </div>
+              <div class="flex flex-col items-center py-2.5 space-y-2 bg-zinc-950 rounded border border-zinc-800/80">
+                <div class="w-24 h-24 bg-zinc-100 p-1.5 rounded grid grid-cols-4 gap-1">
+                  <div class="bg-zinc-950 col-span-2 row-span-2"></div><div class="bg-zinc-950"></div><div class="bg-zinc-950"></div>
+                  <div class="bg-zinc-950"></div><div class="bg-zinc-950 col-span-2"></div><div class="bg-zinc-950"></div>
+                  <div class="bg-zinc-950 row-span-2"></div><div class="bg-zinc-950 col-span-2"></div>
+                </div>
+                <span id="pix-status-label" class="text-[10px] text-zinc-400">Aguardando Pix (14:58)</span>
+              </div>
+              <button onclick="simulatePixPaid()" class="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-medium rounded border border-zinc-700 transition">
+                Simular Pix Pago
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-zinc-800/80 text-[10px] font-mono text-zinc-400 flex items-center justify-between shrink-0">
+          <span>Portões (UI + Mail)</span>
+          <span class="text-emerald-400">5/5 ✓</span>
+        </div>
+      </div>
+
+      <!-- Inspector: Mail -->
+      <div id="insp-mail" class="hidden flex-1 min-h-0 p-3.5 overflow-y-auto space-y-2.5 text-xs">
+        <div class="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1.5">
+          <div class="flex justify-between text-[11px]"><span class="font-medium text-zinc-100">Recibo Pix #4092</span><span class="font-mono text-[10px] text-emerald-400">Capturado</span></div>
+          <div class="text-[10px] text-zinc-400 leading-relaxed">Pagamento de <strong>R$ 249,00</strong> confirmado. ID: <code>E2E-PIX-4092</code>.</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800/70 flex justify-between text-[11px]">
+          <span class="text-zinc-300">QR Code Pix (15 min)</span>
+          <span class="font-mono text-[10px] text-zinc-500">2m</span>
+        </div>
+      </div>
+
+      <!-- Inspector: Spec & Effort Matrix -->
+      <div id="insp-plan" class="hidden flex-1 min-h-0 p-3.5 overflow-y-auto space-y-3 text-xs">
+        <div class="space-y-1.5">
+          <div class="font-mono text-[10px] text-zinc-500">.specs/checkout-pix/spec.md</div>
+          <ul class="space-y-1 text-[11px] text-zinc-300">
+            <li>✓ QR Code + Copia e Cola</li>
+            <li>✓ Expiração automática em 15 min</li>
+            <li>✓ Polling de status a cada 3s</li>
+            <li>✓ Transação idempotente no MySQL</li>
+            <li>✓ E-mail de recibo validado no Mailpit</li>
+          </ul>
+        </div>
+        <div class="pt-2.5 border-t border-zinc-800/80 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-zinc-400">tasks.md • Effort do Planejador</span>
+            <span class="text-emerald-400">Média-Alta</span>
+          </div>
+          <div id="insp-effort-list" class="space-y-1 font-mono text-[10px]"></div>
+        </div>
+      </div>
+
+      <!-- Inspector: Versions / CI/CD Autopilot -->
+      <div id="insp-versions" class="hidden flex-1 min-h-0 p-3.5 overflow-y-auto flex flex-col justify-between gap-3 text-xs">
+        <div class="space-y-2.5">
+          <div class="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1 font-mono text-[10px]">
+            <div class="text-zinc-500 uppercase text-[9px] mb-1">Commits locais (feat/pix)</div>
+            <div class="text-zinc-200">4f81b3e • feat(pix): api &amp; mail</div>
+            <div class="text-zinc-300">3a70c1e • feat(ui): qr code &amp; estados</div>
+            <div class="text-zinc-400">1d9c20a • docs(spec): checkout pix</div>
+          </div>
+
+          <div class="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1.5 text-[10px] font-mono">
+            <div class="flex items-center justify-between text-zinc-300 pb-1 border-b border-zinc-800/80">
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0"><use href="#avatar-integrator" /></svg>
+                <span>Integrador • CI/CD</span>
+              </span>
+              <span id="ship-agent-badge" class="text-zinc-300">Sonnet • Low</span>
+            </div>
+            <div class="flex items-center justify-between text-[9.5px] text-zinc-500">
+              <span>Provedor remoto</span>
+              <span id="ship-provider-label" class="text-zinc-300">GitHub</span>
+            </div>
+            <div id="ship-step-1" class="text-zinc-500">○ 1. git push origin feat/pix</div>
+            <div id="ship-step-2" class="text-zinc-500">○ 2. Abrir PR + Auto-aprovar</div>
+            <div id="ship-step-3" class="text-zinc-500">○ 3. Aguardar CI/CD (checks)</div>
+            <div id="ship-step-4" class="text-zinc-500">○ 4. Merge na main (squash)</div>
+            <div id="ship-step-5" class="text-zinc-500">○ 5. git checkout main &amp;&amp; pull</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <button onclick="runAutopilotShip()" id="btn-autopilot-ship" class="w-full py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 font-semibold rounded text-[11px] transition">
+            Piloto Automático (CI/CD → main)
+          </button>
+          <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+            <button onclick="setShipProvider('GitHub')" id="ship-prov-gh" class="py-1 bg-zinc-800 text-zinc-100 rounded border border-zinc-700 font-mono">GitHub (gh)</button>
+            <button onclick="setShipProvider('Azure Repos')" id="ship-prov-az" class="py-1 bg-zinc-950 text-zinc-400 hover:text-zinc-200 rounded border border-zinc-800 font-mono">Azure (az)</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== SCREEN 5: CONFIGURAÇÕES (ABOVE THE FOLD) ==================== -->
+  <main id="screen-settings" class="hidden flex-1 min-h-0 flex items-center justify-center px-6 py-3 overflow-hidden">
+    <div class="max-w-5xl w-full flex flex-col gap-3 overflow-hidden">
+
+    <div class="flex items-center justify-between shrink-0">
+      <div>
+        <h2 class="text-base font-semibold text-zinc-100">Configurações</h2>
+      </div>
+      <button onclick="toggleDiagnosticsModal(true)" class="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-mono text-zinc-300 transition">
+        Diagnóstico Sandbox
+      </button>
+    </div>
+
+    <!-- 2-Column Bento Settings Grid (No Vertical Overflow) -->
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+
+      <!-- Left: Definição de Agentes & Handoff Slider -->
+      <section class="bg-[#121215] border border-zinc-800/90 rounded-xl divide-y divide-zinc-800/80 text-xs">
+        <div class="px-4 py-2 flex items-center justify-between text-[10px]">
+          <span class="font-medium uppercase tracking-wider text-zinc-400">Definição de Agentes</span>
+          <div class="flex items-center gap-3 font-mono">
+            <button onclick="toggleSquadModal(true)" class="text-zinc-300 hover:text-white transition">Perfis dos Agentes</button>
+            <button onclick="resetDefaultRoles()" class="text-zinc-500 hover:text-zinc-200 transition">Padrão</button>
+          </div>
+        </div>
+
+        <!-- 5 Agent Rows with Bot Avatars -->
+        <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+          <button onclick="toggleSquadModal(true)" class="flex items-center gap-2.5 min-w-0 text-left group">
+            <svg class="w-7 h-7 shrink-0 group-hover:scale-105 transition"><use href="#avatar-planner" /></svg>
+            <div class="leading-tight min-w-0">
+              <div class="font-medium text-zinc-100">Planejador <span class="text-[9.5px] font-mono text-violet-400 ml-1">Arquiteto</span></div>
+              <div class="text-[10px] text-zinc-500 truncate">Spec, complexidade &amp; effort por tarefa</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0"><use id="set-icon-planning" href="#icon-claude" /></svg>
+            <select id="set-role-planning" onchange="setRoleModel('planning', this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200">
+              <option value="claude-opus" selected>Claude Opus</option>
+              <option value="claude-sonnet">Claude Sonnet</option>
+              <option value="gemini-neon">Gemini Neon</option>
+              <option value="gemini-hydrogen">Gemini Hydrogen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+          <button onclick="toggleSquadModal(true)" class="flex items-center gap-2.5 min-w-0 text-left group">
+            <svg class="w-7 h-7 shrink-0 group-hover:scale-105 transition"><use href="#avatar-designer" /></svg>
+            <div class="leading-tight min-w-0">
+              <div class="font-medium text-zinc-100">Designer UI/UX <span class="text-[9.5px] font-mono text-pink-400 ml-1">Diretor Arte</span></div>
+              <div class="text-[10px] text-zinc-500 truncate">Hierarquia visual, layout &amp; componentes</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0"><use id="set-icon-uiux" href="#icon-agy" /></svg>
+            <select id="set-role-uiux" onchange="setRoleModel('uiux', this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200">
+              <option value="claude-opus">Claude Opus</option>
+              <option value="claude-sonnet">Claude Sonnet</option>
+              <option value="gemini-neon" selected>Gemini Neon</option>
+              <option value="gemini-hydrogen">Gemini Hydrogen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+          <button onclick="toggleSquadModal(true)" class="flex items-center gap-2.5 min-w-0 text-left group">
+            <svg class="w-7 h-7 shrink-0 group-hover:scale-105 transition"><use href="#avatar-coder" /></svg>
+            <div class="leading-tight min-w-0">
+              <div class="font-medium text-zinc-100">Desenvolvedor <span class="text-[9.5px] font-mono text-sky-400 ml-1">Eng. TDD</span></div>
+              <div class="text-[10px] text-zinc-500 truncate">Backend, lógica, TDD Red-Green &amp; portões</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0"><use id="set-icon-coding" href="#icon-agy" /></svg>
+            <select id="set-role-coding" onchange="setRoleModel('coding', this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200">
+              <option value="claude-opus">Claude Opus</option>
+              <option value="claude-sonnet">Claude Sonnet</option>
+              <option value="gemini-neon" selected>Gemini Neon</option>
+              <option value="gemini-hydrogen">Gemini Hydrogen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+          <button onclick="toggleSquadModal(true)" class="flex items-center gap-2.5 min-w-0 text-left group">
+            <svg class="w-7 h-7 shrink-0 group-hover:scale-105 transition"><use href="#avatar-reviewer" /></svg>
+            <div class="leading-tight min-w-0">
+              <div class="font-medium text-zinc-100">Revisor <span class="text-[9.5px] font-mono text-amber-400 ml-1">Staff Cético</span></div>
+              <div class="text-[10px] text-zinc-500 truncate">Auditoria em sessão limpa contra a spec</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0"><use id="set-icon-review" href="#icon-claude" /></svg>
+            <select id="set-role-review" onchange="setRoleModel('review', this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200">
+              <option value="claude-opus" selected>Claude Opus</option>
+              <option value="claude-sonnet">Claude Sonnet</option>
+              <option value="gemini-neon">Gemini Neon</option>
+              <option value="gemini-hydrogen">Gemini Hydrogen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+          <button onclick="toggleSquadModal(true)" class="flex items-center gap-2.5 min-w-0 text-left group">
+            <svg class="w-7 h-7 shrink-0 group-hover:scale-105 transition"><use href="#avatar-integrator" /></svg>
+            <div class="leading-tight min-w-0">
+              <div class="font-medium text-zinc-100">Integrador <span class="text-[9.5px] font-mono text-emerald-400 ml-1">Guardião main</span></div>
+              <div class="text-[10px] text-zinc-500 truncate">Push, PR, checks CI/CD, merge &amp; pull</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0"><use id="set-icon-cicd" href="#icon-claude" /></svg>
+            <select id="set-role-cicd" onchange="setRoleModel('cicd', this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[11px] font-mono text-zinc-200">
+              <option value="claude-opus">Claude Opus</option>
+              <option value="claude-sonnet" selected>Claude Sonnet</option>
+              <option value="gemini-neon">Gemini Neon</option>
+              <option value="gemini-hydrogen">Gemini Hydrogen</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Configurable Handoff Toggle Slider Block -->
+        <div class="px-3.5 py-2.5 bg-zinc-950/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div id="set-handoff-title" class="text-[11px] font-medium text-emerald-400">⇄ Handoff automático de cota</div>
+              <div id="set-handoff-desc" class="text-[10px] text-zinc-500">Espelha para o outro provedor em rate limit (429)</div>
+            </div>
+            <button type="button" role="switch" aria-checked="true" id="set-handoff-switch" onclick="toggleHandoffEnabled()" class="toggle-switch" data-on="true" aria-label="Ativar ou desativar handoff automático de cota">
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div id="set-handoff-mirrors" class="grid grid-cols-2 gap-1.5 font-mono text-[10px] transition">
+            <div class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-between text-zinc-300">
+              <span>Claude Opus</span><span class="text-emerald-400">↔</span><span>Gemini Neon</span>
+            </div>
+            <div class="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 flex items-center justify-between text-zinc-300">
+              <span>Claude Sonnet</span><span class="text-emerald-400">↔</span><span>Gemini Hyd.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="font-medium text-zinc-200">Effort dinâmico pelo Planejador</div>
+            <div class="text-[10px] text-zinc-500">Define Low / Med / High por tarefa conforme complexidade</div>
+          </div>
+          <button type="button" role="switch" aria-checked="true" id="toggle-auto-effort" onclick="toggleAutoEffort()" class="toggle-switch" data-on="true" aria-label="Ativar ou desativar effort dinâmico">
+            <span class="toggle-knob"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right: Machine, CI/CD, Ports & Quality Gates -->
+      <section class="bg-[#121215] border border-zinc-800/90 rounded-xl divide-y divide-zinc-800/80 text-xs">
+        <div class="px-4 py-2 text-[10px] font-medium uppercase tracking-wider text-zinc-400">Máquina WSL2, CI/CD &amp; Portões</div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="font-medium text-zinc-200">Piloto Automático CI/CD → main</div>
+            <div class="text-[10px] text-zinc-500">Push → PR → Auto-aprovar → CI ✓ → Merge + pull</div>
+          </div>
+          <input type="checkbox" checked class="accent-zinc-200 w-3.5 h-3.5" />
+        </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div class="font-medium text-zinc-200">Provedor Git padrão</div>
+          <select onchange="setShipProvider(this.value)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1 text-[11px] text-zinc-200">
+            <option value="GitHub">GitHub (gh)</option>
+            <option value="Azure Repos">Azure Repos (az)</option>
+          </select>
+        </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="font-medium text-zinc-200">Autostart dos serviços</div>
+            <div class="text-[10px] text-zinc-500">Sobe Nginx, banco e Mailpit ao abrir projeto</div>
+          </div>
+          <input type="checkbox" checked class="accent-zinc-200 w-3.5 h-3.5" />
+        </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="font-medium text-zinc-200">Code Review em sessão limpa</div>
+            <div class="text-[10px] text-zinc-500">Audita diff final contra a spec antes do PR</div>
+          </div>
+          <input type="checkbox" checked class="accent-zinc-200 w-3.5 h-3.5" />
+        </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="font-medium text-zinc-200">CA HTTPS Local (<code>*.localhost</code>)</div>
+            <div class="text-[10px] text-zinc-500">Windows Root + WSL/NSS</div>
+          </div>
+          <button onclick="alert('CA validada no Windows e WSL!')" class="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300">Revalidar</button>
+        </div>
+
+        <div class="p-3 space-y-2">
+          <div class="text-[11px] font-medium text-zinc-200">Portas Locais</div>
+          <div class="grid grid-cols-4 gap-2 font-mono text-[10px]">
+            <div class="p-2 rounded bg-zinc-950 border border-zinc-800 text-center">
+              <div class="text-zinc-500">HTTPS</div><div class="text-zinc-200 mt-0.5">80/443</div>
+            </div>
+            <div class="p-2 rounded bg-zinc-950 border border-zinc-800 text-center">
+              <div class="text-zinc-500">PG</div><div class="text-zinc-200 mt-0.5">15432</div>
+            </div>
+            <div class="p-2 rounded bg-zinc-950 border border-zinc-800 text-center">
+              <div class="text-zinc-500">MySQL</div><div class="text-zinc-200 mt-0.5">13306</div>
+            </div>
+            <div class="p-2 rounded bg-zinc-950 border border-zinc-800 text-center">
+              <div class="text-zinc-500">Mailpit</div><div class="text-zinc-200 mt-0.5">11025</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+    </div>
+  </main>
+
+  <!-- Agent Profiles Modal (Bot Avatars + Archetypes + System Prompts) -->
+  <div id="squad-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50" onclick="toggleSquadModal(false)">
+    <div class="bg-[#121215] border border-zinc-800 rounded-xl max-w-4xl w-full p-4 space-y-3 text-xs" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-zinc-100 text-sm">Definição de Agentes • Perfis</span>
+          <span id="squad-modal-handoff-pill" class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-emerald-400">5 Agentes • Handoff ON</span>
+        </div>
+        <button onclick="toggleSquadModal(false)" class="text-zinc-400 hover:text-zinc-100 px-1.5">✕</button>
+      </div>
+      <div id="squad-modal-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <!-- Populated dynamically by renderSquadModal() -->
+      </div>
+      <div class="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[10px] font-mono text-zinc-500">
+        <span id="squad-modal-footer-note">Personalidade e system prompt preservados durante handoff de cota</span>
+        <span class="text-emerald-400">Opus ↔ Neon • Sonnet ↔ Hydrogen</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Diagnostics Modal (keeps Settings 100% above the fold) -->
+  <div id="diagnostics-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50" onclick="toggleDiagnosticsModal(false)">
+    <div class="bg-[#121215] border border-zinc-800 rounded-xl max-w-lg w-full p-4 space-y-3 text-xs" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+        <span class="font-medium text-zinc-100">Diagnóstico do Sandbox</span>
+        <button onclick="toggleDiagnosticsModal(false)" class="text-zinc-400 hover:text-zinc-100">✕</button>
+      </div>
+      <div class="space-y-1.5 font-mono text-[11px] text-zinc-400">
+        <div class="flex justify-between"><span>Motor (v1):</span><span class="text-zinc-200">WSL2 Ubuntu-24.04 (ext4)</span></div>
+        <div class="flex justify-between"><span>Sandbox:</span><span class="text-zinc-200">~/.agentic-studio/runtime</span></div>
+        <div class="flex justify-between"><span>Runtimes:</span><span class="text-zinc-200">PHP 8.5, Node 24, Py 3.13, Go 1.24, Rust 1.86</span></div>
+        <div class="flex justify-between"><span>Serviços:</span><span class="text-zinc-200">Nginx 1.30, PG 17, MySQL 8.4, Mailpit 1.31</span></div>
+        <div class="flex justify-between"><span>Skills &amp; CLI:</span><span class="text-zinc-200">tlc-spec, caveman, impeccable, rtk, playwright</span></div>
+        <div class="flex justify-between"><span>Roadmap v2:</span><span class="text-zinc-500">WindowsLocal + SSH Remoto</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Model Catalog & Role-Based Orchestration State =====
+    const MODELS = {
+      'claude-opus':     { id: 'claude-opus',     name: 'Claude Opus',     short: 'Opus',     provider: 'claude', icon: '#icon-claude', tier: 'frontier', mirror: 'gemini-neon' },
+      'claude-sonnet':   { id: 'claude-sonnet',   name: 'Claude Sonnet',   short: 'Sonnet',   provider: 'claude', icon: '#icon-claude', tier: 'fast',     mirror: 'gemini-hydrogen' },
+      'gemini-neon':     { id: 'gemini-neon',     name: 'Gemini Neon',     short: 'Neon',     provider: 'gemini', icon: '#icon-agy',    tier: 'frontier', mirror: 'claude-opus' },
+      'gemini-hydrogen': { id: 'gemini-hydrogen', name: 'Gemini Hydrogen', short: 'Hydrogen', provider: 'gemini', icon: '#icon-agy',    tier: 'fast',     mirror: 'claude-sonnet' },
+    };
+
+    const DEFAULT_ROLES = {
+      planning: 'claude-opus',
+      uiux:     'gemini-neon',
+      coding:   'gemini-neon',
+      review:   'claude-opus',
+      cicd:     'claude-sonnet',
+    };
+
+    // ===== Subagent Squad Personas & Visual Faces =====
+    const SQUAD = {
+      planning: {
+        role: 'planning',
+        name: 'Planejador',
+        short: 'Plan',
+        avatar: '#avatar-planner',
+        archetype: 'Arquiteto Pragmático',
+        accent: 'text-violet-400',
+        border: 'border-violet-800/50',
+        bg: 'bg-violet-950/20',
+        prompt: 'Objetivo e avesso a escopo vago. Conduz entrevista TLC, gera .specs/ e define o effort (Low/Med/High) de cada tarefa.',
+        skills: ['tlc-spec', 'effort-sizer'],
+      },
+      uiux: {
+        role: 'uiux',
+        name: 'Designer UI/UX',
+        short: 'UI',
+        avatar: '#avatar-designer',
+        archetype: 'Diretor de Arte',
+        accent: 'text-pink-400',
+        border: 'border-pink-800/50',
+        bg: 'bg-pink-950/20',
+        prompt: 'Rigoroso com hierarquia, contraste e above-the-fold. Consome prints (Ctrl+V/Preview) e valida o visual no browser.',
+        skills: ['impeccable', 'playwright'],
+      },
+      coding: {
+        role: 'coding',
+        name: 'Desenvolvedor',
+        short: 'Dev',
+        avatar: '#avatar-coder',
+        archetype: 'Engenheiro TDD',
+        accent: 'text-sky-400',
+        border: 'border-sky-800/50',
+        bg: 'bg-sky-950/20',
+        prompt: 'Metódico, zero atalhos. Executa TDD Red-Green estrito, valida portões locais (testes, lint, Mailpit) e commits atômicos.',
+        skills: ['tdd-gates', 'rtk', 'caveman'],
+      },
+      review: {
+        role: 'review',
+        name: 'Revisor',
+        short: 'Rev',
+        avatar: '#avatar-reviewer',
+        archetype: 'Staff Cético',
+        accent: 'text-amber-400',
+        border: 'border-amber-800/50',
+        bg: 'bg-amber-950/20',
+        prompt: 'Sessão limpa sem viés. Audita o git diff contra a spec.md buscando bugs reais, segurança e edge cases.',
+        skills: ['clean-review', 'spec-audit'],
+      },
+      cicd: {
+        role: 'cicd',
+        name: 'Integrador',
+        short: 'Int',
+        avatar: '#avatar-integrator',
+        archetype: 'Guardião da main',
+        accent: 'text-emerald-400',
+        border: 'border-emerald-800/50',
+        bg: 'bg-emerald-950/20',
+        prompt: 'Rápido e rigoroso com CI verde. Faz push, abre/auto-aprova PR, vigia checks, corrige CI, faz merge na main e git pull.',
+        skills: ['gh / az', 'ci-autopilot'],
+      },
+    };
+
+    const PIPELINE_TASKS = [
+      { role: 'planning', label: '1. Spec, complexidade & plano',                        effort: 'High', commit: '1d9c20a' },
+      { role: 'uiux',     label: '2. Layout QR Code, estados & responsividade',          effort: 'Med',  commit: '3a70c1e' },
+      { role: 'coding',   label: '3. Migration MySQL, API Pix, polling (TDD + Portões)', effort: 'High', commit: '4f81b3e' },
+      { role: 'review',   label: '4. Code Review em sessão limpa vs spec',               effort: 'High', commit: 'aprovado' },
+      { role: 'cicd',     label: '5. Push, PR, CI/CD, Merge main & git pull',            effort: 'Low',  commit: 'main ✓' },
+    ];
+
+    const appState = {
+      roles: { ...DEFAULT_ROLES },
+      handoffEnabled: true, // true = mirror failover | false = pause until quota resets
+      failover: 'none',     // 'none' | 'claude_limited' | 'gemini_limited'
+      autoEffort: true,
+      stageIndex: 2,        // 0..4 (default: coding active)
+    };
+
+    function getEffectiveModel(role) {
+      const configured = MODELS[appState.roles[role]];
+      const isAffected =
+        (appState.failover === 'claude_limited' && configured.provider === 'claude') ||
+        (appState.failover === 'gemini_limited' && configured.provider === 'gemini');
+
+      if (isAffected) {
+        if (appState.handoffEnabled) {
+          return { ...MODELS[configured.mirror], handedOff: true, paused: false, from: configured };
+        }
+        return { ...configured, handedOff: false, paused: true, from: null };
+      }
+      return { ...configured, handedOff: false, paused: false, from: null };
+    }
+
+    function toggleHandoffEnabled(forceVal) {
+      appState.handoffEnabled = typeof forceVal === 'boolean' ? forceVal : !appState.handoffEnabled;
+      syncOrchestrationUI();
+    }
+
+    function toggleAutoEffort() {
+      appState.autoEffort = !appState.autoEffort;
+      syncOrchestrationUI();
+    }
+
+    function setRoleModel(role, modelId) {
+      if (!MODELS[modelId]) return;
+      appState.roles[role] = modelId;
+      syncOrchestrationUI();
+    }
+
+    function resetDefaultRoles() {
+      appState.roles = { ...DEFAULT_ROLES };
+      syncOrchestrationUI();
+    }
+
+    function setFailoverState(state) {
+      appState.failover = state;
+      syncOrchestrationUI();
+      if (state !== 'none') {
+        const stream = document.getElementById('chat-stream');
+        if (stream) stream.scrollTop = stream.scrollHeight;
+      }
+    }
+
+    function effortBadgeHtml(effort) {
+      if (!appState.autoEffort) return '';
+      const cls = effort === 'High'
+        ? 'bg-zinc-800/90 text-zinc-200 border-zinc-700'
+        : effort === 'Med'
+          ? 'bg-zinc-900 text-zinc-300 border-zinc-800'
+          : 'bg-zinc-950 text-zinc-400 border-zinc-800';
+      return `<span class="px-1.5 py-0.5 rounded border text-[9px] font-mono ${cls}">Effort:${effort}</span>`;
+    }
+
+    const serviceStates = {
+      nginx: { active: true, mem: '12 MB' },
+      postgres: { active: true, mem: '34 MB' },
+      mysql: { active: true, mem: '88 MB' },
+      appserver: { active: true, mem: '41 MB' },
+      mailpit: { active: true, mem: '9 MB' }
+    };
+
+    function switchScreen(name) {
+      ['onboarding', 'wizard', 'environment', 'workspace', 'settings'].forEach(id => {
+        document.getElementById('screen-' + id).classList.add('hidden');
+        const tab = document.getElementById('tab-' + id);
+        tab.classList.remove('bg-zinc-800', 'text-zinc-100', 'font-medium');
+        tab.classList.add('text-zinc-400');
+      });
+      document.getElementById('screen-' + name).classList.remove('hidden');
+      const activeTab = document.getElementById('tab-' + name);
+      activeTab.classList.add('bg-zinc-800', 'text-zinc-100', 'font-medium');
+      activeTab.classList.remove('text-zinc-400');
+    }
+
+    function syncOrchestrationUI() {
+      const rolesList = ['planning', 'uiux', 'coding', 'review', 'cicd'];
+      const eff = {};
+      rolesList.forEach(r => { eff[r] = getEffectiveModel(r); });
+
+      const isLimitHit = appState.failover !== 'none';
+      const isClaudeLim = appState.failover === 'claude_limited';
+      const isGeminiLim = appState.failover === 'gemini_limited';
+      const isPaused = isLimitHit && !appState.handoffEnabled;
+      const isMirrored = isLimitHit && appState.handoffEnabled;
+
+      // 0. Sync Handoff & Effort Sliders (Wizard + Settings)
+      const setSwitch = (id, on) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.dataset.on = String(on);
+        el.setAttribute('aria-checked', String(on));
+      };
+      setSwitch('wiz-handoff-switch', appState.handoffEnabled);
+      setSwitch('set-handoff-switch', appState.handoffEnabled);
+      setSwitch('toggle-auto-effort', appState.autoEffort);
+
+      const wizCard = document.getElementById('wiz-handoff-card');
+      const wizTitle = document.getElementById('wiz-handoff-title');
+      const wizSub = document.getElementById('wiz-handoff-sub');
+      if (wizCard && wizTitle && wizSub) {
+        if (appState.handoffEnabled) {
+          wizCard.className = 'cursor-pointer px-2.5 py-1.5 rounded-lg bg-emerald-950/20 border border-emerald-800/50 flex flex-col justify-center leading-tight transition select-none';
+          wizTitle.className = 'text-[10px] font-mono text-emerald-400 truncate';
+          wizTitle.textContent = '⇄ Handoff ativo';
+          wizSub.textContent = 'Opus↔Neon • Sonnet↔Hydrogen';
+        } else {
+          wizCard.className = 'cursor-pointer px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 flex flex-col justify-center leading-tight transition select-none';
+          wizTitle.className = 'text-[10px] font-mono text-zinc-400 truncate';
+          wizTitle.textContent = '⏸ Handoff desativado';
+          wizSub.textContent = 'Pausa ao atingir limite até resetar';
+        }
+      }
+
+      const setHTitle = document.getElementById('set-handoff-title');
+      const setHDesc = document.getElementById('set-handoff-desc');
+      const setHMirrors = document.getElementById('set-handoff-mirrors');
+      if (setHTitle && setHDesc && setHMirrors) {
+        if (appState.handoffEnabled) {
+          setHTitle.className = 'text-[11px] font-medium text-emerald-400';
+          setHTitle.textContent = '⇄ Handoff automático de cota';
+          setHDesc.textContent = 'Espelha para o outro provedor em rate limit (429)';
+          setHMirrors.classList.remove('opacity-40');
+        } else {
+          setHTitle.className = 'text-[11px] font-medium text-zinc-300';
+          setHTitle.textContent = '⏸ Handoff desativado (pausa no limite)';
+          setHDesc.textContent = 'Ao bater no limite (429), tudo pausa até a cota resetar';
+          setHMirrors.classList.add('opacity-40');
+        }
+      }
+
+      // 1. Header Pill
+      const headerPill = document.getElementById('header-mode-pill');
+      const headerText = document.getElementById('header-mode-text');
+      const headerSep = document.getElementById('header-mode-sep');
+      if (isPaused) {
+        headerPill.className = 'hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-red-950/50 hover:bg-red-950/70 text-red-300 border border-red-800/60 font-mono text-[10px] transition';
+        document.getElementById('header-icon-primary').setAttribute('href', isClaudeLim ? '#icon-claude' : '#icon-agy');
+        document.getElementById('header-icon-secondary').setAttribute('href', isClaudeLim ? '#icon-claude' : '#icon-agy');
+        headerSep.textContent = '⏸';
+        headerText.textContent = isClaudeLim ? 'Pausado: Claude' : 'Pausado: Gemini';
+      } else if (isMirrored) {
+        headerPill.className = 'hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-950/50 hover:bg-amber-950/70 text-amber-300 border border-amber-700/60 font-mono text-[10px] transition';
+        document.getElementById('header-icon-primary').setAttribute('href', isClaudeLim ? '#icon-claude' : '#icon-agy');
+        document.getElementById('header-icon-secondary').setAttribute('href', isClaudeLim ? '#icon-agy' : '#icon-claude');
+        headerSep.textContent = '→';
+        headerText.textContent = isClaudeLim ? 'Handoff: Gemini' : 'Handoff: Claude';
+      } else {
+        headerPill.className = 'hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 font-mono text-[10px] transition';
+        document.getElementById('header-icon-primary').setAttribute('href', '#icon-claude');
+        document.getElementById('header-icon-secondary').setAttribute('href', '#icon-agy');
+        headerSep.textContent = appState.handoffEnabled ? '⇄' : '•';
+        headerText.textContent = appState.handoffEnabled ? '5 Agentes • Handoff ON' : '5 Agentes • Pausa cota';
+      }
+
+      // 2. Onboarding Hero Failover Buttons & Caption
+      ['none', 'claude_limited', 'gemini_limited'].forEach(st => {
+        const key = st === 'none' ? 'none' : (st === 'claude_limited' ? 'claude' : 'gemini');
+        const btn = document.getElementById('hero-failover-' + key);
+        if (!btn) return;
+        const active = appState.failover === st;
+        if (active && st !== 'none') {
+          btn.className = isPaused
+            ? 'px-2 py-0.5 rounded bg-red-950/70 border border-red-800/70 text-red-300 font-medium transition'
+            : 'px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/60 text-amber-300 font-medium transition';
+        } else if (active) {
+          btn.className = 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100 font-medium transition';
+        } else {
+          btn.className = 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200 transition';
+        }
+      });
+
+      const heroCaption = document.getElementById('hero-flow-caption');
+      if (isPaused) {
+        const prov = isClaudeLim ? 'Claude' : 'Gemini';
+        heroCaption.innerHTML = `<span class="text-red-400">⏸ Cota ${prov} (429)</span><span class="text-zinc-600">•</span><span class="text-zinc-300">Handoff OFF: execução pausada até reset</span>`;
+      } else if (isClaudeLim) {
+        heroCaption.innerHTML = `<span class="text-amber-400">⚡ Cota Claude (429)</span><span class="text-zinc-600">→</span><svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-agy" /></svg><span class="text-amber-200">Handoff p/ Gemini (Opus→Neon • Sonnet→Hyd)</span>`;
+      } else if (isGeminiLim) {
+        heroCaption.innerHTML = `<span class="text-amber-400">⚡ Cota Gemini (429)</span><span class="text-zinc-600">→</span><svg class="w-3.5 h-3.5 shrink-0"><use href="#icon-claude" /></svg><span class="text-amber-200">Handoff p/ Claude (Neon→Opus • Hyd→Sonnet)</span>`;
+      } else {
+        heroCaption.innerHTML = `
+          <button onclick="toggleSquadModal(true)" class="inline-flex items-center gap-1.5 hover:text-white transition" title="Ver perfis e personalidades dos agentes">
+            <svg class="w-4 h-4 shrink-0"><use href="#avatar-planner" /></svg><span>Planejador</span>
+            <span class="text-zinc-600">→</span>
+            <svg class="w-4 h-4 shrink-0"><use href="#avatar-designer" /></svg><span>Designer</span>
+            <span class="text-zinc-600">→</span>
+            <svg class="w-4 h-4 shrink-0"><use href="#avatar-coder" /></svg><span>Desenvolvedor</span>
+            <span class="text-zinc-600">→</span>
+            <svg class="w-4 h-4 shrink-0"><use href="#avatar-reviewer" /></svg><span>Revisor</span>
+            <span class="text-zinc-600">→</span>
+            <svg class="w-4 h-4 shrink-0"><use href="#avatar-integrator" /></svg><span>Integrador</span>
+          </button>`;
+      }
+
+      // 3. Onboarding Hero SVG Nodes & Arcs (shows effective model cleanly; concrete efforts live per-task in Workspace)
+      document.getElementById('svg-icon-arc').setAttribute('href', eff.planning.icon);
+      document.getElementById('svg-arc-label').textContent = appState.autoEffort
+        ? `App calibra Planejador (${eff.planning.short}) → define effort/task`
+        : `Planejador (${eff.planning.short}) gera spec & tarefas`;
+
+      const handoffArc = document.getElementById('svg-handoff-arc');
+      const handoffPath = document.getElementById('svg-handoff-path');
+      const handoffPill = document.getElementById('svg-handoff-pill');
+      const bottomLabel = document.getElementById('svg-bottom-label');
+      if (isPaused) {
+        handoffArc.setAttribute('opacity', '1');
+        handoffPath.setAttribute('stroke', '#f87171');
+        handoffPill.setAttribute('stroke', '#991b1b');
+        bottomLabel.setAttribute('fill', '#fca5a5');
+        bottomLabel.textContent = '⏸ Handoff OFF • Execução pausada até resetar a cota';
+      } else if (isMirrored) {
+        handoffArc.setAttribute('opacity', '1');
+        handoffPath.setAttribute('stroke', '#fbbf24');
+        handoffPill.setAttribute('stroke', '#b45309');
+        bottomLabel.setAttribute('fill', '#fcd34d');
+        bottomLabel.textContent = isClaudeLim
+          ? '⚡ Handoff ativo • Opus → Neon • Sonnet → Hydrogen'
+          : '⚡ Handoff ativo • Neon → Opus • Hydrogen → Sonnet';
+      } else if (appState.handoffEnabled) {
+        handoffArc.setAttribute('opacity', '0.82');
+        handoffPath.setAttribute('stroke', '#52525b');
+        handoffPill.setAttribute('stroke', '#2e2e36');
+        bottomLabel.setAttribute('fill', '#d4d4d8');
+        bottomLabel.textContent = 'Handoff ON • Opus ↔ Neon • Sonnet ↔ Hydrogen';
+      } else {
+        handoffArc.setAttribute('opacity', '0.55');
+        handoffPath.setAttribute('stroke', '#3f3f46');
+        handoffPill.setAttribute('stroke', '#27272a');
+        bottomLabel.setAttribute('fill', '#a1a1aa');
+        bottomLabel.textContent = '⏸ Handoff OFF • Pausa no limite até a cota resetar';
+      }
+
+      rolesList.forEach(role => {
+        const m = eff[role];
+        const iconEl = document.getElementById('svg-icon-' + role);
+        const textEl = document.getElementById('svg-role-' + role);
+        const badgeEl = document.getElementById('svg-badge-' + role);
+        if (iconEl) iconEl.setAttribute('href', m.icon);
+        if (textEl) {
+          const displayModel = m.id === 'gemini-hydrogen' ? 'Gemini Hyd.' : m.name;
+          const shortName = m.short === 'Hydrogen' ? 'Hyd.' : m.short;
+          textEl.textContent = m.paused
+            ? `${shortName} • Pausado`
+            : (m.handedOff ? `${displayModel} ⇄` : displayModel);
+          textEl.setAttribute('fill', m.paused ? '#fca5a5' : (m.handedOff ? '#fcd34d' : (role === 'cicd' ? '#a7f3d0' : '#e4e4e7')));
+        }
+        if (badgeEl) {
+          badgeEl.setAttribute('stroke', m.paused ? '#991b1b' : (m.handedOff ? '#b45309' : (role === 'cicd' ? '#14533c' : '#27272a')));
+        }
+      });
+
+      // 4. Sync Wizard & Settings Role Dropdowns + Brand Icons
+      rolesList.forEach(role => {
+        const cfg = MODELS[appState.roles[role]];
+        const wizSel = document.getElementById('wiz-role-' + role);
+        const setSel = document.getElementById('set-role-' + role);
+        const wizIcon = document.getElementById('wiz-icon-' + role);
+        const setIcon = document.getElementById('set-icon-' + role);
+        if (wizSel && wizSel.value !== cfg.id) wizSel.value = cfg.id;
+        if (setSel && setSel.value !== cfg.id) setSel.value = cfg.id;
+        if (wizIcon) wizIcon.setAttribute('href', cfg.icon);
+        if (setIcon) setIcon.setAttribute('href', cfg.icon);
+      });
+
+      // 5. Sync Workspace Failover Selector & Banners
+      const wsFailSel = document.getElementById('ws-failover-select');
+      if (wsFailSel) {
+        wsFailSel.value = appState.failover;
+        wsFailSel.className = isPaused
+          ? 'bg-red-950/40 border border-red-800/70 rounded px-2 py-1 text-[10px] font-mono text-red-300 focus:outline-none'
+          : isMirrored
+            ? 'bg-amber-950/40 border border-amber-700/70 rounded px-2 py-1 text-[10px] font-mono text-amber-300 focus:outline-none'
+            : 'bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-[10px] font-mono text-zinc-300 focus:outline-none';
+      }
+
+      const handoffCard = document.getElementById('handoff-card');
+      const enableNowBtn = document.getElementById('btn-enable-handoff-now');
+      const handoffMeta = document.getElementById('handoff-card-meta');
+      if (isPaused) {
+        const prov = isClaudeLim ? 'Claude' : 'Gemini';
+        handoffCard.className = 'bg-red-950/20 border border-red-800/60 rounded-xl p-3 space-y-1.5 text-xs';
+        document.getElementById('handoff-card-title').className = 'font-medium text-red-300';
+        document.getElementById('handoff-card-title').textContent = `⏸ Execução pausada — limite de cota (${prov})`;
+        handoffMeta.textContent = 'Aguardando reset';
+        handoffMeta.className = 'text-[10px] font-mono text-red-400/80';
+        enableNowBtn.classList.remove('hidden');
+        document.getElementById('handoff-card-desc').innerHTML =
+          `O slider de <strong>Handoff</strong> está desativado. Todo o fluxo foi parado com segurança com estado salvo em <code>.specs/</code> até a cota do <strong>${prov}</strong> resetar.`;
+      } else if (isMirrored) {
+        handoffCard.className = 'bg-amber-950/20 border border-amber-800/50 rounded-xl p-3 space-y-1.5 text-xs';
+        document.getElementById('handoff-card-title').className = 'font-medium text-amber-300';
+        document.getElementById('handoff-card-title').textContent = isClaudeLim
+          ? '⚡ Handoff espelhado ativo (limite Claude → Gemini)'
+          : '⚡ Handoff espelhado ativo (limite Gemini → Claude)';
+        handoffMeta.textContent = 'Effort preservado • 0% perda';
+        handoffMeta.className = 'text-[10px] font-mono text-amber-400/80';
+        enableNowBtn.classList.add('hidden');
+        document.getElementById('handoff-card-desc').innerHTML = isClaudeLim
+          ? 'Todas as etapas Claude foram espelhadas automaticamente: <code>Claude Opus → Gemini Neon</code> e <code>Claude Sonnet → Gemini Hydrogen</code> via <code>.specs/</code> + diff RTK.'
+          : 'Todas as etapas Gemini foram espelhadas automaticamente: <code>Gemini Neon → Claude Opus</code> e <code>Gemini Hydrogen → Claude Sonnet</code> via <code>.specs/</code> + diff RTK.';
+      } else {
+        handoffCard.className = 'hidden bg-amber-950/20 border border-amber-800/50 rounded-xl p-3 space-y-1.5 text-xs';
+      }
+
+      // 6. Render Quota Meters, Workspace Pipeline, Tasks, Spec Effort Matrix, CI/CD & Squad Modal
+      renderQuotaMeters();
+      renderWorkspacePipeline(eff);
+      renderSquadModal(eff);
+    }
+
+    function renderQuotaMeters() {
+      const isClaudeLim = appState.failover === 'claude_limited';
+      const isGeminiLim = appState.failover === 'gemini_limited';
+
+      const claudePct = isClaudeLim ? 100 : 68;
+      const geminiPct = isGeminiLim ? 100 : 34;
+
+      const modeEl = document.getElementById('sidebar-quota-mode');
+      if (modeEl) {
+        modeEl.textContent = appState.handoffEnabled ? 'Handoff ON' : 'Pausa 429';
+        modeEl.className = appState.handoffEnabled ? 'font-mono text-[9px] text-emerald-400' : 'font-mono text-[9px] text-zinc-500';
+      }
+
+      const cPctEl = document.getElementById('quota-claude-pct');
+      const cBarEl = document.getElementById('quota-claude-bar');
+      const cResetEl = document.getElementById('quota-claude-reset');
+      if (cPctEl && cBarEl && cResetEl) {
+        cPctEl.textContent = isClaudeLim ? '100% 429' : `${claudePct}%`;
+        cPctEl.className = isClaudeLim ? 'text-red-400 font-medium' : 'text-zinc-300';
+        cBarEl.style.width = `${claudePct}%`;
+        cBarEl.className = `h-full rounded-full transition-all duration-300 ${isClaudeLim ? 'bg-red-400' : 'bg-amber-400/80'}`;
+        cResetEl.innerHTML = isClaudeLim
+          ? '<span class="text-red-400">Limite atingido</span><span class="text-red-300">reset 1h42m</span>'
+          : '<span>Janela 5h</span><span>reset 2h15m</span>';
+      }
+
+      const gPctEl = document.getElementById('quota-gemini-pct');
+      const gBarEl = document.getElementById('quota-gemini-bar');
+      const gResetEl = document.getElementById('quota-gemini-reset');
+      if (gPctEl && gBarEl && gResetEl) {
+        gPctEl.textContent = isGeminiLim ? '100% 429' : `${geminiPct}%`;
+        gPctEl.className = isGeminiLim ? 'text-red-400 font-medium' : 'text-zinc-300';
+        gBarEl.style.width = `${geminiPct}%`;
+        gBarEl.className = `h-full rounded-full transition-all duration-300 ${isGeminiLim ? 'bg-red-400' : 'bg-emerald-400'}`;
+        gResetEl.innerHTML = isGeminiLim
+          ? '<span class="text-red-400">Limite atingido</span><span class="text-red-300">reset 48m</span>'
+          : '<span>Cota diária</span><span>reset 3h50m</span>';
+      }
+
+      const wizC = document.getElementById('wiz-quota-claude');
+      const wizG = document.getElementById('wiz-quota-gemini');
+      if (wizC) {
+        wizC.textContent = isClaudeLim ? '100% (429)' : `${claudePct}%`;
+        wizC.className = `text-[9.5px] font-mono shrink-0 ${isClaudeLim ? 'text-red-400' : 'text-zinc-400'}`;
+      }
+      if (wizG) {
+        wizG.textContent = isGeminiLim ? '100% (429)' : `${geminiPct}%`;
+        wizG.className = `text-[9.5px] font-mono shrink-0 ${isGeminiLim ? 'text-red-400' : 'text-zinc-400'}`;
+      }
+    }
+
+    function toggleSquadModal(open) {
+      document.getElementById('squad-modal').classList.toggle('hidden', !open);
+    }
+
+    function renderSquadModal(eff) {
+      const grid = document.getElementById('squad-modal-grid');
+      if (!grid) return;
+      const pill = document.getElementById('squad-modal-handoff-pill');
+      const note = document.getElementById('squad-modal-footer-note');
+      if (pill) {
+        pill.textContent = appState.handoffEnabled ? '5 Agentes • Handoff ON' : '5 Agentes • Handoff OFF (Pausa)';
+        pill.className = appState.handoffEnabled
+          ? 'text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-emerald-400'
+          : 'text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400';
+      }
+      if (note) {
+        note.textContent = appState.handoffEnabled
+          ? 'Personalidade e system prompt preservados durante handoff de cota'
+          : 'Handoff desativado: ao atingir limite (429), tudo pausa até a cota resetar';
+      }
+      const rolesOrder = ['planning', 'uiux', 'coding', 'review', 'cicd'];
+      grid.innerHTML = rolesOrder.map(role => {
+        const s = SQUAD[role];
+        const m = eff[role];
+        const mirror = MODELS[m.mirror];
+        return `
+          <div class="rounded-xl bg-zinc-950 border ${s.border} p-3 flex flex-col justify-between gap-2.5">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-11 h-11 shrink-0"><use href="${s.avatar}" /></svg>
+                <div class="min-w-0 leading-tight">
+                  <div class="font-semibold text-zinc-100 text-xs truncate">${s.name}</div>
+                  <div class="text-[10px] font-mono ${s.accent} truncate">${s.archetype}</div>
+                </div>
+              </div>
+              <p class="text-[10.5px] text-zinc-400 leading-relaxed">${s.prompt}</p>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
+              <div class="flex flex-wrap gap-1">
+                ${s.skills.map(sk => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[9px] text-zinc-400">${sk}</span>`).join('')}
+              </div>
+              <div class="flex items-center justify-between font-mono text-[10px] pt-0.5">
+                <span class="inline-flex items-center gap-1 ${m.paused ? 'text-red-300' : (m.handedOff ? 'text-amber-300' : 'text-zinc-200')}">
+                  <svg class="w-3 h-3 shrink-0"><use href="${m.icon}" /></svg>
+                  <span>${m.short}${m.paused ? ' ⏸' : ''}</span>
+                </span>
+                <span class="text-[9.5px] text-zinc-500">${appState.handoffEnabled ? '⇄ ' + (mirror.short === 'Hydrogen' ? 'Hyd' : mirror.short) : '⏸ pausa'}</span>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderWorkspacePipeline(eff) {
+      const rolesOrder = ['planning', 'uiux', 'coding', 'review', 'cicd'];
+
+      // Top bar phase pills (Done = emerald green, Active = signature color, Pending = grayscale)
+      rolesOrder.forEach((role, idx) => {
+        const m = eff[role];
+        const s = SQUAD[role];
+        const pill = document.getElementById('phase-pill-' + role);
+        const avatarEl = document.getElementById('ws-avatar-' + role);
+        const lbl = document.getElementById('ws-lbl-' + role);
+        const shortName = m.short === 'Hydrogen' ? 'Hyd' : m.short;
+
+        const isDone = idx < appState.stageIndex;
+        const isActive = idx === appState.stageIndex;
+        const mark = isDone ? ' ✓' : (isActive ? (m.paused ? ' ⏸' : ' ●') : '');
+        if (lbl) lbl.textContent = `${s.short}: ${shortName}${mark}`;
+
+        if (avatarEl) {
+          const avState = isDone ? 'avatar-state-done' : (isActive ? 'avatar-state-active' : 'avatar-state-pending');
+          avatarEl.setAttribute('class', `w-4 h-4 shrink-0 ${avState}`);
+        }
+
+        if (pill) {
+          if (isActive && m.paused) {
+            pill.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-950/50 border border-red-800/70 text-red-300 font-medium shrink-0';
+          } else if (isActive && m.handedOff) {
+            pill.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/50 border border-amber-700/70 text-amber-300 font-medium shrink-0';
+          } else if (isActive) {
+            pill.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-600 text-zinc-100 font-medium shrink-0';
+          } else if (isDone) {
+            pill.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/30 border border-emerald-800/50 text-emerald-400 shrink-0';
+          } else {
+            pill.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800/80 text-zinc-500 shrink-0';
+          }
+        }
+      });
+
+      // Advance button label
+      const advBtn = document.getElementById('btn-advance-phase');
+      if (appState.stageIndex < 3) {
+        advBtn.textContent = '→ Revisor';
+      } else if (appState.stageIndex === 3) {
+        advBtn.textContent = '→ Integrador';
+      } else {
+        advBtn.textContent = '↺ Reiniciar';
+      }
+
+      // Spec owner badge
+      const planM = eff.planning;
+      document.getElementById('spec-owner-badge').textContent = `${planM.name}${appState.autoEffort ? ' • Effort High' : ''}`;
+
+      // Live 3+3 Animated Agent Flow Board
+      renderWorkspaceFlowBoard(eff);
+
+      // Progress & sidebar status
+      const doneDisplay = Math.min(appState.stageIndex + 1, 5);
+      document.getElementById('progress-counter').textContent = appState.stageIndex >= 4 ? '5/5 etapas' : `${doneDisplay}/5 etapas`;
+      const activeRole = rolesOrder[Math.min(appState.stageIndex, 4)];
+      const activeSquad = SQUAD[activeRole];
+      const activeModel = eff[activeRole];
+      document.getElementById('sidebar-agent-avatar').setAttribute('href', activeSquad.avatar);
+      document.getElementById('sidebar-phase-tag').textContent = activeSquad.name;
+      document.getElementById('sidebar-agent-tag').textContent = activeModel.paused ? 'Pausado' : activeModel.short;
+      document.getElementById('sidebar-agent-tag').className = activeModel.paused
+        ? 'text-red-400 shrink-0'
+        : (activeModel.handedOff ? 'text-amber-400 shrink-0' : 'text-emerald-400 shrink-0');
+
+      // Review card visibility & dynamic copy
+      const revCard = document.getElementById('review-card');
+      if (appState.stageIndex >= 3) {
+        revCard.classList.remove('hidden');
+        document.getElementById('review-card-desc').innerHTML =
+          `<strong>Revisor</strong> (${eff.review.name}) auditou o diff do <strong>Designer UI/UX</strong> (${eff.uiux.short}) e do <strong>Desenvolvedor</strong> (${eff.coding.short}). ` +
+          `Entrega liberada para o <strong>Integrador</strong> (${eff.cicd.name}${appState.autoEffort ? ' • Effort Low' : ''}): push, PR + auto-aprovação, CI/CD, merge na <code>main</code> e <code>git pull</code>.`;
+      } else {
+        revCard.classList.add('hidden');
+      }
+
+      // Inspector: Spec Effort Matrix (with subagent face avatars)
+      const effList = document.getElementById('insp-effort-list');
+      if (effList) {
+        effList.innerHTML = PIPELINE_TASKS.map(t => {
+          const m = eff[t.role];
+          const s = SQUAD[t.role];
+          return `
+            <div class="px-2 py-1 rounded bg-zinc-950 border border-zinc-800/80 flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-zinc-200 truncate">
+                <svg class="w-4 h-4 shrink-0"><use href="${s.avatar}" /></svg>
+                <span class="truncate">${s.name}</span>
+              </span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-zinc-400">${m.short}</span>
+                ${effortBadgeHtml(t.effort)}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Inspector: Integrador CI/CD Agent Badge
+      const shipBadge = document.getElementById('ship-agent-badge');
+      if (shipBadge) {
+        const ciM = eff.cicd;
+        shipBadge.textContent = `${ciM.short}${appState.autoEffort ? ' • Low' : ''}${ciM.handedOff ? ' ⇄' : ''}`;
+        shipBadge.className = ciM.handedOff ? 'text-amber-300' : 'text-zinc-300';
+      }
+    }
+
+    const AGENT_ACCENT_HEX = {
+      planning: '#a78bfa',
+      uiux:     '#f472b6',
+      coding:   '#38bdf8',
+      review:   '#fbbf24',
+      cicd:     '#34d399',
+    };
+
+    const LIVE_WORK_LOGS = {
+      planning: [
+        { short: 'Gerando .specs/', full: 'Planejador: escrevendo critérios de aceite e efforts em .specs/checkout-pix/tasks.md', meta: 'Complexidade: Média-Alta' },
+        { short: 'Calibrando efforts', full: 'Planejador: atribuindo Effort:High (Código/Review), Med (UI), Low (CI/CD)', meta: '5 tarefas mapeadas' },
+      ],
+      uiux: [
+        { short: 'Layout QR + states', full: 'Designer UI/UX: construindo componente QR Code Pix + timer 15m responsivo', meta: 'Skill: Impeccable' },
+        { short: 'Validando Preview', full: 'Designer UI/UX: conferindo contraste e first-fold no WebView local', meta: 'HTTPS .localhost' },
+      ],
+      coding: [
+        { short: 'TDD Green • API Pix', full: 'Desenvolvedor: executando php artisan test --filter=PixCheckoutTest (4/4 verde)', meta: 'RTK -72% tokens' },
+        { short: 'Portão Mailpit OK', full: 'Desenvolvedor: validando recibo Pix via Mailpit API :18025', meta: 'SMTP :11025 ✓' },
+        { short: 'Playwright E2E', full: 'Desenvolvedor: testando polling 3s e expiração automática no browser local', meta: 'Portões 5/5' },
+      ],
+      review: [
+        { short: 'Auditando git diff', full: 'Revisor: analisando diff (+248 -14) em sessão limpa contra spec.md', meta: 'Sessão limpa' },
+        { short: 'Checando segurança', full: 'Revisor: validando idempotência da transação MySQL e edge cases Pix', meta: '0 bloqueios' },
+        { short: 'Diff aprovado ✓', full: 'Revisor: critérios 5/5 atendidos — liberando entrega para o Integrador', meta: 'Aprovado' },
+      ],
+      cicd: [
+        { short: 'Push + PR #15', full: 'Integrador: git push origin feat/pix → abrindo e auto-aprovando PR #15', meta: 'GitHub (gh)' },
+        { short: 'Checks CI/CD...', full: 'Integrador: acompanhando pipeline remoto (build + lint + tests verdes)', meta: 'CI em andamento' },
+        { short: 'Merge main + pull', full: 'Integrador: squash merge na main → git checkout main && git pull', meta: 'Branch limpa' },
+      ],
+    };
+
+    const DONE_SUBTITLES = {
+      planning: 'Spec + 5 efforts',
+      uiux:     'QR + responsivo',
+      coding:   'TDD + Portões 5/5',
+      review:   'Diff aprovado ✓',
+      cicd:     'Merged na main ✓',
+    };
+
+    let liveTickerStep = 0;
+    let elapsedSeconds = 102; // 01:42 demo start
+
+    function renderWorkspaceFlowBoard(eff) {
+      const svg = document.getElementById('ws-live-flow-svg');
+      if (!svg) return;
+
+      const rolesOrder = ['planning', 'uiux', 'coding', 'review', 'cicd'];
+      const activeIdx = Math.min(appState.stageIndex, 4);
+      const activeRole = rolesOrder[activeIdx];
+      const activeModel = eff[activeRole];
+      const activeSquad = SQUAD[activeRole];
+      const activeHex = activeModel.paused ? '#f87171' : (activeModel.handedOff ? '#fbbf24' : AGENT_ACCENT_HEX[activeRole]);
+
+      // Header live status pill & dot
+      const dotEl = document.getElementById('ws-flow-live-dot');
+      const pillEl = document.getElementById('ws-flow-active-pill');
+      if (dotEl && pillEl) {
+        if (activeModel.paused) {
+          dotEl.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+          pillEl.className = 'px-1.5 py-0.5 rounded bg-red-950/50 border border-red-800/60 font-mono text-[9.5px] text-red-300 truncate';
+          pillEl.textContent = `${activeSquad.name} pausado (cota 429)`;
+        } else if (activeModel.handedOff) {
+          dotEl.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          pillEl.className = 'px-1.5 py-0.5 rounded bg-amber-950/50 border border-amber-700/60 font-mono text-[9.5px] text-amber-300 truncate';
+          pillEl.textContent = `${activeSquad.name} via ${activeModel.short} ⇄`;
+        } else {
+          dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+          pillEl.className = 'px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 font-mono text-[9.5px] text-zinc-200 truncate';
+          pillEl.textContent = `${activeSquad.name} trabalhando`;
+        }
+      }
+
+      // Update live ticker strip
+      const logs = LIVE_WORK_LOGS[activeRole] || LIVE_WORK_LOGS.coding;
+      const curLog = logs[liveTickerStep % logs.length];
+      const tPrefix = document.getElementById('ws-ticker-prefix');
+      const tText = document.getElementById('ws-ticker-text');
+      const tMeta = document.getElementById('ws-ticker-meta');
+      if (tPrefix && tText && tMeta) {
+        if (activeModel.paused) {
+          tPrefix.textContent = '⏸';
+          tPrefix.className = 'text-red-400 shrink-0';
+          tText.textContent = `${activeSquad.name}: pausado aguardando reset da cota (estado salvo em .specs/)`;
+          tMeta.textContent = 'Handoff OFF';
+        } else {
+          tPrefix.textContent = '▶';
+          tPrefix.className = `${activeModel.handedOff ? 'text-amber-400' : activeSquad.accent} shrink-0`;
+          tText.textContent = curLog.full;
+          tMeta.textContent = curLog.meta;
+        }
+      }
+
+      // 6-node positions (3 top, 3 bottom) in 680x264 canvas
+      const pos = [
+        { x: 14,  y: 10  }, // 0: Ideia (done)
+        { x: 239, y: 10  }, // 1: Planejador (stage 0)
+        { x: 464, y: 10  }, // 2: Designer UI/UX (stage 1)
+        { x: 14,  y: 150 }, // 3: Desenvolvedor (stage 2)
+        { x: 239, y: 150 }, // 4: Revisor (stage 3)
+        { x: 464, y: 150 }, // 5: Integrador (stage 4)
+      ];
+
+      // 5 connecting paths between nodes 0->1->2->3->4->5
+      const edgePaths = [
+        'M 216 62 L 239 62',
+        'M 441 62 L 464 62',
+        'M 565 114 V 126 Q 565 132 559 132 H 121 Q 115 132 115 138 V 150',
+        'M 216 202 L 239 202',
+        'M 441 202 L 464 202',
+      ];
+
+      // Edge e connects node e -> node e+1 (agent stage index = e)
+      const edgesHtml = edgePaths.map((d, e) => {
+        const isDoneEdge = e < appState.stageIndex;
+        const isActiveEdge = e === appState.stageIndex;
+        if (isDoneEdge) {
+          return `<path d="${d}" stroke="#059669" stroke-width="1.8" opacity="0.85" />`;
+        }
+        if (isActiveEdge) {
+          const strokeCol = activeModel.paused ? '#ef4444' : activeHex;
+          const dur = e === 2 ? '2.4s' : '1.1s';
+          const pulse = activeModel.paused
+            ? ''
+            : `<circle r="3" fill="${strokeCol}" filter="url(#wsGlow)"><animateMotion dur="${dur}" repeatCount="indefinite" path="${d}" /></circle>`;
+          return `
+            <path d="${d}" stroke="#27272a" stroke-width="2" />
+            <path d="${d}" stroke="${strokeCol}" stroke-width="1.6" class="${activeModel.paused ? '' : 'svg-dash'}" opacity="0.9" />
+            ${pulse}`;
+        }
+        return `<path d="${d}" stroke="#222228" stroke-width="1.5" stroke-dasharray="3 4" />`;
+      }).join('');
+
+      // Node 0: Ideia (always completed emerald state)
+      const ideaNode = `
+        <g transform="translate(${pos[0].x}, ${pos[0].y})">
+          <rect width="202" height="104" rx="10" fill="#0d1512" stroke="#154734" stroke-width="1.2" />
+          <rect x="12" y="0.5" width="38" height="2" rx="1" fill="#10b981" />
+          <rect x="12" y="12" width="34" height="34" rx="8" fill="#081a13" stroke="#166534" stroke-width="1.1" />
+          <rect x="20" y="21" width="18" height="16" rx="2.5" fill="#05110c" stroke="#34d399" stroke-width="1.2" />
+          <line x1="23.5" y1="26" x2="33.5" y2="26" stroke="#6ee7b7" stroke-width="1.3" stroke-linecap="round" />
+          <line x1="23.5" y1="30.5" x2="30.5" y2="30.5" stroke="#34d399" stroke-width="1.3" stroke-linecap="round" />
+          <text x="54" y="26" fill="#ecfdf5" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">Ideia</text>
+          <text x="190" y="25" text-anchor="end" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">✓</text>
+          <text x="54" y="41" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="9.5">Texto + Print</text>
+          <rect x="12" y="56" width="178" height="3.5" rx="1.75" fill="#10b981" opacity="0.85" />
+          <rect x="12" y="70" width="178" height="22" rx="5" fill="#07130e" stroke="#14533c" />
+          <text x="101" y="84.5" text-anchor="middle" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="9.5">referencia-pix.png • OK</text>
+        </g>`;
+
+      // Nodes 1..5: The 5 Agents
+      const agentNodesHtml = PIPELINE_TASKS.map((t, idx) => {
+        const p = pos[idx + 1];
+        const s = SQUAD[t.role];
+        const m = eff[t.role];
+        const hex = AGENT_ACCENT_HEX[t.role];
+
+        const isDone = idx < appState.stageIndex;
+        const isActive = idx === appState.stageIndex;
+
+        const cardFill = isDone ? '#0d1512' : (isActive ? '#121218' : '#0b0b0e');
+        const cardStroke = isDone
+          ? '#154734'
+          : (isActive ? (m.paused ? '#991b1b' : (m.handedOff ? '#b45309' : hex)) : '#202026');
+        const topBarCol = isDone ? '#10b981' : (isActive ? (m.paused ? '#ef4444' : (m.handedOff ? '#fbbf24' : hex)) : '#27272a');
+        const avatarCls = isDone ? 'avatar-state-done' : (isActive ? 'avatar-state-active' : 'avatar-state-pending');
+        const titleFill = isDone ? '#ecfdf5' : (isActive ? '#f4f4f5' : '#71717a');
+
+        const activeSub = m.paused ? 'Pausado (429)' : curLog.short;
+        const subtitle = isDone ? DONE_SUBTITLES[t.role] : (isActive ? activeSub : 'Aguardando...');
+        const subFill = isDone ? '#6ee7b7' : (isActive ? (m.paused ? '#fca5a5' : (m.handedOff ? '#fcd34d' : hex)) : '#52525b');
+
+        const statusGlyph = isDone
+          ? `<text x="190" y="25" text-anchor="end" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">✓</text>`
+          : (isActive
+              ? (m.paused
+                  ? `<text x="190" y="25" text-anchor="end" fill="#f87171" font-family="JetBrains Mono, monospace" font-size="10.5">⏸</text>`
+                  : `<circle cx="187" cy="21" r="3.5" fill="${m.handedOff ? '#fbbf24' : hex}" class="ws-live-dot" />`)
+              : `<circle cx="187" cy="21" r="3" stroke="#3f3f46" stroke-width="1.2" />`);
+
+        const haloRect = isActive
+          ? `<rect width="202" height="104" rx="10" fill="none" stroke="${m.paused ? '#ef4444' : (m.handedOff ? '#fbbf24' : hex)}" stroke-width="1.5" class="${m.paused ? '' : 'ws-active-halo'}" />`
+          : '';
+
+        const progBar = isDone
+          ? `<rect x="12" y="56" width="178" height="3.5" rx="1.75" fill="#10b981" opacity="0.85" />`
+          : (isActive
+              ? `<rect x="12" y="56" width="178" height="3.5" rx="1.75" fill="#1e1e26" />
+                 <rect x="12" y="56" width="${m.paused ? '96' : '118'}" height="3.5" rx="1.75" fill="${m.paused ? '#ef4444' : (m.handedOff ? '#fbbf24' : hex)}" class="${m.paused ? '' : 'ws-progress-sweep'}" />`
+              : `<rect x="12" y="56" width="178" height="3.5" rx="1.75" fill="#1a1a20" />`);
+
+        const shortM = m.short === 'Hydrogen' ? 'Hyd' : m.short;
+        const modelText = `${shortM}${m.handedOff ? ' ⇄' : ''}`;
+        const modelFill = isDone ? '#a7f3d0' : (isActive ? (m.paused ? '#fca5a5' : (m.handedOff ? '#fcd34d' : '#e4e4e7')) : '#71717a');
+        const rightTag = isDone ? t.commit : (appState.autoEffort ? `Eff:${t.effort}` : 'Pronto');
+        const rightFill = isDone ? '#34d399' : (isActive ? '#d4d4d8' : '#52525b');
+        const badgeBg = isDone ? '#07130e' : '#09090d';
+        const badgeStroke = isDone ? '#14533c' : (isActive ? '#2e2e38' : '#1d1d24');
+
+        return `
+          <g transform="translate(${p.x}, ${p.y})" class="cursor-pointer" onclick="toggleSquadModal(true)">
+            <rect width="202" height="104" rx="10" fill="${cardFill}" stroke="${cardStroke}" stroke-width="1.2" />
+            <rect x="12" y="0.5" width="40" height="2" rx="1" fill="${topBarCol}" />
+            ${haloRect}
+            <use href="${s.avatar}" x="12" y="12" width="34" height="34" class="${avatarCls}" />
+            <text x="53" y="26" fill="${titleFill}" font-family="Inter, sans-serif" font-size="12" font-weight="600">${s.name}</text>
+            ${statusGlyph}
+            <text ${isActive ? 'id="ws-active-node-sub"' : ''} x="53" y="41" fill="${subFill}" font-family="JetBrains Mono, monospace" font-size="9.5">${subtitle}</text>
+            ${progBar}
+            <rect x="12" y="70" width="104" height="22" rx="5" fill="${badgeBg}" stroke="${badgeStroke}" />
+            <use href="${m.icon}" x="18" y="74.5" width="13" height="13" class="${!isDone && !isActive ? 'avatar-state-pending' : ''}" />
+            <text x="72" y="84.5" text-anchor="middle" fill="${modelFill}" font-family="JetBrains Mono, monospace" font-size="10">${modelText}</text>
+            <rect x="122" y="70" width="68" height="22" rx="5" fill="${badgeBg}" stroke="${badgeStroke}" />
+            <text x="156" y="84.5" text-anchor="middle" fill="${rightFill}" font-family="JetBrains Mono, monospace" font-size="9.5">${rightTag}</text>
+          </g>`;
+      }).join('');
+
+      svg.innerHTML = `
+        <defs>
+          <pattern id="wsDotGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="0.75" fill="#222229" />
+          </pattern>
+          <filter id="wsGlow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        <rect width="680" height="264" rx="8" fill="url(#wsDotGrid)" opacity="0.55" />
+        ${edgesHtml}
+        ${ideaNode}
+        ${agentNodesHtml}
+      `;
+    }
+
+    // Live activity ticker + elapsed timer (updates text in-place without interrupting SVG animations)
+    setInterval(() => {
+      const rolesOrder = ['planning', 'uiux', 'coding', 'review', 'cicd'];
+      const activeRole = rolesOrder[Math.min(appState.stageIndex, 4)];
+      const activeModel = getEffectiveModel(activeRole);
+      if (activeModel.paused) return;
+
+      liveTickerStep++;
+      elapsedSeconds += 2;
+      const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+      const secs = String(elapsedSeconds % 60).padStart(2, '0');
+      const timerEl = document.getElementById('ws-flow-timer');
+      if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+
+      const logs = LIVE_WORK_LOGS[activeRole] || LIVE_WORK_LOGS.coding;
+      const curLog = logs[liveTickerStep % logs.length];
+      const activeSubEl = document.getElementById('ws-active-node-sub');
+      const tText = document.getElementById('ws-ticker-text');
+      const tMeta = document.getElementById('ws-ticker-meta');
+      if (activeSubEl) activeSubEl.textContent = curLog.short;
+      if (tText) tText.textContent = curLog.full;
+      if (tMeta) tMeta.textContent = curLog.meta;
+    }, 2400);
+
+    function advancePipelineStage() {
+      if (appState.stageIndex < 3) {
+        appState.stageIndex = 3; // Move to Review approved
+      } else if (appState.stageIndex === 3) {
+        appState.stageIndex = 4; // Move to Git/CI/CD
+        switchInspector('versions');
+      } else {
+        appState.stageIndex = 2; // Reset demo to Coding active
+      }
+      syncOrchestrationUI();
+      const stream = document.getElementById('chat-stream');
+      if (stream) stream.scrollTop = stream.scrollHeight;
+    }
+
+    let shipProvider = 'GitHub';
+    function setShipProvider(name) {
+      shipProvider = name;
+      document.getElementById('ship-provider-label').textContent = name;
+      const isGh = name === 'GitHub';
+      document.getElementById('ship-prov-gh').className = isGh
+        ? 'py-1 bg-zinc-800 text-zinc-100 rounded border border-zinc-700 font-mono'
+        : 'py-1 bg-zinc-950 text-zinc-400 hover:text-zinc-200 rounded border border-zinc-800 font-mono';
+      document.getElementById('ship-prov-az').className = !isGh
+        ? 'py-1 bg-zinc-800 text-zinc-100 rounded border border-zinc-700 font-mono'
+        : 'py-1 bg-zinc-950 text-zinc-400 hover:text-zinc-200 rounded border border-zinc-800 font-mono';
+    }
+
+    function runAutopilotShip() {
+      appState.stageIndex = 4;
+      syncOrchestrationUI();
+      const btn = document.getElementById('btn-autopilot-ship');
+      const ciAgent = getEffectiveModel('cicd');
+      btn.disabled = true;
+      btn.textContent = `Executando via ${ciAgent.short}...`;
+      const steps = [
+        ['ship-step-1', '✓ 1. git push origin feat/pix'],
+        ['ship-step-2', `✓ 2. PR #15 aberto e auto-aprovado (${shipProvider})`],
+        ['ship-step-3', '✓ 3. CI/CD passou (build + tests verdes)'],
+        ['ship-step-4', '✓ 4. Merge na main (branch removida)'],
+        ['ship-step-5', '✓ 5. git checkout main && git pull']
+      ];
+      steps.forEach(([id, txt], idx) => {
+        const el = document.getElementById(id);
+        el.className = 'text-zinc-500';
+        setTimeout(() => {
+          el.textContent = txt;
+          el.className = 'text-emerald-400';
+          if (idx === steps.length - 1) {
+            btn.disabled = false;
+            btn.textContent = '✓ Merged na main & sincronizado';
+            document.getElementById('sidebar-branch-label').textContent = 'main (synced)';
+            document.getElementById('sidebar-branch-label').className = 'text-emerald-400';
+            document.getElementById('sidebar-phase-tag').textContent = 'main ✓';
+          }
+        }, (idx + 1) * 420);
+      });
+    }
+
+    function toggleWslMissingDemo() {
+      document.getElementById('wsl-ready-box').classList.toggle('hidden');
+      document.getElementById('wsl-missing-box').classList.toggle('hidden');
+    }
+
+    function updateTargetLabels() {
+      const distro = document.getElementById('wsl-distro-select')?.value || 'Ubuntu-24.04';
+      document.getElementById('header-target-badge').textContent = 'WSL: ' + distro;
+      document.getElementById('wizard-target-pill').textContent = 'WSL2: ' + distro;
+      document.getElementById('env-target-badge').textContent = 'WSL: ' + distro;
+      document.getElementById('sidebar-target-label').textContent = 'WSL: ' + distro.split('-')[0];
+    }
+
+    function selectStacks(ids) {
+      document.querySelectorAll('input[data-group="stack"]').forEach(cb => {
+        cb.checked = ids.includes(cb.dataset.id);
+      });
+      onWizardChange();
+    }
+
+    function onWizardChange() {
+      const selectedStacks = Array.from(document.querySelectorAll('input[data-group="stack"]:checked')).map(c => c.dataset.id);
+      const selectedDbs = Array.from(document.querySelectorAll('input[data-group="db"]:checked')).map(c => c.dataset.id);
+
+      document.querySelectorAll('.wizard-card').forEach(card => {
+        const cb = card.querySelector('input[type="checkbox"]');
+        if (!cb) return;
+        card.classList.toggle('border-zinc-600', cb.checked);
+        card.classList.toggle('border-zinc-800', !cb.checked);
+      });
+
+      const autoBadges = document.getElementById('stack-auto-badges');
+      autoBadges.innerHTML = selectedStacks.length
+        ? selectedStacks.map(s => `<span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 uppercase">${s}</span>`).join('')
+        : '<span class="text-zinc-600">nenhuma stack</span>';
+
+      document.getElementById('adminer-auto-pill').classList.toggle('hidden', selectedDbs.length === 0);
+
+      let totalMb = 0;
+      document.querySelectorAll('#screen-wizard input[data-size]:checked').forEach(cb => {
+        totalMb += parseInt(cb.dataset.size || '0', 10);
+      });
+      if (selectedStacks.length > 0) totalMb += 31;
+      if (selectedDbs.length > 0) totalMb += 2;
+
+      document.getElementById('wizard-summary').textContent = `${selectedStacks.length} stacks, ${selectedDbs.length} bancos • ~${totalMb} MB`;
+    }
+
+    function runWizardInstall() {
+      const btn = document.getElementById('btn-wizard-install');
+      const summary = document.getElementById('wizard-summary');
+      const prog = document.getElementById('wizard-progress-inline');
+      const bar = document.getElementById('wizard-progress-bar');
+      const detail = document.getElementById('wizard-progress-detail');
+
+      summary.classList.add('hidden');
+      prog.classList.remove('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Instalando...';
+
+      [30, 65, 100].forEach((p, idx) => {
+        setTimeout(() => {
+          bar.style.width = p + '%';
+          detail.textContent = p === 100 ? '✓ Pronto' : p + '%';
+          if (p === 100) {
+            document.getElementById('agy-ver').className = 'font-mono text-[10px] text-zinc-500';
+            document.getElementById('agy-badge').textContent = '✓ OK';
+            document.getElementById('agy-badge').className = 'text-[10px] text-emerald-400 font-mono';
+            btn.disabled = false;
+            btn.textContent = '✓ Instalado';
+          }
+        }, (idx + 1) * 400);
+      });
+    }
+
+    function toggleService(id) {
+      serviceStates[id].active = !serviceStates[id].active;
+      renderServices();
+    }
+
+    function toggleAllServices(state) {
+      Object.keys(serviceStates).forEach(k => serviceStates[k].active = state);
+      renderServices();
+    }
+
+    function renderServices() {
+      let activeCount = 0;
+      Object.entries(serviceStates).forEach(([id, st]) => {
+        if (st.active) activeCount++;
+        const dot = document.getElementById('dot-' + id);
+        const label = document.getElementById('status-' + id);
+        if (dot) dot.className = 'w-2 h-2 rounded-full shrink-0 ' + (st.active ? 'bg-emerald-400' : 'bg-zinc-600');
+        if (label) {
+          label.textContent = st.active ? st.mem : 'Parado';
+          label.className = 'text-[10px] font-mono ' + (st.active ? 'text-emerald-400' : 'text-zinc-500');
+        }
+      });
+      document.getElementById('header-services-label').textContent = `${activeCount}/5`;
+      document.getElementById('header-services-dot').className = 'w-1.5 h-1.5 rounded-full ' + (activeCount > 0 ? 'bg-emerald-400' : 'bg-zinc-500');
+    }
+
+    function switchMailTab(tab) {
+      const isInbox = tab === 'inbox';
+      document.getElementById('mail-pane-inbox').classList.toggle('hidden', !isInbox);
+      document.getElementById('mail-pane-smtp').classList.toggle('hidden', isInbox);
+      document.getElementById('mail-tab-inbox').className = isInbox ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100 font-medium' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      document.getElementById('mail-tab-smtp').className = !isInbox ? 'px-2 py-0.5 rounded bg-zinc-800 text-zinc-100 font-medium' : 'px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+    }
+
+    const MAIL_SNIPPETS = {
+      php: `# php.ini (auto)\nsendmail_path = "mailpit sendmail --smtp-addr 127.0.0.1:11025"\n\n# .env\nMAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT=11025`,
+      python: `# .env (auto)\nSMTP_HOST=127.0.0.1\nSMTP_PORT=11025\n\n# Django / smtplib\nEMAIL_HOST = "127.0.0.1"\nEMAIL_PORT = 11025`,
+      node: `const mailer = nodemailer.createTransport({\n  host: "127.0.0.1",\n  port: 11025,\n  secure: false,\n});`,
+      go: `smtp.SendMail("127.0.0.1:11025", nil, "dev@app.localhost", to, msg)`,
+      rust: `let mailer = SmtpTransport::builder_dangerous("127.0.0.1")\n    .port(11025).build();`
+    };
+
+    function showMailSnippet(lang) {
+      document.querySelectorAll('.mail-lang-btn').forEach(b => {
+        b.className = 'mail-lang-btn px-1.5 py-0.5 rounded text-zinc-400 hover:text-zinc-200';
+      });
+      document.getElementById('mail-lang-' + lang).className = 'mail-lang-btn px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-100';
+      document.getElementById('mail-snippet-code').textContent = MAIL_SNIPPETS[lang];
+    }
+
+    function createSnapshot() {
+      const list = document.getElementById('snapshots-list');
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      const el = document.createElement('div');
+      el.className = 'p-2 rounded bg-zinc-950 border border-emerald-800/50 flex items-center justify-between gap-2';
+      el.innerHTML = `<div class="min-w-0"><div class="font-mono text-zinc-100 truncate">snap-${stamp.replace(':','')}</div><div class="text-emerald-400">${stamp} • 19 MB</div></div><button onclick="alert('Snapshot restaurado!')" class="text-zinc-400 hover:text-zinc-100 shrink-0">Restaurar</button>`;
+      list.prepend(el);
+    }
+
+    function switchInspector(tab) {
+      ['preview', 'mail', 'plan', 'versions'].forEach(id => {
+        document.getElementById('insp-' + id).classList.add('hidden');
+        const btn = document.getElementById('insp-tab-' + id);
+        btn.classList.remove('bg-zinc-800', 'text-zinc-100', 'font-medium');
+        btn.classList.add('text-zinc-400');
+      });
+      document.getElementById('insp-' + tab).classList.remove('hidden');
+      const activeBtn = document.getElementById('insp-tab-' + tab);
+      activeBtn.classList.add('bg-zinc-800', 'text-zinc-100', 'font-medium');
+      activeBtn.classList.remove('text-zinc-400');
+    }
+
+    function selectOption(btn) {
+      const parent = btn.parentElement;
+      Array.from(parent.children).forEach(child => {
+        child.className = 'px-2 py-0.5 rounded bg-zinc-950 text-zinc-400 border border-zinc-800';
+      });
+      btn.className = 'px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 font-medium';
+    }
+
+    function simulatePixPaid() {
+      const label = document.getElementById('pix-status-label');
+      label.textContent = '✓ Pix confirmado! Recibo no Mailpit.';
+      label.className = 'text-[10px] text-emerald-400 font-medium';
+    }
+
+    function toggleDiagnosticsModal(open) {
+      document.getElementById('diagnostics-modal').classList.toggle('hidden', !open);
+    }
+
+    // ===== Multimodal Composer =====
+    let attachedImages = [];
+
+    function insertContextChip(text) {
+      const input = document.getElementById('chat-input');
+      input.value = (input.value ? input.value + ' ' : '') + text + ' ';
+      input.focus();
+    }
+
+    function addAttachedImage(name, dataUrl, meta) {
+      attachedImages.push({ id: Date.now() + Math.random(), name, dataUrl, meta });
+      renderAttachments();
+    }
+
+    function removeAttachedImage(id) {
+      attachedImages = attachedImages.filter(img => img.id !== id);
+      renderAttachments();
+    }
+
+    function renderAttachments() {
+      const tray = document.getElementById('composer-attachments');
+      if (!attachedImages.length) {
+        tray.classList.add('hidden');
+        tray.innerHTML = '';
+        return;
+      }
+      tray.classList.remove('hidden');
+      tray.innerHTML = attachedImages.map(img => `
+        <div class="relative flex items-center gap-2 p-1 pr-6 rounded bg-zinc-950 border border-zinc-700/80">
+          <img src="${img.dataUrl}" alt="${img.name}" class="w-8 h-8 object-cover rounded" />
+          <span class="font-mono text-[10px] text-zinc-200 max-w-[110px] truncate">${img.name}</span>
+          <button onclick="removeAttachedImage(${img.id})" class="absolute top-0.5 right-1 text-zinc-400 hover:text-zinc-100 text-xs">×</button>
+        </div>
+      `).join('');
+    }
+
+    function readImageFile(file, sourceLabel) {
+      const reader = new FileReader();
+      reader.onload = e => addAttachedImage(file.name || `print-${attachedImages.length + 1}.png`, e.target.result, sourceLabel);
+      reader.readAsDataURL(file);
+    }
+
+    function handleChatPaste(event) {
+      const items = event.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) { readImageFile(file, 'Ctrl+V'); event.preventDefault(); }
+        }
+      }
+    }
+
+    function handleFileSelect(event) {
+      Array.from(event.target.files || []).forEach(f => { if (f.type.startsWith('image/')) readImageFile(f, 'Anexo'); });
+      event.target.value = '';
+    }
+
+    function handleComposerDragOver(event) {
+      event.preventDefault();
+      document.getElementById('composer-box').classList.add('border-emerald-500/80');
+    }
+
+    function handleComposerDragLeave() {
+      document.getElementById('composer-box').classList.remove('border-emerald-500/80');
+    }
+
+    function handleComposerDrop(event) {
+      event.preventDefault();
+      handleComposerDragLeave();
+      Array.from(event.dataTransfer?.files || []).forEach(f => { if (f.type.startsWith('image/')) readImageFile(f, 'Drop'); });
+    }
+
+    function highlightPreviewViewport(on) {
+      const vp = document.getElementById('preview-viewport');
+      if (!vp) return;
+      vp.classList.toggle('border-emerald-500/80', on);
+      vp.classList.toggle('border-zinc-800', !on);
+    }
+
+    function capturePreviewScreenshot() {
+      switchInspector('preview');
+      const vp = document.getElementById('preview-viewport');
+      if (vp) {
+        vp.classList.remove('preview-shutter');
+        void vp.offsetWidth;
+        vp.classList.add('preview-shutter');
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150"><rect width="240" height="150" fill="#18181b"/><rect x="12" y="12" width="216" height="126" rx="8" fill="#121215" stroke="#27272a"/><rect x="92" y="42" width="56" height="56" rx="4" fill="#f4f4f5"/><rect x="100" y="50" width="16" height="16" fill="#09090b"/><rect x="124" y="50" width="16" height="16" fill="#09090b"/><rect x="100" y="74" width="16" height="16" fill="#09090b"/><text x="120" y="122" text-anchor="middle" fill="#34d399" font-family="sans-serif" font-size="10">Preview capturado</text></svg>`;
+      addAttachedImage(`preview-${attachedImages.length + 1}.png`, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), 'Preview');
+      document.getElementById('chat-input').focus();
+    }
+
+    function handleChatKeydown(event) {
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendChatMessage(); }
+    }
+
+    function sendChatMessage() {
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text && !attachedImages.length) return;
+
+      const messages = document.getElementById('chat-messages');
+      const imgsHtml = attachedImages.length
+        ? `<div class="flex flex-wrap gap-1.5 pt-1">${attachedImages.map(img => `<img src="${img.dataUrl}" class="w-10 h-10 object-cover rounded border border-zinc-700" />`).join('')}</div>`
+        : '';
+
+      const userBubble = document.createElement('div');
+      userBubble.className = 'flex justify-end';
+      userBubble.innerHTML = `<div class="max-w-lg bg-zinc-800/90 border border-zinc-700/70 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 space-y-1.5">${text ? `<p>${text.replace(/</g, '&lt;')}</p>` : ''}${imgsHtml}</div>`;
+      messages.appendChild(userBubble);
+
+      input.value = '';
+      attachedImages = [];
+      renderAttachments();
+
+      const stream = document.getElementById('chat-stream');
+      stream.scrollTop = stream.scrollHeight;
+
+      setTimeout(() => {
+        const reply = document.createElement('div');
+        reply.className = 'bg-[#121215] border border-zinc-800 rounded-xl p-3 text-xs text-zinc-300 flex items-center justify-between gap-2';
+        const planM = getEffectiveModel('planning');
+        const codeM = getEffectiveModel('coding');
+        const roleLabel = `<strong>Planejador</strong> (${planM.short}) → medindo complexidade & efforts p/ Designer e Desenvolvedor (${codeM.short})`;
+        reply.innerHTML = `<span class="flex items-center gap-2"><svg class="w-5 h-5 shrink-0"><use href="#avatar-planner" /></svg><span>${roleLabel}</span></span><span class="font-mono text-[10px] text-violet-400 shrink-0">Planejando</span>`;
+        messages.appendChild(reply);
+        stream.scrollTop = stream.scrollHeight;
+      }, 300);
+    }
+
+    // Initialize UI
+    onWizardChange();
+    syncOrchestrationUI();
+  </script>
+</body>
+</html>

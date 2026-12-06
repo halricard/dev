@@ -1,0 +1,565 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:17:33+00:00",
+  "title": "Design System: dev web",
+  "extensions": {
+    "colorMeta": {
+      "shell": {
+        "role": "neutral",
+        "displayName": "Shell",
+        "canonical": "oklch(16.3% 0.002 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.002 107)",
+          "oklch(37% 0.003 107)",
+          "oklch(48% 0.004 107)",
+          "oklch(60% 0.004 107)",
+          "oklch(72% 0.003 107)",
+          "oklch(84% 0.002 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--bg"
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Lateral",
+        "canonical": "oklch(18.2% 0.002 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.002 107)",
+          "oklch(37% 0.003 107)",
+          "oklch(48% 0.004 107)",
+          "oklch(60% 0.004 107)",
+          "oklch(72% 0.003 107)",
+          "oklch(84% 0.002 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--side"
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Painel",
+        "canonical": "oklch(19.5% 0.004 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.002 107)",
+          "oklch(37% 0.003 107)",
+          "oklch(48% 0.004 107)",
+          "oklch(60% 0.004 107)",
+          "oklch(72% 0.003 107)",
+          "oklch(84% 0.002 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--panel"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Elevado",
+        "canonical": "oklch(22.1% 0.004 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.002 107)",
+          "oklch(37% 0.003 107)",
+          "oklch(48% 0.004 107)",
+          "oklch(60% 0.004 107)",
+          "oklch(72% 0.003 107)",
+          "oklch(84% 0.002 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--raised"
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "oklch(25.1% 0.006 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.003 107)",
+          "oklch(37% 0.004 107)",
+          "oklch(48% 0.005 107)",
+          "oklch(60% 0.005 107)",
+          "oklch(72% 0.004 107)",
+          "oklch(84% 0.003 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--hover"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Linha",
+        "canonical": "oklch(27.2% 0.005 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.003 107)",
+          "oklch(37% 0.004 107)",
+          "oklch(48% 0.005 107)",
+          "oklch(60% 0.005 107)",
+          "oklch(72% 0.004 107)",
+          "oklch(84% 0.003 107)",
+          "oklch(95% 0.002 107)"
+        ],
+        "cssVar": "--line"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Linha Forte",
+        "canonical": "oklch(31.3% 0.007 95)",
+        "tonalRamp": [
+          "oklch(15% 0.003 95)",
+          "oklch(26% 0.004 95)",
+          "oklch(37% 0.005 95)",
+          "oklch(48% 0.006 95)",
+          "oklch(60% 0.007 95)",
+          "oklch(72% 0.005 95)",
+          "oklch(84% 0.004 95)",
+          "oklch(95% 0.003 95)"
+        ],
+        "cssVar": "--line-2"
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Texto",
+        "canonical": "oklch(93.9% 0.007 97)",
+        "tonalRamp": [
+          "oklch(15% 0.003 97)",
+          "oklch(26% 0.004 97)",
+          "oklch(37% 0.005 97)",
+          "oklch(48% 0.006 97)",
+          "oklch(60% 0.006 97)",
+          "oklch(72% 0.005 97)",
+          "oklch(84% 0.004 97)",
+          "oklch(95% 0.003 97)"
+        ],
+        "cssVar": "--text"
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Texto Secundário",
+        "canonical": "oklch(74.4% 0.012 95)",
+        "tonalRamp": [
+          "oklch(15% 0.005 95)",
+          "oklch(26% 0.007 95)",
+          "oklch(37% 0.009 95)",
+          "oklch(48% 0.010 95)",
+          "oklch(60% 0.011 95)",
+          "oklch(72% 0.009 95)",
+          "oklch(84% 0.007 95)",
+          "oklch(95% 0.005 95)"
+        ],
+        "cssVar": "--text-2"
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "Texto Apagado",
+        "canonical": "oklch(64.6% 0.012 95)",
+        "tonalRamp": [
+          "oklch(15% 0.005 95)",
+          "oklch(26% 0.007 95)",
+          "oklch(37% 0.009 95)",
+          "oklch(48% 0.011 95)",
+          "oklch(60% 0.011 95)",
+          "oklch(72% 0.009 95)",
+          "oklch(84% 0.007 95)",
+          "oklch(95% 0.005 95)"
+        ],
+        "cssVar": "--text-3"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "oklch(19.1% 0.002 107)",
+        "tonalRamp": [
+          "oklch(15% 0.002 107)",
+          "oklch(26% 0.002 107)",
+          "oklch(37% 0.003 107)",
+          "oklch(48% 0.004 107)",
+          "oklch(60% 0.004 107)",
+          "oklch(72% 0.003 107)",
+          "oklch(84% 0.002 107)",
+          "oklch(95% 0.002 107)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Laranja do Claude",
+        "canonical": "oklch(67.2% 0.131 39)",
+        "tonalRamp": [
+          "oklch(15% 0.055 39)",
+          "oklch(26% 0.076 39)",
+          "oklch(37% 0.097 39)",
+          "oklch(48% 0.118 39)",
+          "oklch(60% 0.121 39)",
+          "oklch(72% 0.098 39)",
+          "oklch(84% 0.076 39)",
+          "oklch(95% 0.055 39)"
+        ],
+        "cssVar": "--accent"
+      },
+      "accent-text": {
+        "role": "primary",
+        "displayName": "Laranja de Texto",
+        "canonical": "oklch(77.2% 0.095 43)",
+        "tonalRamp": [
+          "oklch(15% 0.040 43)",
+          "oklch(26% 0.055 43)",
+          "oklch(37% 0.070 43)",
+          "oklch(48% 0.086 43)",
+          "oklch(60% 0.088 43)",
+          "oklch(72% 0.072 43)",
+          "oklch(84% 0.055 43)",
+          "oklch(95% 0.040 43)"
+        ],
+        "cssVar": "--accent-2"
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Halo Laranja",
+        "canonical": "rgba(217,119,87,.15)",
+        "tonalRamp": [
+          "oklch(15% 0.055 39)",
+          "oklch(26% 0.076 39)",
+          "oklch(37% 0.097 39)",
+          "oklch(48% 0.118 39)",
+          "oklch(60% 0.121 39)",
+          "oklch(72% 0.098 39)",
+          "oklch(84% 0.076 39)",
+          "oklch(95% 0.055 39)"
+        ],
+        "cssVar": "--accent-soft"
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Verde Concluído",
+        "canonical": "oklch(73.5% 0.136 159)",
+        "tonalRamp": [
+          "oklch(15% 0.057 159)",
+          "oklch(26% 0.079 159)",
+          "oklch(37% 0.101 159)",
+          "oklch(48% 0.122 159)",
+          "oklch(60% 0.126 159)",
+          "oklch(72% 0.103 159)",
+          "oklch(84% 0.079 159)",
+          "oklch(95% 0.057 159)"
+        ],
+        "cssVar": "--ok"
+      },
+      "ok-text": {
+        "role": "secondary",
+        "displayName": "Verde de Texto",
+        "canonical": "oklch(81.4% 0.106 162)",
+        "tonalRamp": [
+          "oklch(15% 0.044 162)",
+          "oklch(26% 0.062 162)",
+          "oklch(37% 0.079 162)",
+          "oklch(48% 0.096 162)",
+          "oklch(60% 0.099 162)",
+          "oklch(72% 0.080 162)",
+          "oklch(84% 0.062 162)",
+          "oklch(95% 0.044 162)"
+        ],
+        "cssVar": "--ok-text"
+      },
+      "ok-soft": {
+        "role": "secondary",
+        "displayName": "Halo Verde",
+        "canonical": "rgba(76,195,138,.13)",
+        "tonalRamp": [
+          "oklch(15% 0.057 159)",
+          "oklch(26% 0.079 159)",
+          "oklch(37% 0.101 159)",
+          "oklch(48% 0.122 159)",
+          "oklch(60% 0.126 159)",
+          "oklch(72% 0.103 159)",
+          "oklch(84% 0.079 159)",
+          "oklch(95% 0.057 159)"
+        ],
+        "cssVar": "--ok-soft"
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Amarelo de Alerta",
+        "canonical": "oklch(83.2% 0.145 93)",
+        "tonalRamp": [
+          "oklch(15% 0.061 93)",
+          "oklch(26% 0.084 93)",
+          "oklch(37% 0.107 93)",
+          "oklch(48% 0.131 93)",
+          "oklch(60% 0.135 93)",
+          "oklch(72% 0.109 93)",
+          "oklch(84% 0.084 93)",
+          "oklch(95% 0.061 93)"
+        ],
+        "cssVar": "--warn"
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Vermelho de Falha",
+        "canonical": "oklch(66.3% 0.193 22)",
+        "tonalRamp": [
+          "oklch(15% 0.081 22)",
+          "oklch(26% 0.111 22)",
+          "oklch(37% 0.142 22)",
+          "oklch(48% 0.173 22)",
+          "oklch(60% 0.179 22)",
+          "oklch(72% 0.145 22)",
+          "oklch(84% 0.111 22)",
+          "oklch(95% 0.081 22)"
+        ],
+        "cssVar": "--bad"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Título da feature, único por tela."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Cabeçalho de painel e percentual ou total de limite."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto corrente, nomes de fase, commits e ferramentas."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Rótulo de seção da lateral e texto de pílula."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Horários, legendas, valores curtos, eixo e barra de status."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Hash, branch e valores do detalhe de consumo."
+      },
+      "mono-id": {
+        "displayName": "Mono Id",
+        "purpose": "Id da tarefa no bloco; rótulo de faixa a 12px."
+      }
+    },
+    "shadows": [
+      {
+        "name": "state-halo-current",
+        "value": "0 0 0 4px rgba(217,119,87,.15)",
+        "purpose": "Halo do nó da fase atual na linha do fluxo."
+      },
+      {
+        "name": "state-halo-live",
+        "value": "0 0 0 3px rgba(76,195,138,.13)",
+        "purpose": "Halo do ponto ao vivo na barra superior."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid #d97757; outline-offset: 2px; border-radius: 4px",
+        "purpose": "Foco de teclado em todo elemento focável."
+      }
+    ],
+    "motion": [
+      {
+        "name": "disclosure-rotate",
+        "value": "transform .15s ease-out",
+        "purpose": "Chevron do Detalhes do consumo girando 90° ao abrir."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tasks-3col",
+        "value": "max-width: 1100px"
+      },
+      {
+        "name": "flow-page",
+        "value": "max-width: 900px or max-height: 420px"
+      },
+      {
+        "name": "wide",
+        "value": "min-width: 1700px"
+      }
+    ],
+    "layout": {
+      "appHeight": "100vh, rolagem interna por painel; página rola só em flow-page",
+      "fixedFrom": "1350x490",
+      "topBar": "38px",
+      "statusBar": "26px",
+      "sidebarWidth": "224px",
+      "mainPadding": "12px 16px",
+      "mainGap": "10px",
+      "claudeColumn": "minmax(280px, 320px)",
+      "claudeColumnWide": "360px",
+      "mainPaddingWide": "16px 22px",
+      "mainGapWide": "14px",
+      "workGap": "12px",
+      "taskColumns": "5 (3 abaixo de 1100px)",
+      "flowColumns": "8 (4 em flow-page)",
+      "timelineLabel": "52px",
+      "timelineLaneHeight": "minmax(14px, 34px)"
+    },
+    "icons": {
+      "grid": "16",
+      "size": "14px",
+      "strokeWidth": 1.5,
+      "linecap": "round",
+      "linejoin": "round",
+      "fill": "none"
+    }
+  },
+  "components": [
+    {
+      "name": "Branch Chip",
+      "kind": "chip",
+      "refersTo": "branch-chip",
+      "description": "Branch atual na lateral, com à frente e atrás do remoto.",
+      "html": "<div class=\"ds-branch\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"4.5\" cy=\"3.5\" r=\"1.6\"/><circle cx=\"4.5\" cy=\"12.5\" r=\"1.6\"/><circle cx=\"11.5\" cy=\"5.5\" r=\"1.6\"/><path d=\"M4.5 5.1v5.8M11.5 7.1c0 2.6-2.4 3-7 3.8\"/></svg><span class=\"ds-t\">feat/fmu-portal-sync-dry-run</span><span class=\"ds-sync\"><span><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 12.5v-9M4.5 7L8 3.5 11.5 7\"/></svg>2</span><span><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 3.5v9M4.5 9L8 12.5 11.5 9\"/></svg>0</span></span></div>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-branch{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';display:flex;align-items:center;gap:7px;width:204px;padding:6px 8px;border:1px solid #32312d;border-radius:6px;background:#151513;color:#ecebe6}.ds-branch .ds-t{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-sync{display:flex;gap:8px;color:#aeaca4;font-variant-numeric:tabular-nums}.ds-sync span{display:inline-flex;align-items:center;gap:3px}"
+    },
+    {
+      "name": "Tools List",
+      "kind": "nav",
+      "refersTo": "tool-row",
+      "description": "Ferramentas do projeto: ponto de estado, nome e valor curto; amarelo só para pendência.",
+      "html": "<ul class=\"ds-tools\"><li><span class=\"ds-d\"></span><span class=\"ds-n\">impeccable</span><span class=\"ds-v\">3×</span></li><li><span class=\"ds-d\"></span><span class=\"ds-n\">rtk</span><span class=\"ds-v\">2,4 M poupados</span></li><li><span class=\"ds-d ds-warn\"></span><span class=\"ds-n\">context7</span><span class=\"ds-v ds-warn\">falta login</span></li></ul>",
+      "css": ".ds-tools{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';list-style:none;margin:0;padding:0;width:204px;display:flex;flex-direction:column}.ds-tools li{display:flex;align-items:center;gap:8px;padding:1px 6px;min-height:21px;border-radius:5px;color:#aeaca4}.ds-tools li:hover{background:#22221f}.ds-d{width:7px;height:7px;border-radius:50%;flex:none;background:#4cc38a}.ds-d.ds-warn{background:#e8c547}.ds-n{flex:1;min-width:0;color:#ecebe6}.ds-v{color:#908e86;font-size:12px;white-space:nowrap}.ds-v.ds-warn{color:#e8c547}"
+    },
+    {
+      "name": "Commit List",
+      "kind": "nav",
+      "refersTo": "commit-row",
+      "description": "Últimos commits: hash em mono laranja de texto e mensagem cortada.",
+      "html": "<ul class=\"ds-commits\"><li><span class=\"ds-h\">a1f3c9e</span><span class=\"ds-m\">T2 modo dry na gravação</span></li><li><span class=\"ds-h\">7be20d4</span><span class=\"ds-m\">T1 origem simulation</span></li></ul>",
+      "css": ".ds-commits{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';list-style:none;margin:0;padding:0;width:204px}.ds-commits li{display:flex;gap:8px;padding:3px 6px;border-radius:5px;color:#aeaca4;min-width:0}.ds-commits li:hover{background:#22221f}.ds-h{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#e9a184;flex:none;font-variant-numeric:tabular-nums}.ds-m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+    },
+    {
+      "name": "Phase Pill",
+      "kind": "chip",
+      "refersTo": "pill-active",
+      "description": "Fase da feature no cabeçalho: laranja em andamento, verde entregue.",
+      "html": "<span class=\"ds-pill ds-active\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M8 4.8V8l2.2 1.4\"/></svg>Implementação</span> <span class=\"ds-pill ds-done\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-6.5\"/></svg>Entregue</span>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-pill{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-weight:500;font-size:12px;white-space:nowrap}.ds-active{background:rgba(217,119,87,.15);color:#e9a184}.ds-done{background:rgba(76,195,138,.13);color:#7fd8ad}"
+    },
+    {
+      "name": "Flow Line",
+      "kind": "custom",
+      "refersTo": "flow-node",
+      "description": "Linha de oito fases: concluídas em verde, atual em laranja com halo, pendentes em anel.",
+      "html": "<ol class=\"ds-flow\"><li class=\"ds-step ds-done\"><span class=\"ds-node\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-6.5\"/></svg></span><span class=\"ds-lbl\">Tarefas</span><span class=\"ds-when\">14:10</span></li><li class=\"ds-step ds-active\"><span class=\"ds-node\"></span><span class=\"ds-lbl\">Implementação</span><span class=\"ds-when\">T3 · 18 min</span></li><li class=\"ds-step ds-todo\"><span class=\"ds-node\"></span><span class=\"ds-lbl\">Revisão</span><span class=\"ds-when\">—</span></li><li class=\"ds-step ds-todo\"><span class=\"ds-node\"></span><span class=\"ds-lbl\">Pull request</span><span class=\"ds-when\">—</span></li></ol>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-flow{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';list-style:none;margin:0;padding:10px 14px 8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:520px;border:1px solid #272724;border-radius:10px;background:#1b1b19;color:#ecebe6}.ds-step{position:relative;display:flex;flex-direction:column;min-width:0;padding-right:8px}.ds-step::before{content:'';position:absolute;top:9px;left:24px;right:4px;height:2px;border-radius:2px;background:#32312d}.ds-step:last-child::before{display:none}.ds-done::before{background:#4cc38a}.ds-active::before{background:linear-gradient(90deg,#d97757 0 42%,#32312d 42%)}.ds-node{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:1;margin-bottom:3px;background:#1b1b19}.ds-done .ds-node{background:#4cc38a;color:#141413}.ds-done .ds-node svg.ds-i{width:12px;height:12px;stroke-width:2.2}.ds-active .ds-node{border:2px solid #d97757;box-shadow:0 0 0 4px rgba(217,119,87,.15)}.ds-active .ds-node::after{content:'';width:8px;height:8px;border-radius:50%;background:#d97757}.ds-todo .ds-node{border:1.5px solid #32312d}.ds-lbl{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-todo .ds-lbl{color:#aeaca4}.ds-when{color:#908e86;font-size:12px;font-variant-numeric:tabular-nums}.ds-active .ds-when{color:#e9a184}"
+    },
+    {
+      "name": "Task Tiles",
+      "kind": "card",
+      "refersTo": "task-tile",
+      "description": "Blocos de tarefa com id, gate, tokens e tempo; tracejado quando pendente.",
+      "html": "<ol class=\"ds-tasks\"><li class=\"ds-task ds-done\"><div class=\"ds-r1\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-6.5\"/></svg><span class=\"ds-id\">T2</span><span class=\"ds-g\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.8l5 2v4.1c0 3-2.1 5.1-5 6.3-2.9-1.2-5-3.3-5-6.3V3.8z\"/><path d=\"M5.8 8l1.6 1.6 2.9-3.1\"/></svg></span></div><div class=\"ds-r2\"><span>688 k</span><span>19 min</span></div></li><li class=\"ds-task ds-active\"><div class=\"ds-r1\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M8 4.8V8l2.2 1.4\"/></svg><span class=\"ds-id\">T3</span><span class=\"ds-g\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.8l5 2v4.1c0 3-2.1 5.1-5 6.3-2.9-1.2-5-3.3-5-6.3V3.8z\"/><path d=\"M5.8 8l1.6 1.6 2.9-3.1\"/></svg></span></div><div class=\"ds-r2\"><span>1,21 M</span><span>18 min</span></div></li><li class=\"ds-task ds-todo\"><div class=\"ds-r1\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/></svg><span class=\"ds-id\">T4</span><span class=\"ds-g\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M8 1.8l5 2v4.1c0 3-2.1 5.1-5 6.3-2.9-1.2-5-3.3-5-6.3V3.8z\"/><path d=\"M5.8 8l1.6 1.6 2.9-3.1\"/></svg></span></div><div class=\"ds-r2\"><span>após T3</span></div></li></ol>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-tasks{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,150px);gap:8px;color:#ecebe6}.ds-task{display:flex;flex-direction:column;gap:3px;padding:7px 10px;border:1px solid #32312d;border-radius:8px}.ds-r1{display:flex;align-items:center;gap:6px}.ds-id{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;font-size:13px;line-height:1}.ds-g{margin-left:auto;display:inline-flex}.ds-r2{display:flex;justify-content:space-between;gap:6px;color:#908e86;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.ds-done{background:rgba(76,195,138,.13);border-color:rgba(76,195,138,.3)}.ds-done .ds-r2{color:#aeaca4}.ds-done .ds-r1>svg:first-child,.ds-done .ds-g{color:#4cc38a}.ds-active{background:rgba(217,119,87,.15);border-color:#d97757}.ds-active .ds-r1>svg:first-child,.ds-active .ds-g{color:#d97757}.ds-active .ds-id,.ds-active .ds-r2{color:#e9a184}.ds-todo{border-style:dashed}.ds-todo .ds-id{color:#aeaca4}.ds-todo .ds-r1>svg:first-child,.ds-todo .ds-g{color:#908e86}"
+    },
+    {
+      "name": "Timeline",
+      "kind": "custom",
+      "refersTo": "timeline-segment",
+      "description": "Faixas por fase ou tarefa com segmentos, marcadores de fim e a linha laranja do agora.",
+      "html": "<div class=\"ds-tl\"><div class=\"ds-lane\"><span class=\"ds-ln\">T2</span><div class=\"ds-track\"><span class=\"ds-seg ds-sdone\" style=\"left:5%;width:40%\"></span><span class=\"ds-mk\" style=\"left:45%\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-6.5\"/></svg></span></div></div><div class=\"ds-lane\"><span class=\"ds-ln\">T3</span><div class=\"ds-track\"><span class=\"ds-seg ds-sact\" style=\"left:45%;width:40%\"></span></div></div><div class=\"ds-lane\"><span class=\"ds-ln ds-dim\">T4</span><div class=\"ds-track\"></div></div><span class=\"ds-now\"></span></div>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-tl{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';position:relative;width:420px;padding:6px 0;background:#1b1b19;color:#ecebe6}.ds-lane{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;height:30px}.ds-ln{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;font-size:12px;line-height:1;color:#aeaca4}.ds-ln.ds-dim{color:#908e86;font-weight:500}.ds-track{position:relative;height:100%;border-left:1px solid #272724}.ds-track::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px dashed #272724}.ds-seg{position:absolute;top:50%;height:6px;margin-top:-3px;border-radius:3px}.ds-sdone{background:#4cc38a;opacity:.75}.ds-sact{background:#d97757}.ds-mk{position:absolute;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#1b1b19;color:#4cc38a}.ds-mk svg.ds-i{width:11px;height:11px;stroke-width:2}.ds-now{position:absolute;top:0;bottom:0;left:calc(60px + 85% * (420px - 60px) / 420px);border-left:1px solid #d97757}"
+    },
+    {
+      "name": "Limit Row",
+      "kind": "custom",
+      "refersTo": "limit-bar",
+      "description": "Limite do Claude: barra neutra, amarela só em alerta.",
+      "html": "<div class=\"ds-lims\"><div><div class=\"ds-row\"><span>Janela de 5 horas</span><b class=\"ds-warn\">81%</b></div><div class=\"ds-bar\"><span class=\"ds-fwarn\" style=\"width:81%\"></span></div><div class=\"ds-sub\"><span>reinicia às 16:54</span><span class=\"ds-warn\">perto do limite</span></div></div><div><div class=\"ds-row\"><span>Semana</span><b>38%</b></div><div class=\"ds-bar\"><span style=\"width:38%\"></span></div><div class=\"ds-sub\"><span>reinicia seg 09:00</span><span>em 4 dias</span></div></div></div>",
+      "css": ".ds-lims{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';width:296px;display:flex;flex-direction:column;gap:8px;color:#ecebe6;font-variant-numeric:tabular-nums}.ds-row{display:flex;justify-content:space-between;align-items:baseline}.ds-row b{font-weight:600}.ds-warn{color:#e8c547}.ds-bar{height:6px;border-radius:3px;background:#272724;margin:3px 0 2px;overflow:hidden}.ds-bar span{display:block;height:100%;border-radius:3px;background:#908e86}.ds-bar span.ds-fwarn{background:#e8c547}.ds-sub{display:flex;justify-content:space-between;color:#908e86;font-size:12px}"
+    },
+    {
+      "name": "Consumption Disclosure",
+      "kind": "custom",
+      "description": "\"Detalhes do consumo\", recolhido por padrão, com chevron que gira ao abrir.",
+      "html": "<details class=\"ds-det\"><summary><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M6 4l4 4-4 4\"/></svg>Detalhes do consumo</summary><dl class=\"ds-kv\"><dt>Cache lido</dt><dd>2,40 M</dd><dt>Saída</dt><dd>58 k</dd></dl></details>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-det{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';width:296px;border-top:1px solid #272724;padding-top:4px;color:#ecebe6}.ds-det summary{cursor:pointer;color:#aeaca4;font-size:12px;display:flex;align-items:center;gap:6px;min-height:24px;list-style:none}.ds-det summary::-webkit-details-marker{display:none}.ds-det summary:hover{color:#ecebe6}.ds-det summary:focus-visible{outline:2px solid #d97757;outline-offset:2px;border-radius:4px}.ds-det summary svg.ds-i{transition:transform .15s ease-out}.ds-det[open] summary svg.ds-i{transform:rotate(90deg)}.ds-kv{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:4px 0 2px}.ds-kv dt{color:#908e86}.ds-kv dd{margin:0;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#aeaca4;text-align:right}"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "nav",
+      "refersTo": "status-bar",
+      "description": "Faixa de 26px: em curso em laranja de texto, concluído em verde claro, alerta em amarelo.",
+      "html": "<footer class=\"ds-status\"><span><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"4.5\" cy=\"3.5\" r=\"1.6\"/><circle cx=\"4.5\" cy=\"12.5\" r=\"1.6\"/><circle cx=\"11.5\" cy=\"5.5\" r=\"1.6\"/><path d=\"M4.5 5.1v5.8M11.5 7.1c0 2.6-2.4 3-7 3.8\"/></svg><span class=\"ds-mono\">feat/dry-run</span></span><span class=\"ds-acc\"><svg class=\"ds-i\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M8 4.8V8l2.2 1.4\"/></svg>T3 em andamento</span><span class=\"ds-sp\"></span><span class=\"ds-warn\">5 h 81%</span><span>semana 38%</span></footer>",
+      "css": "svg.ds-i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.ds-status{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';width:560px;height:26px;display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid #272724;background:#0e0e0d;color:#908e86;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.ds-status>span{display:inline-flex;align-items:center;gap:5px}.ds-sp{flex:1}.ds-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}.ds-acc{color:#e9a184}.ds-warn{color:#e8c547}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Linha do Fluxo",
+    "overview": "O dev web é um painel de ferramenta de desenvolvimento, escuro, no padrão da categoria (painel de IDE), com o Linear como régua de acabamento e o laranja do Claude como única voz de destaque. A tela mora numa segunda tela, ao lado do terminal onde o Claude trabalha, e deve parecer da mesma família do editor: grafite levemente quente em camadas, bordas de 1px, Inter pequena e precisa, números tabulares.\n\nA espinha é a linha do fluxo da feature em oito fases (spec, aprovação, tarefas, implementação, revisão, pull request, CI, merge), sempre logo abaixo do título. Em volta dela, tudo cabe numa tela de altura fixa, como uma IDE: barra superior, lateral com git e ferramentas, área central com tarefas e linha do tempo, painel Claude à direita, barra de status embaixo. Cada painel rola por dentro; a página não rola a partir de 1350×490.\n\nA cor carrega estado e só estado. Laranja diz \"atual\" (fase, tarefa, consumo em curso, o agora); verde diz \"concluído\"; amarelo diz \"alerta\"; vermelho fica reservado para falha. Tudo o mais é grafite e cinza quente.",
+    "keyCharacteristics": [
+      "Grafite quente em camadas tonais (shell, lateral, painel, elevado), sem sombras de profundidade.",
+      "Bordas de 1px como separação estrutural.",
+      "Inter 13px com números tabulares; JetBrains Mono só para hash, branch, id de tarefa e tokens.",
+      "Um acento laranja para o atual; verde, amarelo e vermelho são semânticos.",
+      "Altura fixa de 100vh com rolagem interna por painel.",
+      "Linha do fluxo de oito fases e linha do tempo por faixa como componentes-assinatura."
+    ],
+    "rules": [
+      {
+        "name": "The State-Only Color Rule",
+        "body": "Cor saturada só aparece para dizer estado: laranja é atual, verde é concluído, amarelo é alerta, vermelho é falha. Nenhuma superfície, título ou ícone recebe cor por enfeite.",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral-Until-Warning Rule",
+        "body": "Barras de limite (janela de 5 horas, semana) são cinza apagado até virarem alerta, quando passam inteiras para amarelo (preenchimento, percentual e legenda). Laranja nunca mede limite: ele mede só o consumo da feature em curso.",
+        "section": "colors"
+      },
+      {
+        "name": "The Soft-Plus-Text Rule",
+        "body": "Todo estado colorido em superfície vem em par: o fundo translúcido (`*-soft`) com o texto na versão clara (`*-text`), nunca a cor cheia como texto pequeno sobre grafite.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Todo número que muda ou se compara (tokens, custo, horário, percentual, duração, à frente e atrás) usa números tabulares, para que colunas e contadores não dancem.",
+        "section": "typography"
+      },
+      {
+        "name": "The Literal-Only Mono Rule",
+        "body": "JetBrains Mono só para o que a máquina escreveria literalmente: hash, branch, id de tarefa, quantidade de tokens. Nunca para rótulo, título ou ênfase.",
+        "section": "typography"
+      },
+      {
+        "name": "The Three-Weight Rule",
+        "body": "Só três pesos existem: 400 para ler, 500 para destacar dentro de uma linha, 600 para títulos, ids e o número principal.",
+        "section": "typography"
+      },
+      {
+        "name": "The One-Spine Rule",
+        "body": "A linha do fluxo fica sempre logo abaixo do título da feature, em toda a largura da área central. Nada se coloca entre o título e ela.",
+        "section": "layout"
+      },
+      {
+        "name": "The Fixed-Frame Rule",
+        "body": "Da faixa 1350×490 para cima, a tela inteira cabe na janela e quem rola é o painel, nunca a página. Conteúdo que cresce ganha rolagem interna ou divide a altura (como as faixas da linha do tempo), não empurra a barra de status para fora.",
+        "section": "layout"
+      },
+      {
+        "name": "The Tonal-Not-Shadow Rule",
+        "body": "Um bloco sobe de nível trocando de camada tonal e ganhando borda de 1px, nunca com sombra projetada.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** manter a linha do fluxo logo abaixo do título, com a fase atual acesa em laranja e as concluídas em verde.",
+      "**Do** usar laranja (#d97757, texto #e9a184) só para o que é atual: fase, tarefa, segmento, consumo em curso e a linha \"agora\".",
+      "**Do** deixar as barras de limite em cinza apagado e passá-las para amarelo só em alerta.",
+      "**Do** manter a tela em 100vh com rolagem interna por painel a partir de 1350×490, e soltar a rolagem da página só abaixo de 900px de largura ou 420px de altura.",
+      "**Do** separar blocos com camada tonal e borda de 1px, cantos de 10px em painéis e 8px em blocos de tarefa.",
+      "**Do** usar números tabulares em todo número que muda ou se compara, e JetBrains Mono só para hash, branch, id e tokens.",
+      "**Do** escrever estados coloridos como par de halo translúcido e texto claro.",
+      "**Do** desenhar ícones de traço 1,5px em grade de 16, a 14px, herdando a cor do texto."
+    ],
+    "donts": [
+      "**Don't** usar laranja em limite, alerta ou decoração; alerta é amarelo, concluído é verde.",
+      "**Don't** usar sombra projetada; o único \"brilho\" é o halo de estado sem desfoque.",
+      "**Don't** introduzir um segundo acento ou gradiente de marca; o único gradiente é o progresso parcial no trilho da fase atual.",
+      "**Don't** usar mono em rótulos, títulos ou ênfase.",
+      "**Don't** colocar texto pequeno na cor de estado cheia sobre grafite; use a versão clara de texto.",
+      "**Don't** deixar a página rolar na faixa de tela fixa nem rolar na horizontal em largura nenhuma.",
+      "**Don't** levar o aviso \"dados de demonstração\" para o produto; ele existe só no protótipo."
+    ]
+  }
+}
