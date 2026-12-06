@@ -1,5 +1,5 @@
 # Push por HTTPS no dev pr quando o SSH recusa a chave
-**Tamanho**: média · **Status**: aprovada (2026-12-06) - "Aprovar"
+**Tamanho**: média · **Status**: concluída (2026-12-06, C1–C11) · aprovada (2026-12-06) - "Aprovar"
 
 ## Objetivo
 O `dev pr` roda sem terminal (no Claude Code), onde uma chave SSH com senha fora do agente não tem como ser usada. Quando o SSH recusa a chave do remoto, o push passa a ir por HTTPS com o login que o `dev pr` já exige (`gh` no GitHub, `az` no Azure DevOps), sem mudar a configuração do git; o `dev pr doctor` passa a considerar pronto o projeto que só funciona por HTTPS.
@@ -31,16 +31,19 @@ O `dev pr` roda sem terminal (no Claude Code), onde uma chave SSH com senha fora
 | Detecção | Tentar o push por SSH com `BatchMode=yes` e cair no HTTPS na recusa, sem uma consulta prévia | Uma ida à rede a menos no caminho feliz; num terminal, deixa de pedir a senha da chave e usa o HTTPS | suposição |
 | Mecanismo da URL | `url.<https>.insteadOf=<url ssh do remoto>` | Vale para push, fetch e delete, mantém o nome do remoto e o upstream (`-u`) | suposição |
 | Credencial do GitHub | Helper `!gh auth git-credential`, como o `gh auth setup-git` grava, mas só no ambiente | Mecanismo oficial do gh; o token não passa pelo dev | suposição |
+| Mecanismo conferido | Com o git 2.43 real: `remote get-url --push` e `ls-remote --get-url` dão a URL HTTPS; o `extraheader` casa com `dev.azure.com/<org>/` e não com outro host | Os testes trocam a URL pelo repositório local | verificação |
 | Credencial do Azure | `http.<org>.extraheader`, como a documentação do Azure DevOps mostra | Mecanismo oficial; o az não tem helper de credencial do git | suposição |
 
 ## Checks
 | Critério | Teste | Comando | Resultado |
 |---|---|---|---|
-| C1, C2, C4, C6 | tests/pr.bats: SSH recusado no GitHub, push por HTTPS com o helper do gh | `./tools/test.sh tests/pr.bats` | |
-| C1, C2, C5, C6 | tests/pr.bats: SSH recusado no Azure, push por HTTPS com bearer; com PAT, Basic | `./tools/test.sh tests/pr.bats` | |
-| C3 | tests/pr.bats: o ssh do push recebe `BatchMode=yes` | `./tools/test.sh tests/pr.bats` | |
-| C7 | tests/pr.bats: HTTPS também recusado para antes do PR, com as causas | `./tools/test.sh tests/pr.bats` | |
-| C8 | tests/pr.bats: auto por HTTPS apaga o branch e atualiza o base | `./tools/test.sh tests/pr.bats` | |
-| C9, C10 | tests/pr.bats: doctor pronto por HTTPS; doctor com HTTPS recusado | `./tools/test.sh tests/pr.bats` | |
-| C11 | grep nas docs e na ajuda | `grep -n HTTPS README.md USERGUIDE.html CLAUDE.md lib/pr.sh` | |
-| todos | portão completo | `./tools/check.sh` | |
+| C1, C2, C4, C6 | tests/pr.bats: SSH recusado no GitHub, push por HTTPS com o helper do gh | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C1, C2, C5, C6 | tests/pr.bats: SSH recusado no Azure, push por HTTPS com bearer; com PAT, Basic | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C3 | tests/pr.bats: o ssh do push recebe `BatchMode=yes` | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C7 | tests/pr.bats: HTTPS também recusado para antes do PR, com as causas | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C8 | tests/pr.bats: auto por HTTPS apaga o branch e atualiza o base | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C9, C10 | tests/pr.bats: doctor pronto por HTTPS; doctor com HTTPS recusado | `./tools/test.sh tests/pr.bats` | passou (39/39 no pr.bats) |
+| C11 | grep nas docs e na ajuda | `grep -n HTTPS README.md USERGUIDE.html CLAUDE.md lib/pr.sh` | passou (README 3, USERGUIDE 2, CLAUDE 1, ajuda e lib/pr.sh 20) |
+| todos | portão completo | `./tools/check.sh` | sintaxe, pipelines, shellcheck e identificadores limpos; bats 321 de 322: o teste "plugin install do wordpress grava o atalho wp…" (tests/plugins.bats) não executa, igual no main, fora desta feature |
+
+Sem `dev.conf` na raiz deste repositório: o review pelo subagente e o `dev pr` exigem um projeto do dev e não rodaram.
