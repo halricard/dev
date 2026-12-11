@@ -148,6 +148,10 @@ fi
 
 shift
 
+# O bash lê o script aos poucos e, depois de cada comando, volta ao arquivo na
+# posição em que parou. Um git pull no dev durante um comando longo (um Behat,
+# o fast-forward do dev pr auto) mudaria o que vem depois: o exit na mesma linha
+# do esac faz o bash ler tudo antes de rodar o comando e sair sem voltar ao arquivo.
 case "$subcommand" in
   install|uninstall)
     source "$DEV_ROOT/lib/install.sh"
@@ -254,4 +258,4 @@ case "$subcommand" in
     echo "rode 'dev help' para ver os comandos disponíveis" >&2
     exit 1
     ;;
-esac
+esac; exit "$?"

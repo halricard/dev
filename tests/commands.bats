@@ -100,3 +100,23 @@ commands_from_case() {
   [[ "$output" == *"opcionais (impeccable rtk caveman context7 az)"* ]]
   [[ "$output" == *"--all"* ]]
 }
+
+@test "o dev sai na linha do despacho: mudar o arquivo durante um comando não muda o fim dele" {
+  [ "$(tail -n 1 "$ROOT/dev")" = 'esac; exit "$?"' ]
+  # Uma cópia do dev que, no meio do comando, ganha um texto inválido no fim,
+  # como num git pull do dev durante um Behat.
+  local copy="$BATS_TEST_TMPDIR/devcopy"
+  mkdir -p "$copy/plugins"
+  cp -r "$ROOT/lib" "$ROOT/versions.sh" "$ROOT/dev" "$copy/"
+  if [[ -f "$ROOT/runtimes/manifest.sh" ]]; then
+    mkdir -p "$copy/runtimes" && cp "$ROOT/runtimes/manifest.sh" "$copy/runtimes/"
+  fi
+  awk '{ print } /^  plugin\)$/ { print "    printf \"quebrado'"'"' \\n\" >> \"$DEV_ROOT/dev\"" }' "$ROOT/dev" > "$copy/dev"
+  chmod +x "$copy/dev"
+  grep -q "quebrado" "$copy/dev"
+  run "$copy/dev" plugin list
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"quebrado"* ]]
+  [[ "$output" != *"EOF"* ]]
+  [[ "$output" != *"command not found"* ]]
+}
