@@ -31,23 +31,24 @@ pr_help() {
 
   ${C_BOLD}dev pr${C_RESET}  ${C_DIM}pull request do branch atual, no GitHub ou no Azure DevOps${C_RESET}
 
-    pr --title <t> --body-file <f>   faz o push do branch e abre o PR para o base; se o SSH
-                                     recusa a chave, o push vai por HTTPS com o login do gh
-                                     ou do az, sem mudar a configuração do git
+    pr --title <t> --body-file <f>   faz o push do branch e abre o PR para o base; o git
+                                     do dev pr vai por HTTPS, com o login do gh ou do az,
+                                     sem mudar o remoto nem a configuração do git
     pr setup                         escolhe, em menus, provedor, remoto, base e modo
                                      e grava no dev.conf (detecta pelos remotos do git)
       --provider github|azure  --remote <nome>  --base <branch>  --mode draft|ready|auto
                                      gravam sem perguntar
-    pr doctor                        confere chaves, remoto, ferramenta, login, acesso (SSH
-                                     ou, com o SSH recusado, HTTPS) e o base no remoto
+    pr doctor                        confere chaves, remoto, ferramenta, login, acesso por
+                                     HTTPS e o base no remoto
       --fix                          num terminal, conserta: dev pr setup, instala o gh ou
-                                     o az, faz o login, sobe o agente SSH e roda o ssh-add
+                                     o az e faz o login
 
   ${C_BOLD}Modos${C_RESET}
     draft   rascunho; você marca como pronto
     ready   pronto para revisão
     auto    pronto, espera o CI, faz o merge (merge commit), apaga o branch no remoto
-            e no local, muda para o base e faz git pull --ff-only; se o provedor recusar
+            e no local, muda para o base e faz git pull --ff-only (com o base aberto em
+            outro worktree, avança o base lá); se o provedor recusar
             o merge (proteção, revisão obrigatória, conflito), para e avisa
 
   ${C_DIM}Login: gh auth login (GitHub); $PR_AZURE_LOGIN (Azure DevOps).${C_RESET}
@@ -346,90 +347,6 @@ pr_login_problem() {
 
 pr_tool_name() { case "$1" in github) printf 'gh\n' ;; azure) printf 'az\n' ;; esac; }
 
-# --------------------------------------------------------------------- SSH
-# Agente SSH fixo, que sobrevive ao shell que o subiu: o dev pr doctor --fix o
-# sobe, e o dev pr o usa quando o agente do shell não responde (o shell do
-# Claude Code não herda o agente do terminal).
-PR_SSH_AGENT_SOCK="$HOME/.ssh/agent.sock"
-
-# 0: o agente responde (com ou sem chaves); 2: nenhum agente.
-pr_ssh_agent_state() {
-  local status=0
-  has ssh-add || { printf '2\n'; return 0; }
-  ssh-add -l >/dev/null 2>&1 || status=$?
-  (( status == 1 )) && status=0
-  printf '%s\n' "$status"
-}
-
-pr_ssh_agent_env() {
-  [[ "$(pr_ssh_agent_state)" == 2 && -S "$PR_SSH_AGENT_SOCK" ]] || return 0
-  [[ "$(SSH_AUTH_SOCK="$PR_SSH_AGENT_SOCK" pr_ssh_agent_state)" == 0 ]] || return 0
-  export SSH_AUTH_SOCK="$PR_SSH_AGENT_SOCK"
-}
-
-# O host de um remoto SSH (git@host:caminho ou ssh://git@host[:porta]/caminho).
-pr_ssh_host() {
-  local host=""
-  case "$1" in
-    ssh://*) host="${1#ssh://}"; host="${host%%/*}"; host="${host#*@}"; host="${host%%:*}" ;;
-    *://*)   host="" ;;
-    *:*)     host="${1%%:*}"; host="${host#*@}" ;;
-  esac
-  printf '%s\n' "$host"
-}
-
-# A primeira chave que existe entre as que o ssh usaria para o host.
-pr_ssh_key() {
-  local config="$HOME/.ssh/config" file
-  [[ -n "$1" ]] || return 0
-  [[ -f "$config" ]] || config=/dev/null
-  while read -r file; do
-    file="${file/#\~/$HOME}"
-    [[ -f "$file" ]] && { printf '%s\n' "$file"; return 0; }
-  done < <(ssh -G -F "$config" "$1" 2>/dev/null | awk '$1 == "identityfile" { print $2 }')
-  return 0
-}
-
-# A chave está no agente: a impressão digital dela aparece no ssh-add -l.
-pr_ssh_key_loaded() {
-  local source="$1" fingerprint
-  [[ -f "$1.pub" ]] && source="$1.pub"
-  fingerprint="$(ssh-keygen -l -f "$source" 2>/dev/null | awk '{ print $2 }')" || true
-  [[ -n "$fingerprint" ]] && ssh-add -l 2>/dev/null | grep -qF "$fingerprint"
-}
-
-# Por que o SSH recusou a chave do remoto: PR_SSH_HOST, PR_SSH_KEY e
-# PR_SSH_CAUSE (nokey, noagent, unloaded ou unregistered).
-pr_ssh_diagnose() {
-  PR_SSH_HOST="$(pr_ssh_host "$(pr_remote_url "$PR_REMOTE")")"
-  PR_SSH_KEY="$(pr_ssh_key "$PR_SSH_HOST")"
-  if [[ -z "$PR_SSH_KEY" ]]; then
-    PR_SSH_CAUSE=nokey
-  elif ssh-keygen -y -P "" -f "$PR_SSH_KEY" >/dev/null 2>&1; then
-    PR_SSH_CAUSE=unregistered
-  elif [[ "$(pr_ssh_agent_state)" == 2 ]]; then
-    PR_SSH_CAUSE=noagent
-  elif pr_ssh_key_loaded "$PR_SSH_KEY"; then
-    PR_SSH_CAUSE=unregistered
-  else
-    PR_SSH_CAUSE=unloaded
-  fi
-}
-
-pr_ssh_hint() {
-  local shown="${PR_SSH_KEY/#"$HOME"/\~}"
-  case "$PR_SSH_CAUSE" in
-    nokey)        hint "nenhuma chave SSH para $PR_SSH_HOST — crie uma (ssh-keygen) e cadastre a pública no $PR_PROVIDER" ;;
-    unregistered) hint "o $PR_SSH_HOST recusou a chave $shown — confira se $shown.pub está cadastrada no $PR_PROVIDER" ;;
-    unloaded)     hint "a chave $shown tem senha e não está no agente SSH — carregue no terminal: ssh-add $shown" ;;
-    noagent)      hint "a chave $shown tem senha e não há agente SSH neste shell — suba um e carregue a chave no terminal: eval \"\$(ssh-agent)\" && ssh-add $shown" ;;
-  esac
-}
-
-# O SSH recusou a chave: "Permission denied (publickey)." no GitHub,
-# "Permission denied (password,publickey)." no Azure DevOps.
-pr_ssh_denied() { [[ "$1" =~ Permission\ denied\ \([^\)]*publickey ]]; }
-
 # A linha do git que diz a causa de uma falha.
 pr_git_cause() {
   local cause
@@ -439,54 +356,32 @@ pr_git_cause() {
 }
 
 # -------------------------------------------------------------------- push
-# O git do remoto sem pedir senha nem usuário: o dev pr roda sem terminal, e uma
-# chave com senha fora do agente faria o ssh travar ou pedir a senha.
-pr_git_batch() {
-  local ssh_command
-  ssh_command="${GIT_SSH_COMMAND:-$(pr_git config --get core.sshCommand || printf 'ssh')}"
-  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$ssh_command -o BatchMode=yes" pr_git "$@" </dev/null
-}
+# O git do remoto sem pedir senha nem usuário: o dev pr roda sem terminal.
+pr_git_batch() { GIT_TERMINAL_PROMPT=0 pr_git "$@" </dev/null; }
 
-# Push do branch por SSH; se o SSH recusa a chave, de novo por HTTPS, com o
-# login do gh ou do az.
 pr_push() {
   local output
-  if output="$(pr_git_batch push -u "$PR_REMOTE" "$PR_BRANCH" 2>&1)"; then
-    ok "push de $PR_BRANCH para $PR_REMOTE"
-    return 0
-  fi
-  pr_ssh_denied "$(pr_git_cause "$output")" || pr_push_failed "$output"
-  pr_ssh_diagnose
-  pr_https_env || pr_push_failed "$output"
-  PR_TRANSPORT=https
-  info "o SSH recusou a chave: push por HTTPS, com o login do $(pr_tool_name "$PR_PROVIDER")"
-  pr_ssh_hint
   output="$(pr_git_batch push -u "$PR_REMOTE" "$PR_BRANCH" 2>&1)" || pr_push_failed "$output"
-  ok "push de $PR_BRANCH para $PR_REMOTE, por HTTPS"
+  ok "push de $PR_BRANCH para $PR_REMOTE"
 }
 
-# O push falhou: mostra a linha do git que diz a causa e, quando o SSH recusou a
-# chave, o que resolve. Uma chave com senha só funciona carregada num agente
-# SSH: o dev pr roda sem terminal e o ssh não tem como pedir a senha.
+# O push falhou: a linha do git que diz a causa e o doctor.
 pr_push_failed() {
   local cause
   cause="$(pr_git_cause "$1")"
   [[ -n "$cause" ]] && info "git: $cause"
-  if pr_ssh_denied "$cause"; then
-    pr_ssh_diagnose
-    pr_ssh_hint
-  fi
   hint "para conferir e consertar o que o PR precisa: $DEV pr doctor --fix"
   die "o push de $PR_BRANCH para $PR_REMOTE falhou; nada foi enviado e o PR não foi aberto"
 }
 
 # ------------------------------------------------------------------- HTTPS
-# HTTPS de reserva: quando o SSH recusa a chave, o git do dev pr troca a URL SSH
-# do remoto pela HTTPS do provedor (url.<https>.insteadOf, que vale para push,
-# fetch e delete e mantém o nome do remoto) e autentica com o login do gh ou do
-# az. Tudo por GIT_CONFIG_* deste processo: nada muda no .git/config nem no
-# ~/.gitconfig, e o token não aparece na linha de comando de nenhum processo.
-PR_TRANSPORT=ssh
+# O git do dev pr vai sempre por HTTPS: troca a URL do remoto pela HTTPS do
+# provedor (url.<https>.insteadOf, que vale para push, fetch e delete e mantém o
+# nome do remoto) e autentica com o login do gh ou do az, que o dev pr já exige
+# para abrir o PR. Assim uma chave SSH com senha, fora do agente depois de
+# religar a máquina, não trava o PR. Tudo por GIT_CONFIG_* deste processo: nada
+# muda no .git/config nem no ~/.gitconfig, e o token não aparece na linha de
+# comando de nenhum processo.
 
 # O endereço HTTPS do repositório; pede o pr_<provedor>_target antes.
 pr_https_url() {
@@ -540,7 +435,6 @@ pr_doctor() {
 
   require_project
   pr_git rev-parse --git-dir >/dev/null 2>&1 || die "o projeto não é um repositório git: $PROJECT_DIR"
-  pr_ssh_agent_env
 
   if (( fix )) && [[ ! -t 0 ]]; then
     warn "o --fix precisa de um terminal (senha, login, sudo): só confiro, sem mudar nada"
@@ -620,90 +514,36 @@ pr_doctor_pass() {
     pr_doctor_bad "$tool" "$problem"
   fi
 
-  pr_doctor_access "$fix"
+  pr_doctor_access
 }
 
-# Acesso ao remoto e base, sem pedir senha nem usuário: o ls-remote sai com 2
-# quando o remoto responde mas o base não existe.
+# Acesso ao remoto e base por HTTPS, com o login do gh ou do az, sem pedir senha
+# nem usuário, num subshell: o ambiente do HTTPS não vale para o resto do
+# doctor. O ls-remote sai com 2 quando o remoto responde mas o base não existe.
 pr_access_check() {
   local status=0
-  PR_ACCESS_OUTPUT="$(pr_git_batch ls-remote --exit-code --heads "$PR_REMOTE" "$PR_BASE" 2>&1)" || status=$?
-  return "$status"
-}
-
-# O acesso por HTTPS, com o login do gh ou do az, num subshell: o ambiente do
-# HTTPS não vale para o resto do doctor. Falha sem a ferramenta, sem login ou
-# com um remoto que o dev pr não reconhece.
-pr_https_access_check() {
-  local status=0
-  pr_tool_problem "$PR_PROVIDER" >/dev/null || return 1
-  ( "pr_${PR_PROVIDER}_target" ) >/dev/null 2>&1 || return 1
-  PR_HTTPS_OUTPUT="$(
+  PR_ACCESS_OUTPUT="$(
     "pr_${PR_PROVIDER}_target"
     pr_https_env || { printf 'sem credencial do %s\n' "$(pr_tool_name "$PR_PROVIDER")"; exit 1; }
     pr_git_batch ls-remote --exit-code --heads "$PR_REMOTE" "$PR_BASE" 2>&1
   )" || status=$?
-  PR_HTTPS_STATUS="$status"
+  return "$status"
 }
 
+# Sem a ferramenta ou sem login não há credencial: o login já aparece como
+# problema, e o acesso fica sem conferir.
 pr_doctor_access() {
-  local fix="$1" status=0
-  pr_access_check || status=$?
-  if (( status != 0 && status != 2 )) && (( fix )) \
-     && pr_ssh_denied "$(pr_git_cause "$PR_ACCESS_OUTPUT")"; then
-    pr_ssh_diagnose
-    if [[ "$PR_SSH_CAUSE" == noagent || "$PR_SSH_CAUSE" == unloaded ]]; then
-      pr_ssh_fix && PR_DOCTOR_FIXED=1
-      status=0
-      pr_access_check || status=$?
-    fi
-  fi
-  if (( status != 0 && status != 2 )) && pr_ssh_denied "$(pr_git_cause "$PR_ACCESS_OUTPUT")" \
-     && pr_https_access_check; then
-    pr_doctor_https
+  local status=0 tool
+  tool="$(pr_tool_name "$PR_PROVIDER")"
+  if ! pr_tool_problem "$PR_PROVIDER" >/dev/null || ! ( "pr_${PR_PROVIDER}_target" ) >/dev/null 2>&1; then
     return 0
   fi
+  pr_access_check || status=$?
   case "$status" in
-    0) pr_doctor_ok acesso "$PR_REMOTE responde; o base $PR_BASE existe" ;;
-    2) pr_doctor_bad acesso "$PR_REMOTE responde, mas não tem o base $PR_BASE — rode: $DEV pr setup --base <branch>, ou publique o base: git push $PR_REMOTE $PR_BASE" ;;
-    *)
-      pr_doctor_bad acesso "$PR_REMOTE não responde — git: $(pr_git_cause "$PR_ACCESS_OUTPUT")"
-      if pr_ssh_denied "$(pr_git_cause "$PR_ACCESS_OUTPUT")"; then
-        pr_ssh_diagnose
-        pr_ssh_hint
-      fi ;;
-  esac
-}
-
-# O SSH recusou a chave e o HTTPS foi conferido: pronto por HTTPS, com a causa
-# do SSH como dica.
-pr_doctor_https() {
-  local tool
-  tool="$(pr_tool_name "$PR_PROVIDER")"
-  case "$PR_HTTPS_STATUS" in
     0) pr_doctor_ok acesso "$PR_REMOTE responde por HTTPS, com o login do $tool; o base $PR_BASE existe" ;;
     2) pr_doctor_bad acesso "$PR_REMOTE responde por HTTPS, mas não tem o base $PR_BASE — rode: $DEV pr setup --base <branch>, ou publique o base: git push $PR_REMOTE $PR_BASE" ;;
-    *) pr_doctor_bad acesso "$PR_REMOTE não responde — SSH: $(pr_git_cause "$PR_ACCESS_OUTPUT"); HTTPS: $(pr_git_cause "$PR_HTTPS_OUTPUT")" ;;
+    *) pr_doctor_bad acesso "$PR_REMOTE não responde por HTTPS — git: $(pr_git_cause "$PR_ACCESS_OUTPUT")" ;;
   esac
-  pr_ssh_diagnose
-  pr_ssh_hint
-}
-
-# Sobe o agente em ~/.ssh/agent.sock, se nenhum responde, e carrega a chave do
-# host; o ssh-add pede a senha no terminal.
-pr_ssh_fix() {
-  local shown="${PR_SSH_KEY/#"$HOME"/\~}" shell_sock="${SSH_AUTH_SOCK:-}"
-  if [[ "$PR_SSH_CAUSE" == noagent ]]; then
-    mkdir -p "$(dirname "$PR_SSH_AGENT_SOCK")"
-    rm -f "$PR_SSH_AGENT_SOCK"
-    eval "$(ssh-agent -s -a "$PR_SSH_AGENT_SOCK")" >/dev/null || { warn "não consegui subir o agente SSH"; return 1; }
-    ok "agente SSH em ${PR_SSH_AGENT_SOCK/#"$HOME"/\~}"
-  fi
-  info "ssh-add $shown"
-  ssh-add "$PR_SSH_KEY" || { warn "a chave $shown não foi carregada"; return 1; }
-  if [[ "$shell_sock" != "$PR_SSH_AGENT_SOCK" && "$SSH_AUTH_SOCK" == "$PR_SSH_AGENT_SOCK" ]]; then
-    hint "o dev pr acha esse agente sozinho; para o git do seu terminal: export SSH_AUTH_SOCK=${PR_SSH_AGENT_SOCK/#"$HOME"/\~} (no ~/.bashrc, vale para todo shell)"
-  fi
 }
 
 # Roda um conserto no terminal, com o comando na tela.
@@ -741,7 +581,6 @@ pr_create() {
   pr_load_keys
   problem="$(pr_keys_problem)" || die "$problem"
   pr_setup_check_remote "$PR_PROVIDER" "$PR_REMOTE"
-  pr_ssh_agent_env
 
   if ! problem="$(pr_tool_problem "$PR_PROVIDER")"; then
     bad "$problem"
@@ -755,6 +594,10 @@ pr_create() {
   [[ -z "$(pr_git status --porcelain)" ]] || die "há mudanças sem commit — faça o commit antes do PR"
 
   "pr_${PR_PROVIDER}_target"
+  pr_https_env || {
+    hint "para conferir e consertar o que o PR precisa: $DEV pr doctor --fix"
+    die "sem a credencial do $(pr_tool_name "$PR_PROVIDER") para o git por HTTPS; nada foi enviado"
+  }
 
   step "PULL REQUEST $PR_BRANCH → $PR_BASE ($PR_PROVIDER, $PR_MODE)"
   pr_push
@@ -914,14 +757,20 @@ pr_auto_stop() {
 
 pr_time_left() { (( $(date +%s) < PR_DEADLINE )); }
 
-# Base atualizado e branch da feature apagado no remoto e no local.
-# Por HTTPS, a credencial é renovada: o token do az dura cerca de uma hora, e a
-# espera do CI pode passar disso.
+# Base atualizado e branch da feature apagado no remoto e no local. A credencial
+# é renovada: o token do az dura cerca de uma hora, e a espera do CI pode passar
+# disso.
 pr_auto_local() {
-  [[ "$PR_TRANSPORT" == https ]] && { pr_https_env || true; }
+  local worktree
+  pr_https_env || true
   pr_git_batch push "$PR_REMOTE" --delete "$PR_BRANCH" >/dev/null 2>&1 || true
   pr_git_batch fetch -q "$PR_REMOTE" "$PR_BASE" 2>/dev/null \
     || { warn "não consegui buscar $PR_REMOTE/$PR_BASE — atualize à mão: git switch $PR_BASE && git pull --ff-only"; return 0; }
+  worktree="$(pr_base_worktree)"
+  if [[ -n "$worktree" ]]; then
+    pr_auto_other_worktree "$worktree"
+    return 0
+  fi
   if pr_git rev-parse --verify -q "refs/heads/$PR_BASE" >/dev/null; then
     pr_git switch -q "$PR_BASE" && pr_git merge -q --ff-only "$PR_REMOTE/$PR_BASE" </dev/null >/dev/null \
       || { warn "o $PR_BASE local não avançou sem merge — confira com: git status"; return 0; }
@@ -934,6 +783,34 @@ pr_auto_local() {
   else
     warn "o branch local $PR_BRANCH ficou: o git não o vê no $PR_BASE — apague com: git branch -D $PR_BRANCH"
   fi
+}
+
+# O worktree de outro diretório em que o base está aberto, se houver: o git não
+# deixa abrir o mesmo branch em dois worktrees, então o base avança lá.
+pr_base_worktree() {
+  local here line path=""
+  here="$(pr_git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) path="${line#worktree }" ;;
+      "branch refs/heads/$PR_BASE")
+        [[ "$path" != "$here" ]] && printf '%s\n' "$path"
+        return 0 ;;
+    esac
+  done < <(pr_git worktree list --porcelain 2>/dev/null)
+  return 0
+}
+
+# Base aberto em outro worktree: avança lá, só por fast-forward. Este worktree
+# fica no branch da feature, que o git não apaga enquanto está aberto.
+pr_auto_other_worktree() {
+  local worktree="$1" shown="${1/#"$HOME"/\~}"
+  if git -C "$worktree" merge -q --ff-only "$PR_REMOTE/$PR_BASE" </dev/null >/dev/null 2>&1; then
+    ok "$PR_BASE atualizado com $PR_REMOTE no worktree $shown (git pull --ff-only)"
+  else
+    warn "o $PR_BASE em $shown não avançou sem merge — confira lá com: git status"
+  fi
+  ok "branch $PR_BRANCH apagado no remoto; este worktree continua nele, que já está no $PR_BASE"
 }
 
 pr_github_wait() {

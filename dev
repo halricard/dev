@@ -80,7 +80,7 @@ usage() {
     pin                 fixa no dev.conf a versão instalada da aplicação, para quem clonar
     pr                  push do branch e pull request no GitHub ou no Azure DevOps
     pr setup            escolhe provedor, remoto, base e modo do PR e grava no dev.conf
-    pr doctor [--fix]   confere o que o PR precisa (ferramenta, login, chave SSH); --fix conserta
+    pr doctor [--fix]   confere o que o PR precisa (ferramenta, login, acesso por HTTPS); --fix conserta
     destroy <nome>      apaga projeto, banco e snapshots
     sites               lista o que está sendo servido
     exec <cmd…>         roda comando com php, node, composer do projeto

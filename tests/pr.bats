@@ -27,11 +27,6 @@ setup() {
   git -C "$TEST_PROJECT" commit -q -m inicial
 }
 
-# Agentes SSH que o teste ou o --fix subiram no HOME do teste.
-teardown() {
-  pkill -f -- "-a $HOME/.ssh/agent.sock" 2>/dev/null || true
-}
-
 # Merge falso no remoto local: o base avança até o branch da feature.
 fake_merge_lib() {
   cat > "$FAKE/merge.sh" <<'SH'
@@ -114,12 +109,15 @@ SH
   chmod +x "$STUBS_BIN/az"
 }
 
-# Remoto com URL do provedor que, no push, vai para um repositório local.
+# Remoto com URL do provedor que, no push, vai para um repositório local; o
+# HTTPS do dev pr também (fake_https_git).
 pushable_remote() {
   local name="$1" url="$2" bare="$BATS_TEST_TMPDIR/remote-$1.git"
   git init -q --bare "$bare"
   git config --global url."$bare".insteadOf "$url"
   remote "$name" "$url"
+  export BARE="$bare"
+  fake_https_git
 }
 
 feature_branch() {
@@ -361,35 +359,26 @@ pr_tty() {
   [[ "$output" == *"o push de feat/x já foi feito"* ]]
 }
 
-# Remoto SSH do Azure DevOps num repositório local: o ssh do git é um falso que
-# só aceita quando o agente do shell tem uma chave carregada.
+# Remoto SSH num repositório local: o ssh do git é um falso que recusa a chave,
+# como depois de religar a máquina, com a chave com senha fora do agente. O dev
+# pr não deve usá-lo: o git dele vai por HTTPS.
 denied_remote() {
-  local url="${1:-git@ssh.dev.azure.com:v3/org/proj/app}" host
+  local url="${1:-git@ssh.dev.azure.com:v3/org/proj/app}"
   export BARE="$BATS_TEST_TMPDIR/remote-origin.git"
-  export DENIED_MSG="${2:-Permission denied (password,publickey).}"
   git init -q --bare "$BARE"
   remote origin "$url"
-  host="${url%%:*}"; host="${host#*@}"
   cat > "$STUBS_BIN/fake-ssh" <<'SSH'
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >> "$CALLS"
-if ! ssh-add -l >/dev/null 2>&1; then
-  echo "${*: -2:1}: $DENIED_MSG" >&2
-  exit 255
-fi
-case "${*: -1}" in
-  *receive-pack*) exec git receive-pack "$BARE" ;;
-  *)              exec git upload-pack "$BARE" ;;
-esac
+echo "${*: -2:1}: Permission denied (publickey)." >&2
+exit 255
 SSH
   chmod +x "$STUBS_BIN/fake-ssh"
   export GIT_SSH_COMMAND="$STUBS_BIN/fake-ssh"
-  mkdir -p "$HOME/.ssh"
-  printf 'Host %s\n    IdentityFile ~/.ssh/id_test\n    IdentitiesOnly yes\n' "$host" > "$HOME/.ssh/config"
   fake_https_git
 }
 
-# git falso para o HTTPS de reserva: com GIT_CONFIG_* no ambiente, registra a
+# git falso para o HTTPS do dev pr: com GIT_CONFIG_* no ambiente, registra a
 # configuração e a credencial que o git real tira dela, e manda a URL HTTPS para
 # o repositório local; com FAKE_HTTPS_DENIED, o HTTPS recusa o login.
 fake_https_git() {
@@ -426,67 +415,60 @@ git_config_sum() { cat "$HOME/.gitconfig" 2>/dev/null | sha256sum; }
 # O base já publicado no remoto local.
 publish_base() { git -C "$TEST_PROJECT" push -q "$BATS_TEST_TMPDIR/remote-origin.git" main; }
 
-@test "SSH recusado no Azure DevOps: push por HTTPS com o token do az, sem mudar o git" {
+@test "remoto SSH no Azure DevOps: push por HTTPS com o token do az, sem o SSH e sem mudar o git" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode draft
   git -C "$TEST_PROJECT" commit -qam "chore: pr"
   feature_branch
   before="$(git_config_sum)"
-  SSH_AUTH_SOCK= run open_pr
+  run open_pr
   [ "$status" -eq 0 ]
-  [[ "$output" == *"o SSH recusou a chave: push por HTTPS, com o login do az"* ]]
-  [[ "$output" == *"tem senha e não há agente SSH"* ]]
+  [[ "$output" == *"push de feat/x para origin"* ]]
   [[ "$output" == *"pull request aberto: https://dev.azure.com/org/proj/_git/app/pullrequest/42"* ]]
   git --git-dir="$BARE" rev-parse --verify -q refs/heads/feat/x
   grep -q 'gitenv url.https://dev.azure.com/org/proj/_git/app.insteadOf=git@ssh.dev.azure.com:v3/org/proj/app' "$CALLS"
   grep -q 'gitenv http.https://dev.azure.com/org/.extraheader=Authorization: Bearer aztok' "$CALLS"
-  grep -q '^ssh .*BatchMode=yes' "$CALLS"
-  ! grep '^git \|^ssh \|^az ' "$CALLS" | grep -q aztok || false
+  ! grep -q '^ssh ' "$CALLS" || false
+  ! grep '^git \|^az ' "$CALLS" | grep -q aztok || false
   [ "$(git_config_sum)" == "$before" ]
   ! grep -qiE 'insteadof|extraheader|helper|aztok' "$TEST_PROJECT/.git/config" || false
   [ "$(git -C "$TEST_PROJECT" remote get-url origin)" == git@ssh.dev.azure.com:v3/org/proj/app ]
 }
 
-@test "SSH recusado no Azure DevOps com AZURE_DEVOPS_EXT_PAT: o HTTPS usa o PAT" {
+@test "Azure DevOps com AZURE_DEVOPS_EXT_PAT: o HTTPS usa o PAT" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode draft
   git -C "$TEST_PROJECT" commit -qam "chore: pr"
   feature_branch
   AZURE_DEVOPS_EXT_PAT=segredo run open_pr
   [ "$status" -eq 0 ]
-  [[ "$output" == *"recusou a chave ~/.ssh/id_test"*"~/.ssh/id_test.pub está cadastrada no azure"* ]]
   grep -q "gitenv http.https://dev.azure.com/org/.extraheader=Authorization: Basic $(printf ':segredo' | base64 -w0)" "$CALLS"
   ! grep -q 'accessToken' "$CALLS" || false
 }
 
-@test "SSH recusado no GitHub: push por HTTPS com o helper do gh, sem os helpers do sistema" {
-  denied_remote git@github.com:acme/app.git "Permission denied (publickey)."
+@test "remoto SSH no GitHub: push por HTTPS com o helper do gh, sem os helpers do sistema" {
+  denied_remote git@github.com:acme/app.git
   git config --global credential.helper '!f() { echo password=sistema; }; f'
   run pr setup --provider github --remote origin --base main --mode draft
   git -C "$TEST_PROJECT" commit -qam "chore: pr"
   feature_branch
   run open_pr
   [ "$status" -eq 0 ]
-  [[ "$output" == *"o SSH recusou a chave: push por HTTPS, com o login do gh"* ]]
-  [[ "$output" == *"nenhuma chave SSH para github.com"* ]]
   git --git-dir="$BARE" rev-parse --verify -q refs/heads/feat/x
   grep -q 'gitenv url.https://github.com/acme/app.git.insteadOf=git@github.com:acme/app.git' "$CALLS"
   grep -q 'gitenv credential.https://github.com.helper=!gh auth git-credential' "$CALLS"
   grep -q 'gitcred password=ghtok' "$CALLS"
+  ! grep -q '^ssh ' "$CALLS" || false
   [ "$(git -C "$TEST_PROJECT" rev-parse --abbrev-ref feat/x@{upstream})" == origin/feat/x ]
 }
 
-@test "SSH e HTTPS recusados: para antes do PR, com as duas causas e o doctor" {
+@test "HTTPS recusado: para antes do PR, com a causa e o doctor" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode auto
   git -C "$TEST_PROJECT" commit -qam "chore: pr"
   feature_branch
-  SSH_AUTH_SOCK= FAKE_HTTPS_DENIED=1 run open_pr
+  FAKE_HTTPS_DENIED=1 run open_pr
   [ "$status" -ne 0 ]
-  [[ "$output" == *"tem senha e não há agente SSH"*'eval "$(ssh-agent)" && ssh-add ~/.ssh/id_test'* ]]
   [[ "$output" == *"git: fatal: Authentication failed for 'https://dev.azure.com/org/proj/_git/app/'"* ]]
   [[ "$output" == *"nada foi enviado e o PR não foi aberto"* ]]
   [[ "$output" == *"dev pr doctor --fix"* ]]
@@ -496,12 +478,11 @@ publish_base() { git -C "$TEST_PROJECT" push -q "$BATS_TEST_TMPDIR/remote-origin
 
 @test "auto por HTTPS: renova o token, apaga o branch remoto e atualiza o base pelo HTTPS" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode auto
   git -C "$TEST_PROJECT" commit -qam "chore: pr"
   git -C "$TEST_PROJECT" push -q "$BARE" main
   feature_branch
-  SSH_AUTH_SOCK= run open_pr
+  run open_pr
   [ "$status" -eq 0 ]
   [[ "$output" == *"merge de feat/x em main"* ]]
   [[ "$output" == *"no main, atualizado com origin"* ]]
@@ -510,6 +491,7 @@ publish_base() { git -C "$TEST_PROJECT" push -q "$BATS_TEST_TMPDIR/remote-origin
   grep -q '^git .*push origin --delete feat/x' "$CALLS"
   grep -q '^git .*fetch -q origin main' "$CALLS"
   [ "$(grep -c 'get-access-token .*accessToken' "$CALLS")" -ge 2 ]
+  ! grep -q '^ssh ' "$CALLS" || false
 }
 
 @test "sem as chaves no dev.conf nem na máquina, o dev pr indica o setup; com a da máquina, segue" {
@@ -572,6 +554,17 @@ auto_github() {
   remote_has origin feat/x
 }
 
+@test "auto com o base aberto em outro worktree: avança o base lá e fica no branch da feature" {
+  auto_github
+  git -C "$TEST_PROJECT" worktree add -q "$BATS_TEST_TMPDIR/base" main
+  run open_pr
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"main atualizado com origin no worktree"* ]]
+  [ -f "$BATS_TEST_TMPDIR/base/x.txt" ]
+  [ "$(git -C "$TEST_PROJECT" branch --show-current)" == feat/x ]
+  ! remote_has origin feat/x
+}
+
 auto_azure() {
   pushable_remote origin https://dev.azure.com/org/proj/_git/app
   run pr setup --provider azure --remote origin --base main --mode auto
@@ -617,7 +610,7 @@ auto_azure() {
   [[ "$output" == *"remoto   origin git@github.com:acme/app.git"* ]]
   [[ "$output" == *"gh       instalado"* ]]
   [[ "$output" == *"login    autenticado"* ]]
-  [[ "$output" == *"acesso   origin responde; o base main existe"* ]]
+  [[ "$output" == *"acesso   origin responde por HTTPS, com o login do gh; o base main existe"* ]]
   [[ "$output" == *"pronto para o dev pr"* ]]
 }
 
@@ -631,58 +624,39 @@ auto_azure() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"az       instalado"* ]]
   [[ "$output" == *"login    o az está sem login"*"az login --use-device-code --allow-no-subscriptions"* ]]
-  [[ "$output" == *"não tem o base main"* ]]
   [[ "$output" == *"para consertar: "*"dev pr doctor --fix"* ]]
+  run pr doctor
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"responde por HTTPS, mas não tem o base main"* ]]
 }
 
-@test "dev pr doctor com SSH recusado e HTTPS respondendo: pronto por HTTPS, com a causa do SSH" {
+@test "dev pr doctor com remoto SSH confere o acesso por HTTPS, sem o SSH" {
   denied_remote
   publish_base
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode draft
   run pr doctor
   [ "$status" -eq 0 ]
   [[ "$output" == *"acesso   origin responde por HTTPS, com o login do az; o base main existe"* ]]
-  [[ "$output" == *"tem senha e não há agente SSH"*"ssh-add ~/.ssh/id_test"* ]]
   [[ "$output" == *"pronto para o dev pr"* ]]
+  ! grep -q '^ssh ' "$CALLS" || false
 }
 
-@test "dev pr doctor com SSH e HTTPS recusados aponta as duas causas, sem pedir senha" {
+@test "dev pr doctor com o HTTPS recusado aponta a causa, sem pedir senha" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode draft
   FAKE_HTTPS_DENIED=1 run pr doctor
   [ "$status" -ne 0 ]
-  [[ "$output" == *"acesso   origin não responde — SSH: git@ssh.dev.azure.com: Permission denied (password,publickey).; HTTPS: fatal: Authentication failed"* ]]
-  [[ "$output" == *"tem senha e não há agente SSH"*"ssh-add ~/.ssh/id_test"* ]]
+  [[ "$output" == *"acesso   origin não responde por HTTPS — git: fatal: Authentication failed"* ]]
 }
 
 @test "dev pr doctor sem login no az não tenta o HTTPS" {
   denied_remote
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
   run pr setup --provider azure --remote origin --base main --mode draft
   FAKE_AZ_AUTH=1 run pr doctor
   [ "$status" -ne 0 ]
-  [[ "$output" == *"acesso   origin não responde — git: git@ssh.dev.azure.com: Permission denied (password,publickey)."* ]]
+  [[ "$output" == *"login    o az está sem login"* ]]
+  [[ "$output" != *"acesso"* ]]
   ! grep -q '^gitenv' "$CALLS" || false
-}
-
-@test "dev pr e dev pr doctor usam o agente de ~/.ssh/agent.sock quando o do shell não responde" {
-  denied_remote
-  publish_base
-  ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_test"
-  eval "$(ssh-agent -s -a "$HOME/.ssh/agent.sock")" >/dev/null
-  ssh-add -q "$HOME/.ssh/id_test" 2>/dev/null
-  unset SSH_AUTH_SOCK
-  run pr setup --provider azure --remote origin --base main --mode draft
-  git -C "$TEST_PROJECT" commit -qam "chore: pr"
-  run pr doctor
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"acesso   origin responde; o base main existe"* ]]
-  feature_branch
-  run open_pr
-  [ "$status" -eq 0 ]
-  git --git-dir="$BARE" rev-parse --verify -q refs/heads/feat/x
 }
 
 @test "dev pr doctor --fix sem terminal só confere e indica o terminal" {
@@ -697,23 +671,17 @@ auto_azure() {
   [ ! -f "$FAKE/gh-login" ]
 }
 
-@test "dev pr doctor --fix no terminal grava as chaves, faz o login, sobe o agente, carrega a chave e confere de novo" {
+@test "dev pr doctor --fix no terminal grava as chaves, faz o login e confere de novo" {
   denied_remote
   publish_base
-  ssh-keygen -q -t ed25519 -N segredo -f "$HOME/.ssh/id_test"
-  # O ssh-add descarta o que foi digitado antes da pergunta: a senha vem de um askpass.
-  printf '#!/usr/bin/env bash\necho segredo\n' > "$STUBS_BIN/askpass"
-  chmod +x "$STUBS_BIN/askpass"
-  FAKE_AZ_AUTH=1 SSH_ASKPASS="$STUBS_BIN/askpass" SSH_ASKPASS_REQUIRE=force run pr_tty '1\n\n1\n' doctor --fix
+  FAKE_AZ_AUTH=1 run pr_tty '1\n\n1\n' doctor --fix
   [[ "$output" == *"conserto: "*"dev pr setup"* ]]
   [[ "$output" == *"conserto: az login --use-device-code --allow-no-subscriptions"* ]]
-  [[ "$output" == *"agente SSH em ~/.ssh/agent.sock"* ]]
   [[ "$output" == *"CONFERÊNCIA DEPOIS DO --fix"* ]]
   [[ "$output" == *"pronto para o dev pr"* ]]
   [ "$status" -eq 0 ]
   [ "$(conf GIT_PROVIDER)" == 'GIT_PROVIDER="azure"' ]
   [ -f "$FAKE/az-login" ]
-  [ -S "$HOME/.ssh/agent.sock" ]
 }
 
 @test "dev doctor não confere pull requests: cada doctor no seu contexto" {
