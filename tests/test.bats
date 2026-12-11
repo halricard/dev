@@ -228,3 +228,133 @@ PHP
   [[ "$output" == *"test user"* ]]
   [[ "$output" == *"browser install"* ]]
 }
+
+# ------------------------------------------------ testes do que mudou
+
+# Projeto num repositório git, com o estado atual num commit.
+git_project() {
+  git -C "$TEST_PROJECT" init -q -b main
+  git -C "$TEST_PROJECT" -c user.name=t -c user.email=t@t add -A
+  git -C "$TEST_PROJECT" -c user.name=t -c user.email=t@t commit -q -m inicial
+}
+
+# Plugin Moodle com teste do PHPUnit e um cenário do Behat.
+moodle_plugin() {
+  local dir="$TEST_PROJECT/$1"
+  mkdir -p "$dir/tests/behat" "$dir/classes"
+  printf "<?php\n\$plugin->component = '%s';\n" "$2" > "$dir/version.php"
+  printf '<?php\n' > "$dir/tests/a_test.php"
+  printf '<?php\n' > "$dir/tests/b_test.php"
+  printf 'Feature: x\n' > "$dir/tests/behat/x.feature"
+  printf '<?php\n' > "$dir/classes/api.php"
+}
+
+@test "dev test --changed no Moodle: o teste e o cenário alterados, o PHPUnit antes do Behat" {
+  project_conf APP=moodle PHP=8.5.13
+  moodle_plugin public/local/foo local_foo
+  moodle_plugin public/local/bar local_bar
+  git_project
+  echo '// x' >> "$TEST_PROJECT/public/local/foo/tests/a_test.php"
+  echo '# x' >> "$TEST_PROJECT/public/local/foo/tests/behat/x.feature"
+  cd "$TEST_PROJECT"
+  run dev_cmd test --changed --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"test phpunit public/local/foo/tests/a_test.php"*"test behat public/local/foo/tests/behat/x.feature"* ]]
+  [[ "$output" != *"local/bar"* ]]
+  [[ "$output" != *"--testsuite"* ]]
+}
+
+@test "dev test --changed no Moodle: só código ou vários testes rodam a suíte do plugin; passos novos pedem o init" {
+  project_conf APP=moodle PHP=8.5.13
+  moodle_plugin public/local/foo local_foo
+  git_project
+  echo '// x' >> "$TEST_PROJECT/public/local/foo/classes/api.php"
+  cd "$TEST_PROJECT"
+  run dev_cmd test --changed --plan
+  [[ "$output" == *"test phpunit --testsuite local_foo_testsuite"* ]]
+  [[ "$output" != *"behat"* ]]
+  printf 'Feature: y\n' > "$TEST_PROJECT/public/local/foo/tests/behat/y.feature"
+  printf '<?php\n' > "$TEST_PROJECT/public/local/foo/tests/behat/behat_local_foo.php"
+  echo '# x' >> "$TEST_PROJECT/public/local/foo/tests/behat/x.feature"
+  run dev_cmd test --changed --plan
+  [[ "$output" == *"test init behat"*"test behat public/local/foo/tests/behat"* ]]
+}
+
+@test "dev test --since no Moodle: as suítes inteiras dos plugins tocados desde o base" {
+  project_conf APP=moodle PHP=8.5.13
+  moodle_plugin public/local/foo local_foo
+  moodle_plugin public/local/bar local_bar
+  git_project
+  git -C "$TEST_PROJECT" switch -q -c feat/x
+  echo '// x' >> "$TEST_PROJECT/public/local/foo/classes/api.php"
+  git -C "$TEST_PROJECT" -c user.name=t -c user.email=t@t commit -qam x
+  cd "$TEST_PROJECT"
+  run dev_cmd test --since main --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"desde main"* ]]
+  [[ "$output" == *"test phpunit --testsuite local_foo_testsuite"*"test behat public/local/foo/tests/behat"* ]]
+  [[ "$output" != *"local_bar"* ]]
+}
+
+@test "dev test --changed e --since no WordPress: o arquivo alterado na tarefa, o plugin inteiro no fechamento" {
+  project_conf APP=wordpress PHP=8.5.13 DATABASE=blog
+  local dir="$TEST_PROJECT/wp-content/plugins/meu"
+  mkdir -p "$dir/tests" "$dir/e2e" "$dir/inc"
+  touch "$dir/phpunit.xml.dist" "$dir/playwright.config.ts"
+  printf '<?php\n' > "$dir/tests/test-a.php"
+  printf '<?php\n' > "$dir/inc/api.php"
+  printf 'test\n' > "$dir/e2e/a.spec.ts"
+  git_project
+  git -C "$TEST_PROJECT" switch -q -c feat/x
+  echo '// x' >> "$dir/tests/test-a.php"
+  echo '// x' >> "$dir/e2e/a.spec.ts"
+  cd "$TEST_PROJECT"
+  run dev_cmd test --changed --plan
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"test phpunit wp-content/plugins/meu tests/test-a.php"*"test e2e wp-content/plugins/meu e2e/a.spec.ts"* ]]
+  git -C "$TEST_PROJECT" -c user.name=t -c user.email=t@t commit -qam x
+  echo '// x' >> "$dir/inc/api.php"
+  run dev_cmd test --changed --plan
+  [[ "$output" == *"test phpunit wp-content/plugins/meu"* ]]
+  [[ "$output" != *"e2e"* ]]
+  run dev_cmd test --since main --plan
+  [[ "$output" == *"test phpunit wp-content/plugins/meu"$'\n'*"test e2e wp-content/plugins/meu"* ]]
+}
+
+@test "dev test --changed sem nada alterado não roda nada; sem git ou sem ref, para com o uso" {
+  project_conf APP=moodle PHP=8.5.13
+  cd "$TEST_PROJECT"
+  run dev_cmd test --changed
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"não está num repositório git"* ]]
+  git_project
+  run dev_cmd test --changed
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nenhum teste a rodar"* ]]
+  run dev_cmd test --since
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"--since <ref>"* ]]
+  run dev_cmd test --since nao-existe
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"não achei o ponto"* ]]
+}
+
+@test "dev test --changed roda o plano com uma linha por execução e pula o resto depois de uma falha" {
+  fake_app
+  printf 'recipe_test_plan() { printf "unit\\ta\\nunit\\tb\\n"; }\n' >> "$DEV_HOME/plugins/installed/fakeapp/recipe.sh"
+  project_conf APP=fakeapp PHP=8.5.13
+  git_project
+  echo x > "$TEST_PROJECT/novo.txt"
+  cd "$TEST_PROJECT"
+  run dev_cmd test --changed
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"unit a"*"unit b"* ]]
+  grep -qx 'run unit a' "$TEST_PROJECT/calls"
+  grep -qx 'run unit b' "$TEST_PROJECT/calls"
+  ls "$DEV_HOME/test/test-site/" | grep -q 'test-1-unit.log'
+  rm "$TEST_PROJECT/calls"
+  FAKE_RC=1 run dev_cmd test --changed
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"pulado: unit b"* ]]
+  ! grep -q 'run unit b' "$TEST_PROJECT/calls"
+}

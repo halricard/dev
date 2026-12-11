@@ -513,7 +513,7 @@ RECIPE_HOOKS=(
   recipe_install recipe_restore recipe_next_steps
   recipe_change_password recipe_has_user recipe_identity
   recipe_gitignore recipe_schedule recipe_workers
-  recipe_test_suites recipe_test_ready recipe_test_init recipe_test_run
+  recipe_test_suites recipe_test_ready recipe_test_init recipe_test_run recipe_test_plan
   recipe_test_user_create recipe_test_user_remove recipe_version
   recipe_pin recipe_pin_key
 )

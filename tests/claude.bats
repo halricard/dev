@@ -1192,6 +1192,12 @@ init_ready() {
   grep -q '`Aprovar` e `Ajustar`' "$skill"
   grep -q 'crie `feat/<feature>` (`git switch -c`), sem perguntar' "$skill"
   grep -q 'subagente `dev:reviewer`' "$skill"
+  grep -q 'dev lint --changed && dev test --changed' "$skill"
+  grep -q 'dev test --since <base>' "$skill"
+  grep -q '${CLAUDE_SKILL_DIR}/review/<APP>.md' "$skill"
+  [ -f "$ROOT/claude-plugin/skills/spec/review/moodle.md" ]
+  [ -f "$ROOT/claude-plugin/skills/spec/review/wordpress.md" ]
+  grep -q 'checklist da aplicação' "$ROOT/claude-plugin/agents/reviewer.md"
   grep -q 'dev pr --title' "$skill"
   grep -q 'Sem `dev.conf`, o fluxo termina aqui' "$skill"
   grep -q 'nunca use `--admin` ou bypass' "$skill"

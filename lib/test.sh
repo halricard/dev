@@ -7,6 +7,13 @@
 #   recipe_test_ready <suíte>        sucesso se a suíte já está preparada
 #   recipe_test_init <suíte>         prepara a suíte (banco, config, dependências)
 #   recipe_test_run <suíte> [args]   roda a suíte; o código de saída é o do teste
+#   recipe_test_plan <changed|since> <arquivo>…
+#       os testes do que mudou, uma linha por execução, com os argumentos do
+#       dev test separados por tab (por exemplo "phpunit<tab><arquivo>" ou
+#       "init<tab>behat"): no changed, o gate de uma tarefa (o teste tocado e,
+#       no navegador, só o cenário tocado); no since, o fechamento (as suítes
+#       inteiras dos plugins e temas tocados). Os arquivos chegam relativos à
+#       raiz do projeto.
 #
 # E, para o usuário de teste:
 #
@@ -50,6 +57,8 @@ cmd_test() {
     ""|list) test_list ;;
     user)    test_user "$@" ;;
     init)    test_init "$@" ;;
+    --changed|--since|--since=*|--plan) test_gate "$suite" "$@" ;;
+    -*)      die "opção desconhecida: $suite — veja: ${DEV_COMMAND:-$DEV test} help" ;;
     *)       test_run "$suite" "$@" ;;
   esac
 }
@@ -62,6 +71,11 @@ test_usage() {
     test                  lista as suítes que esta aplicação oferece
     test <suíte> [args]   roda a suíte; prepara antes, se for a primeira vez
     test init <suíte>     prepara de novo (depois de atualizar a aplicação)
+    test --changed        os testes do que ainda não entrou num commit: o teste
+                          alterado e, no navegador, só o cenário alterado
+    test --since <ref>    as suítes inteiras dos plugins e temas alterados desde
+                          que o ramo saiu de <ref>, inclusive as de navegador
+    test --plan           com um dos dois, só mostra o que rodaria
     test user             cria um usuário de teste temporário e mostra a senha
     test user --no-admin  o mesmo, sem poderes de administrador
     test user --remove    apaga o usuário de teste (o dev down também apaga)
@@ -182,6 +196,106 @@ test_run() {
     bad "$suite terminou com código $rc"
   fi
   return "$rc"
+}
+
+# ------------------------------------------------- testes do que mudou
+# O gate de uma tarefa (--changed) e o do fechamento (--since <ref>): a receita
+# escolhe o que rodar pelos arquivos alterados. Cada execução fica numa linha;
+# a saída inteira, em ~/.dev/test/<projeto>/. Depois de uma falha, o resto é
+# pulado: a suíte de navegador vem por último e é a mais lenta.
+generic_test_plan() {
+  local file
+  [[ -x "$PROJECT_DIR/vendor/bin/phpunit" ]] || return 0
+  for file in "${@:2}"; do
+    [[ "$file" == *.php ]] && { printf 'phpunit\n'; return 0; }
+  done
+  return 0
+}
+
+test_gate_usage() {
+  printf 'uso: %s --changed | --since <ref> [--plan]\n' "${DEV_COMMAND:-$DEV test}"
+}
+
+# O plugin instalado é anterior ao gate: sem o recipe_test_plan, o dev test
+# rodaria só o PHPUnit genérico.
+test_require_plan() {
+  [[ -n "$PROJECT_APP" ]] || return 0
+  declare -F recipe_test_plan >/dev/null && return 0
+  grep -q '^recipe_test_plan()' "$DEV_ROOT/plugins/$PROJECT_APP/recipe.sh" 2>/dev/null || return 0
+  plugin_outdated "$PROJECT_APP" || return 0
+  die "o plugin $PROJECT_APP instalado é anterior ao ${DEV_COMMAND:-$DEV test} --changed — atualize com: $DEV plugin update $PROJECT_APP"
+}
+
+test_gate() {
+  local mode="" ref="" plan_only=0 files=() plan=() line scope
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --changed) mode=changed ;;
+      --since)   mode=since; ref="${2:-}"; [[ -n "$ref" ]] || die "$(test_gate_usage)"; shift ;;
+      --since=*) mode=since; ref="${1#--since=}" ;;
+      --plan)    plan_only=1 ;;
+      *)         die "$(test_gate_usage)" ;;
+    esac
+    shift
+  done
+  [[ -n "$mode" ]] || die "$(test_gate_usage)"
+  source "$DEV_ROOT/lib/lint.sh"
+  test_require_plan
+  lint_git || die "o projeto não está num repositório git: sem ele não há o que mudou — rode uma suíte: ${DEV_COMMAND:-$DEV test} <suíte>"
+  if [[ "$mode" == since ]]; then
+    git -C "$PROJECT_DIR" merge-base HEAD "$ref" >/dev/null 2>&1 \
+      || die "não achei o ponto em que este ramo saiu de $ref"
+    scope="desde $ref"
+  else
+    scope="alterado"
+  fi
+  mapfile -t files < <(project_changed_files "$mode" "$ref")
+  mapfile -t plan < <(test_hook test_plan "$mode" "${files[@]}")
+
+  step "TESTES  $PROJECT_NAME  ($scope)"
+  if (( ${#plan[@]} == 0 )); then
+    ok "nenhum teste a rodar para ${#files[@]} arquivo(s) $scope"
+    blank
+    return 0
+  fi
+  if (( plan_only )); then
+    for line in "${plan[@]}"; do
+      printf '  %s test %s\n' "$DEV" "${line//$'\t'/ }"
+    done
+    blank
+    return 0
+  fi
+
+  test_environment
+  local args=() index=0 failed=0 rc=0
+  export QUIET_LOG_DIR="$DEV_HOME/test/$PROJECT_NAME"
+  rm -rf "$QUIET_LOG_DIR"
+  for line in "${plan[@]}"; do
+    index=$(( index + 1 ))
+    IFS=$'\t' read -r -a args <<< "$line"
+    if (( failed )); then
+      info "pulado: ${line//$'\t'/ }"
+      continue
+    fi
+    lint_quiet "${line//$'\t'/ }" "test-$index-${args[0]}" test_gate_run "${args[@]}" || { failed=1; rc=1; }
+  done
+  blank
+  return "$rc"
+}
+
+# Uma execução do plano, num subshell: um die da suíte não para as outras
+# linhas, e o chromedriver de cada uma termina com ela. Os caminhos do plano são
+# relativos à raiz do projeto.
+test_gate_run() {
+  (
+    trap 'test_cleanup' EXIT
+    TEST_CALLER_DIR="$PROJECT_DIR"
+    if [[ "$1" == init ]]; then
+      test_init "$2"
+    else
+      test_run "$@"
+    fi
+  )
 }
 
 # Garante o navegador e sobe o chromedriver até o fim do comando.

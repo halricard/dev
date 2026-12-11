@@ -91,6 +91,21 @@ dev test phpunit wp-content/plugins/meu-plugin   # WordPress
 dev test user                          # conta temporária para testar no navegador
 ```
 
+**Os testes do que mudou.** `dev test --changed` roda só os testes do que ainda não entrou num commit, e `dev test --since <ref>` roda as suítes inteiras dos plugins e temas alterados desde que o ramo saiu de `<ref>`. É o gate de uma tarefa e o do fechamento de uma feature, como o `dev lint --changed` e o `--since`. Quem escolhe o que rodar é a receita, pelos arquivos alterados:
+
+| Aplicação | `--changed` (tarefa) | `--since <ref>` (fechamento) |
+|---|---|---|
+| Moodle | o `*_test.php` alterado, ou a suíte do plugin (`<componente>_testsuite`) quando mudou mais de um ou só código; no Behat, só o `.feature` alterado, com o `dev test init behat` antes quando há passos novos (`behat_*.php`) | a suíte do PHPUnit e o Behat inteiros de cada plugin tocado |
+| WordPress | o arquivo de teste alterado (`test-*.php`, `*Test.php`), ou o PHPUnit do plugin ou tema quando mudou mais de um ou só código; no e2e, só os `.spec` alterados | o PHPUnit e o e2e inteiros de cada plugin ou tema tocado |
+
+O PHPUnit roda antes e a suíte de navegador, mais lenta, por último; depois de uma falha, o resto é pulado. A saída é uma linha por execução, e a inteira fica em `~/.dev/test/<projeto>/`. `--plan` só mostra o que rodaria.
+
+```bash
+dev test --changed --plan              # o que rodaria
+dev test --changed                     # gate de uma tarefa
+dev test --since main                  # fechamento: as suítes inteiras do que mudou desde main
+```
+
 `dev test user` cria a conta `devtest` com senha nova a cada chamada; o `dev down` a apaga. A conta de administrador real nunca é usada nos testes.
 
 ### Lint
@@ -180,12 +195,12 @@ dev claude clean --all                    # leva este projeto ao zero, sem nada 
 1. **Mede o tamanho**: pequena (até 3 arquivos) vai direto; média ganha spec; grande e complexa ganham spec, design e tarefas.
 2. **Pergunta as decisões de produto em menus** no próprio CLI, com a recomendação primeiro. O que o código responde ele descobre sozinho; escolha pequena vira suposição escrita na spec.
 3. **Escreve `.specs/<feature>/spec.md`** com critérios EARS (`QUANDO <evento>, O SISTEMA DEVE <resposta>`), cada um com o teste que o prova, e para para você aprovar. Nas grandes, também `tasks.md`, com outra parada.
-4. **Executa tarefa a tarefa**: teste a partir do critério, implementação, gate com `dev test` e `dev lint --changed`, um commit por tarefa. Telas com a skill `impeccable` e conferência no Playwright.
-5. **Fecha** rodando os checks e preenchendo o resultado de cada critério.
+4. **Executa tarefa a tarefa**: teste a partir do critério, implementação, gate com `dev lint --changed` e `dev test --changed` (só os testes do que mudou; a suíte de navegador inteira não entra no gate de uma tarefa), um commit por tarefa. Telas com a skill `impeccable` e conferência no Playwright.
+5. **Fecha** com `dev lint --since <base>` e `dev test --since <base>` (as suítes inteiras, inclusive as de navegador, dos plugins e temas tocados), rodando os checks e preenchendo o resultado de cada critério.
 
 As aprovações da spec e das tarefas são um menu (Aprovar / Ajustar); depois delas, o fluxo segue sozinho: o branch `feat/<feature>` é criado sem perguntar. Num projeto com `dev.conf`, continua:
 
-6. **Revisa** com o subagente `dev:reviewer`, numa sessão limpa e só lendo, sobre a feature inteira (`git diff $(git merge-base <base> HEAD)..HEAD`) contra a spec. Achados viram um commit de correção, com gate; depois de duas rodadas ainda com achados, para e mostra.
+6. **Revisa** com o subagente `dev:reviewer`, numa sessão limpa e só lendo, sobre a feature inteira (`git diff $(git merge-base <base> HEAD)..HEAD`) contra a spec e, no Moodle e no WordPress, contra um checklist da aplicação (`claude-plugin/skills/spec/review/`), com o que o lint e os testes não pegam: versão e upgrade, capability e sesskey, escape e strings no Moodle; nonce, capability, sanitização, escape e `$wpdb->prepare` no WordPress. Achados viram um commit de correção, com o gate do fechamento; depois de duas rodadas ainda com achados, para e mostra.
 7. **Abre o pull request** pelo `dev pr`, com o título e o corpo tirados da spec, no modo do projeto.
 
 Sem `dev.conf`, termina no passo 5. O `allowed-tools` da skill libera o `dev test`, o `dev lint`, o `dev pr` e o `git` do fluxo (também na forma `rtk git`, que o hook do RTK produz), sem pedido de permissão. Sem argumento, `/dev:spec` lista as features de `.specs/` para retomar de onde parou.
