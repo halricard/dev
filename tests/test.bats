@@ -277,7 +277,8 @@ moodle_plugin() {
   printf '<?php\n' > "$TEST_PROJECT/public/local/foo/tests/behat/behat_local_foo.php"
   echo '# x' >> "$TEST_PROJECT/public/local/foo/tests/behat/x.feature"
   run dev_cmd test --changed --plan
-  [[ "$output" == *"test init behat"*"test behat public/local/foo/tests/behat"* ]]
+  [[ "$output" == *"test init behat"*"test behat public/local/foo/tests/behat/x.feature"*"test behat public/local/foo/tests/behat/y.feature"* ]]
+  [[ "$output" != *"test behat public/local/foo/tests/behat"$'\n'* && "$output" != *"test behat public/local/foo/tests/behat" ]]
 }
 
 @test "dev test --since no Moodle: as suítes inteiras dos plugins tocados desde o base" {
