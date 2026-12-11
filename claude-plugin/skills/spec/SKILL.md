@@ -76,7 +76,7 @@ Seção `## Design` no `spec.md`: o que muda e onde, o mecanismo de cada parte (
 - [ ] T1 <título> · critérios C1, C2 · depende de: - · gate: <comando>
 ```
 
-Uma tarefa entrega algo verificável em poucos arquivos. Num projeto com `dev.conf`, o gate de toda tarefa é `dev lint --changed && dev test --changed`: a receita escolhe os testes do que mudou (o teste alterado; no navegador, só o cenário alterado) e deixa as suítes inteiras para o fechamento. Nunca ponha uma suíte de navegador inteira (`dev test behat`, `dev test e2e`) no gate de uma tarefa. Aprovação pelo mesmo menu da spec, gravada do mesmo jeito.
+Uma tarefa entrega algo verificável em poucos arquivos. Num projeto com `dev.conf`, o gate de toda tarefa é `dev lint --changed && dev test --changed`: a receita escolhe os testes do que mudou (o teste alterado; no navegador, só as features ou specs alteradas) e deixa as suítes inteiras para o fechamento. Nunca ponha uma suíte de navegador inteira (`dev test behat`, `dev test e2e`) no gate de uma tarefa. Aprovação pelo mesmo menu da spec, gravada do mesmo jeito.
 
 ## 6. Executar
 

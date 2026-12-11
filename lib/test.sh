@@ -11,9 +11,9 @@
 #       os testes do que mudou, uma linha por execução, com os argumentos do
 #       dev test separados por tab (por exemplo "phpunit<tab><arquivo>" ou
 #       "init<tab>behat"): no changed, o gate de uma tarefa (o teste tocado e,
-#       no navegador, só o cenário tocado); no since, o fechamento (as suítes
-#       inteiras dos plugins e temas tocados). Os arquivos chegam relativos à
-#       raiz do projeto.
+#       no navegador, só os arquivos de teste tocados, nunca a suíte inteira);
+#       no since, o fechamento (as suítes inteiras dos plugins e temas
+#       tocados). Os arquivos chegam relativos à raiz do projeto.
 #
 # E, para o usuário de teste:
 #

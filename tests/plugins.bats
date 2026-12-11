@@ -105,16 +105,24 @@ EOF
 }
 
 @test "plugin install do wordpress grava o atalho wp com o caminho absoluto, que roda sem DEV_RUNTIME" {
+  # O php falso mostra o script e os argumentos que o atalho passou: o teste
+  # não depende de haver um PHP no PATH de quem roda a suíte.
+  cat > "$STUBS_BIN/php" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == -d ]] && shift 2
+echo "php $*"
+SH
+  chmod +x "$STUBS_BIN/php"
   libraries '
     source "$DEV_ROOT/plugins/wordpress/plugin.sh"
     mkdir -p "$DEV_RUNTIME/wp-cli"
-    echo "<?php echo \"wp-cli \" . implode(\" \", array_slice(\$argv, 1));" > "$DEV_RUNTIME/wp-cli/wp-cli.phar"
+    : > "$DEV_RUNTIME/wp-cli/wp-cli.phar"
     plugin_install >/dev/null
     grep -qF "\"$DEV_RUNTIME/wp-cli/wp-cli.phar\"" "$DEV_BIN/wp"
     ! grep -qF "\$DEV_RUNTIME" "$DEV_BIN/wp"
     # A agenda do dev roda o atalho sem DEV_RUNTIME no ambiente.
     out="$(env -u DEV_RUNTIME "$DEV_BIN/wp" plugin list)"
-    [ "$out" = "wp-cli plugin list" ]
+    [ "$out" = "php $DEV_RUNTIME/wp-cli/wp-cli.phar plugin list" ]
   '
 }
 

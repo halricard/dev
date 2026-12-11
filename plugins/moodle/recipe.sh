@@ -484,7 +484,8 @@ moodle_has_files() { [[ -d "$1" && -n "$(find "$1" -name "$2" -print -quit 2>/de
 
 # Os testes do que mudou, plugin a plugin. Na tarefa (changed): o arquivo de
 # teste alterado, ou a suíte do plugin quando mudou mais de um ou só código; no
-# Behat, só o .feature alterado. No fechamento (since): a suíte do PHPUnit e o
+# Behat, cada .feature alterado numa execução própria (o Behat aceita um caminho
+# só), nunca a pasta inteira. No fechamento (since): a suíte do PHPUnit e o
 # Behat inteiros de cada plugin tocado. Passos novos do Behat (behat_*.php)
 # pedem o init antes. Os caminhos são relativos à raiz do Moodle, onde a suíte
 # roda; o PHPUnit vem antes e o Behat, mais lento, por último.
@@ -536,11 +537,7 @@ recipe_test_plan() {
         for file in "${tests[@]}"; do unit+=("phpunit"$'\t'"$file"); done
       fi
     fi
-    if (( ${#features[@]} == 1 )); then
-      browser+=("behat"$'\t'"${features[0]}")
-    elif (( ${#features[@]} > 1 )); then
-      browser+=("behat"$'\t'"$rel/tests/behat")
-    fi
+    for file in "${features[@]}"; do browser+=("behat"$'\t'"$file"); done
     (( ${#features[@]} > 0 && steps )) && init=1
   done
   (( ${#unit[@]} )) && printf '%s\n' "${unit[@]}"

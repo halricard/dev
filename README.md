@@ -95,7 +95,7 @@ dev test user                          # conta temporária para testar no navega
 
 | Aplicação | `--changed` (tarefa) | `--since <ref>` (fechamento) |
 |---|---|---|
-| Moodle | o `*_test.php` alterado, ou a suíte do plugin (`<componente>_testsuite`) quando mudou mais de um ou só código; no Behat, só o `.feature` alterado, com o `dev test init behat` antes quando há passos novos (`behat_*.php`) | a suíte do PHPUnit e o Behat inteiros de cada plugin tocado |
+| Moodle | o `*_test.php` alterado, ou a suíte do plugin (`<componente>_testsuite`) quando mudou mais de um ou só código; no Behat, cada `.feature` alterado numa execução própria, nunca a pasta inteira, com o `dev test init behat` antes quando há passos novos (`behat_*.php`) | a suíte do PHPUnit e o Behat inteiros de cada plugin tocado |
 | WordPress | o arquivo de teste alterado (`test-*.php`, `*Test.php`), ou o PHPUnit do plugin ou tema quando mudou mais de um ou só código; no e2e, só os `.spec` alterados | o PHPUnit e o e2e inteiros de cada plugin ou tema tocado |
 
 O PHPUnit roda antes e a suíte de navegador, mais lenta, por último; depois de uma falha, o resto é pulado. A saída é uma linha por execução, e a inteira fica em `~/.dev/test/<projeto>/`. `--plan` só mostra o que rodaria.

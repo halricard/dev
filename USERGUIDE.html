@@ -210,7 +210,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p><code>dev test --changed</code> roda só os testes do que ainda não entrou num commit; <code>dev test --since &lt;ref&gt;</code>, as suítes inteiras dos plugins e temas alterados desde que o ramo saiu de <code>&lt;ref&gt;</code>. São o gate de uma tarefa e o do fechamento de uma feature, como o <code>dev lint --changed</code> e o <code>--since</code>. A receita escolhe o que rodar pelos arquivos alterados:</p>
   <table>
     <tr><th>Aplicação</th><th><code>--changed</code> (tarefa)</th><th><code>--since &lt;ref&gt;</code> (fechamento)</th></tr>
-    <tr><td>Moodle</td><td>O <code>*_test.php</code> alterado, ou a suíte do plugin quando mudou mais de um ou só código; no Behat, só o <code>.feature</code> alterado, com o init antes quando há passos novos</td><td>O PHPUnit e o Behat inteiros de cada plugin tocado</td></tr>
+    <tr><td>Moodle</td><td>O <code>*_test.php</code> alterado, ou a suíte do plugin quando mudou mais de um ou só código; no Behat, cada <code>.feature</code> alterado numa execução própria, nunca a pasta inteira, com o init antes quando há passos novos</td><td>O PHPUnit e o Behat inteiros de cada plugin tocado</td></tr>
     <tr><td>WordPress</td><td>O arquivo de teste alterado, ou o PHPUnit do plugin ou tema quando mudou mais de um ou só código; no e2e, só os <code>.spec</code> alterados</td><td>O PHPUnit e o e2e inteiros de cada plugin ou tema tocado</td></tr>
   </table>
   <p>O PHPUnit roda antes e a suíte de navegador, mais lenta, por último; depois de uma falha, o resto é pulado. A saída é uma linha por execução, e a inteira fica em <code>~/.dev/test/&lt;projeto&gt;/</code>. O <code>--plan</code> só mostra o que rodaria.</p>
