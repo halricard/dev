@@ -7,7 +7,7 @@
 web
 
 ## Users
-Quem desenvolve com o dev: uma pessoa, no WSL2 ou no Linux, tocando um projeto PHP ou Node (WordPress, Moodle, Laravel) com o Claude Code. A cena do `dev web`: o Claude trabalha no terminal numa feature longa (`/dev:spec`), e o painel fica aberto numa segunda tela para conferir de relance em que ponto o trabalho está, sem abrir o `tasks.md` nem rolar o chat.
+Quem desenvolve com o dev: uma pessoa, no WSL2 ou no Linux, tocando um projeto PHP ou Node (WordPress, Moodle) com o Claude Code. A cena do `dev web`: o Claude trabalha no terminal numa feature longa (`/dev:spec`), e o painel fica aberto numa segunda tela para conferir de relance em que ponto o trabalho está, sem abrir o `tasks.md` nem rolar o chat.
 
 ## Product Purpose
 O dev é o ambiente de desenvolvimento sem Docker: um comando (`dev`) que instala runtimes estáticos, serve cada projeto em `https://<projeto>.localhost`, roda testes e lint, e leva uma feature da spec ao pull request com o Claude Code. O `dev web` é a primeira interface gráfica dele: rodado dentro de um projeto, abre no navegador o acompanhamento daquele projeto e da feature em andamento. Sucesso: a pessoa sabe, num olhar, em que fase a feature está, o que vem a seguir, o estado do git e quanto de Claude a feature consumiu.

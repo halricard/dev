@@ -5,7 +5,7 @@
 # Um despachante e uma biblioteca por assunto em lib/ e plugins/.
 #
 #   dev install                 instala os runtimes estáticos e a pilha base
-#   dev plugin install <app>    instala o suporte para moodle, laravel ou wordpress
+#   dev plugin install <app>    instala o suporte para moodle ou wordpress
 #   dev new <app> <nome>        cria um projeto com a aplicação e o deixa no ar
 #   dev up | down               este projeto no ar, com agenda e workers — e fora
 #   dev start | stop | status
@@ -68,7 +68,7 @@ usage() {
 
   ${C_BOLD:-}PLUGINS${C_RESET:-}
     plugin list         lista plugins disponíveis e instalados
-    plugin install <n>  instala ferramentas de uma aplicação (wordpress, moodle, laravel)
+    plugin install <n>  instala ferramentas de uma aplicação (wordpress, moodle)
     plugin update [n]   traz a versão atual do plugin (receita)
     plugin remove <n>   remove o plugin e suas ferramentas adicionais
 
@@ -105,12 +105,12 @@ usage() {
 
   ${C_BOLD:-}TESTES${C_RESET:-}
     test                lista as suítes de teste da aplicação deste projeto
-    test <suíte> [args] roda a suíte (phpunit, behat, pest, e2e…); prepara na primeira vez
+    test <suíte> [args] roda a suíte (phpunit, behat, e2e); prepara na primeira vez
     test init <suíte>   prepara a suíte de novo, depois de atualizar a aplicação
     test user           cria um usuário de teste temporário (--remove apaga)
-    lint [alvo]         os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
+    lint [alvo]         os linters da aplicação (PHP_CodeSniffer); --changed só o alterado, --fix corrige
     browser             estado do navegador de testes do dev (Chrome for Testing)
-    browser install     instala o navegador para as suítes de navegador (Behat, Dusk)
+    browser install     instala o navegador para as suítes de navegador (Behat)
 
   ${C_BOLD:-}CLAUDE CODE${C_RESET:-}
     claude install      instala as ferramentas de IA: as obrigatórias e as que você marcar (--plan só mostra)

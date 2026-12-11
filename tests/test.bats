@@ -62,19 +62,6 @@ RECIPE
   [[ "$output" == *"behat"*"https://test.test-site.localhost"* ]]
 }
 
-@test "dev test lista pest no Laravel com Pest e phpunit sem ele" {
-  project_conf APP=laravel PHP=8.5.13
-  cd "$TEST_PROJECT"
-  run dev_cmd test
-  [[ "$output" == *"phpunit"* ]]
-  [[ "$output" != *"pest  "* ]]
-  [[ "$output" == *"browser"* ]]
-  mkdir -p vendor/bin && printf '#!/bin/sh\n' > vendor/bin/pest && chmod +x vendor/bin/pest
-  run dev_cmd test
-  [[ "$output" == *"pest"*"Pest"* ]]
-  [[ "$output" != *"phpunit "* ]]
-}
-
 @test "dev test lista phpunit e e2e no WordPress" {
   project_conf APP=wordpress PHP=8.5.13 DATABASE=blog
   cd "$TEST_PROJECT"

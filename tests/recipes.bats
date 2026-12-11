@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Testes das receitas oficiais de aplicação: WordPress, Laravel e Moodle.
+# Testes das receitas oficiais de aplicação: WordPress e Moodle.
 
 load helper
 
@@ -34,29 +34,6 @@ setup() {
 
     agenda="$(recipe_schedule)'"'"$TEST_PROJECT"'"')"
     [[ "$agenda" == *"60 php wp-cron.php"* ]]
-  '
-}
-
-@test "receita laravel implementa metadados, workers, schedule e .env" {
-  libraries '
-    load_recipe laravel
-    [ "$(recipe_title)" = "Laravel" ]
-    [ "$(recipe_docroot)" = "public" ]
-
-    workers="$(recipe_workers)"
-    [[ "$workers" == *"php artisan queue:listen"* ]]
-    [[ "$workers" == *"npm run dev"* ]]
-
-    agenda="$(recipe_schedule)"
-    [[ "$agenda" == *"60 php artisan schedule:run"* ]]
-
-    mkdir -p "'"$TEST_PROJECT"'"
-    write_env "'"$TEST_PROJECT"'" "meu-laravel" "laradb"
-    [ -f "'"$TEST_PROJECT/.env"'" ]
-    env_content="$(cat "'"$TEST_PROJECT/.env"'")"
-    [[ "$env_content" == *"APP_NAME=meu-laravel"* ]]
-    [[ "$env_content" == *"APP_URL=https://meu-laravel.localhost"* ]]
-    [[ "$env_content" == *"DB_DATABASE=laradb"* ]]
   '
 }
 

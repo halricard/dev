@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gerenciamento de plugins de aplicação (WordPress, Laravel, Moodle).
+# Gerenciamento de plugins de aplicação (WordPress e Moodle).
 
 cmd_plugin() {
   local subcmd="${1:-list}"; shift || true

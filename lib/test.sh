@@ -191,9 +191,9 @@ test_browser() {
   test_on_exit stop_chromedriver
 }
 
-# Suítes que usam o Playwright do próprio projeto (e2e do WordPress, navegador
-# do Pest) abrem o navegador que aquela versão do Playwright fixa — desde o
-# Playwright 1.57, também um Chrome for Testing. Cada versão do Playwright só
+# O e2e do WordPress usa o Playwright do próprio projeto e abre o navegador
+# que aquela versão do Playwright fixa — desde o Playwright 1.57, também um
+# Chrome for Testing. Cada versão do Playwright só
 # garante o build dela, então o dev não troca pelo Chrome que ele mesmo fixa:
 # guarda esses builds em ~/.dev/runtime, compartilhados entre projetos, e o
 # install não baixa de novo o que já está lá.

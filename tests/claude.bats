@@ -881,7 +881,7 @@ JSON
 }
 
 @test "clean num projeto sem o dev agent não faz nada" {
-  project_conf "APP=laravel"
+  project_conf "APP=wordpress"
   cd "$TEST_PROJECT"
   run dev_cmd claude clean --yes
   [ "$status" -eq 0 ]
