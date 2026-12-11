@@ -107,6 +107,7 @@ usage() {
     test                lista as suítes de teste da aplicação deste projeto
     test <suíte> [args] roda a suíte (phpunit, behat, e2e); prepara na primeira vez
     test init <suíte>   prepara a suíte de novo, depois de atualizar a aplicação
+    test --changed      só os testes do que mudou; --since <ref>, as suítes inteiras do que mudou desde <ref>
     test user           cria um usuário de teste temporário (--remove apaga)
     lint [alvo]         os linters da aplicação (PHP_CodeSniffer); --changed só o alterado, --fix corrige
     browser             estado do navegador de testes do dev (Chrome for Testing)

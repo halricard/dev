@@ -24,7 +24,8 @@ source "$DEV_ROOT/lib/project.sh"
 
 LINT_TAIL_LINES=40
 
-lint_log_dir() { printf '%s\n' "$DEV_HOME/lint/$PROJECT_NAME"; }
+# O dev test --changed e o --since também guardam a saída aqui, em outra pasta.
+lint_log_dir() { printf '%s\n' "${QUIET_LOG_DIR:-$DEV_HOME/lint/$PROJECT_NAME}"; }
 
 # Roda um comando com a saída num arquivo e mostra uma linha. Na falha, o fim
 # da saída e o caminho do arquivo completo.
@@ -115,11 +116,12 @@ lint_cs_install() {
 # ------------------------------------------------------------ arquivos alterados
 lint_git() { git -C "$PROJECT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 
-# Arquivos .php alterados, relativos à raiz do projeto, dentro do alvo.
-#   lint_changed_files <alvo> changed       o que ainda não entrou num commit
-#   lint_changed_files <alvo> since <ref>   o que mudou desde o ponto em que o ramo saiu de <ref>
-lint_changed_files() {
-  local target="$1" mode="$2" ref="${3:-}" base prefix="" file
+# Arquivos alterados que ainda existem, de qualquer tipo, relativos à raiz do
+# projeto. O dev test --changed e o --since usam a mesma lista.
+#   project_changed_files changed       o que ainda não entrou num commit
+#   project_changed_files since <ref>   o que mudou desde o ponto em que o ramo saiu de <ref>
+project_changed_files() {
+  local mode="$1" ref="${2:-}" base file
   if [[ "$mode" == since ]]; then
     base="$(git -C "$PROJECT_DIR" merge-base HEAD "$ref" 2>/dev/null)" || return 1
   else
@@ -127,12 +129,23 @@ lint_changed_files() {
     git -C "$PROJECT_DIR" rev-parse -q --verify HEAD >/dev/null 2>&1 \
       || base="$(git -C "$PROJECT_DIR" hash-object -t tree /dev/null)"
   fi
-  [[ "$target" != "$PROJECT_DIR" ]] && prefix="${target#"$PROJECT_DIR"/}/"
   {
     git -C "$PROJECT_DIR" diff --name-only --relative "$base" -- 2>/dev/null || true
     git -C "$PROJECT_DIR" ls-files --others --exclude-standard 2>/dev/null || true
   } | sort -u | while IFS= read -r file; do
-    [[ "$file" == *.php && -f "$PROJECT_DIR/$file" ]] || continue
+    [[ -f "$PROJECT_DIR/$file" ]] && printf '%s\n' "$file"
+  done
+}
+
+# Arquivos .php alterados, relativos à raiz do projeto, dentro do alvo.
+#   lint_changed_files <alvo> changed       o que ainda não entrou num commit
+#   lint_changed_files <alvo> since <ref>   o que mudou desde o ponto em que o ramo saiu de <ref>
+lint_changed_files() {
+  local target="$1" prefix="" file
+  shift
+  [[ "$target" != "$PROJECT_DIR" ]] && prefix="${target#"$PROJECT_DIR"/}/"
+  project_changed_files "$@" | while IFS= read -r file; do
+    [[ "$file" == *.php ]] || continue
     [[ -z "$prefix" || "$file" == "$prefix"* ]] || continue
     printf '%s\n' "$file"
   done

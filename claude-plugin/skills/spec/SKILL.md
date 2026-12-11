@@ -76,7 +76,7 @@ Seção `## Design` no `spec.md`: o que muda e onde, o mecanismo de cada parte (
 - [ ] T1 <título> · critérios C1, C2 · depende de: - · gate: <comando>
 ```
 
-Uma tarefa entrega algo verificável em poucos arquivos. Aprovação pelo mesmo menu da spec, gravada do mesmo jeito.
+Uma tarefa entrega algo verificável em poucos arquivos. Num projeto com `dev.conf`, o gate de toda tarefa é `dev lint --changed && dev test --changed`: a receita escolhe os testes do que mudou (o teste alterado; no navegador, só o cenário alterado) e deixa as suítes inteiras para o fechamento. Nunca ponha uma suíte de navegador inteira (`dev test behat`, `dev test e2e`) no gate de uma tarefa. Aprovação pelo mesmo menu da spec, gravada do mesmo jeito.
 
 ## 6. Executar
 
@@ -84,20 +84,20 @@ Antes do primeiro commit, se estiver no branch principal, crie `feat/<feature>` 
 
 1. Escreva ou ajuste o teste a partir do critério: o teste afirma o que a spec pede, nunca espelha a implementação.
 2. Implemente. Em tela, use a skill `impeccable`, se disponível, e confira no navegador com o Playwright (projetos do dev: `https://<projeto>.localhost`).
-3. Rode o gate. Num projeto com `dev.conf`, os gates são os comandos do dev: `dev test <suíte> [args]` e `dev lint --changed`; fora dele, os do projeto. Falhou: corrija; depois de três tentativas sem passar, pare e mostre o erro ao usuário.
+3. Rode o gate. Num projeto com `dev.conf`: `dev lint --changed` e `dev test --changed`, uma linha por execução (a saída inteira fica em `~/.dev/test/<projeto>/`); fora dele, os comandos do projeto. Falhou: corrija; depois de três tentativas sem passar, pare e mostre o erro ao usuário.
 4. Marque `[x]` no `tasks.md` e faça um commit só desta tarefa, no padrão de mensagem do projeto, com o `tasks.md` junto.
 
 Nunca dê uma tarefa por feita sem o gate passar. Não rode `dev down`, `dev destroy`, `dev restore` nem `dev db import`.
 
 ## 7. Fechar
 
-Rode o comando de cada check, preencha a coluna Resultado, mude o status para `concluída`, faça o commit da spec e mostre a tabela. Sem `dev.conf`, o fluxo termina aqui: diga que o review e o pull request exigem um projeto do dev.
+Num projeto com `dev.conf`, rode antes `dev lint --since <base>` e `dev test --since <base>` (`<base>`: o branch de onde a feature saiu, o `GIT_BASE` do `dev.conf` ou `main`): as suítes inteiras dos plugins e temas tocados, inclusive as de navegador. Falhou: corrija, faça um commit de correção e rode de novo. Depois, rode o comando de cada check, preencha a coluna Resultado, mude o status para `concluída`, faça o commit da spec e mostre a tabela. Sem `dev.conf`, o fluxo termina aqui: diga que o review e o pull request exigem um projeto do dev.
 
 ## 8. Revisar (com `dev.conf`)
 
 1. Chaves do PR: `GIT_PROVIDER`, `GIT_REMOTE`, `GIT_BASE` e `PR_MODE` no `dev.conf` ou em `~/.dev/config`. Faltando, veja os remotos (`git remote -v`), pergunte pelo AskUserQuestion o que não der para deduzir e grave com `dev pr setup --provider <p> --remote <r> --base <b> --mode <m>`, com commit do `dev.conf`.
-2. Chame o subagente `dev:reviewer` (ferramenta Agent), com o caminho do `spec.md` e o branch base. Ele roda em sessão limpa, só lê e devolve os achados.
-3. Sem achados: status `revisada`, commit da spec e siga. Com achados: corrija cada um (o que for decisão de produto vai ao usuário pelo AskUserQuestion), rode o gate e faça um commit de correção; depois chame um revisor novo. Depois de 2 rodadas ainda com achados, pare e mostre o que sobrou.
+2. Chame o subagente `dev:reviewer` (ferramenta Agent), com o caminho do `spec.md`, o branch base e, se o `APP` do `dev.conf` for `moodle` ou `wordpress`, o checklist `${CLAUDE_SKILL_DIR}/review/<APP>.md`. Ele roda em sessão limpa, só lê e devolve os achados.
+3. Sem achados: status `revisada`, commit da spec e siga. Com achados: corrija cada um (o que for decisão de produto vai ao usuário pelo AskUserQuestion), rode `dev lint --since <base>` e `dev test --since <base>` e faça um commit de correção; depois chame um revisor novo. Depois de 2 rodadas ainda com achados, pare e mostre o que sobrou.
 
 ## 9. Pull request (com `dev.conf`)
 

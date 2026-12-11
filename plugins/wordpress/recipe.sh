@@ -331,6 +331,85 @@ wp_run_phpunit() {
     "$phpunit" "$@"
 }
 
+# ------------------------------------------------- testes do que mudou
+# O diretório mais próximo de <dir>, até a raiz do projeto, com um dos arquivos.
+wp_nearest() {
+  local dir="$1" name
+  shift
+  while [[ "$dir" == "$PROJECT_DIR" || "$dir" == "$PROJECT_DIR"/* ]]; do
+    for name in "$@"; do
+      [[ -f "$dir/$name" ]] && { printf '%s\n' "$dir"; return 0; }
+    done
+    [[ "$dir" == "$PROJECT_DIR" ]] && return 1
+    dir="${dir%/*}"
+  done
+  return 1
+}
+
+wp_plan_dir() { [[ "$1" == "$PROJECT_DIR" ]] && printf '.\n' || printf '%s\n' "${1#"$PROJECT_DIR"/}"; }
+
+# Os testes do que mudou, por plugin ou tema: cada arquivo conta para o
+# phpunit.xml e o playwright.config mais próximos dele. Na tarefa (changed): o
+# arquivo de teste alterado, ou o PHPUnit do diretório quando mudou mais de um
+# ou só código; no e2e, só os .spec alterados. No fechamento (since): o PHPUnit
+# e o e2e inteiros de cada diretório tocado. O e2e, mais lento, vem por último.
+recipe_test_plan() {
+  local mode="$1" file abs dir i
+  shift
+  local files=() unit_of=() e2e_of=() units=() e2es=()
+  for file in "$@"; do
+    [[ "$file" == vendor/* || "$file" == */vendor/* || "$file" == node_modules/* || "$file" == */node_modules/* ]] && continue
+    abs="$PROJECT_DIR/$file"
+    files+=("$abs")
+    dir="$(wp_nearest "${abs%/*}" phpunit.xml phpunit.xml.dist || true)"
+    unit_of+=("$dir")
+    [[ -n "$dir" && " ${units[*]} " != *" $dir "* ]] && units+=("$dir")
+    dir="$(wp_nearest "${abs%/*}" playwright.config.ts playwright.config.js playwright.config.mjs playwright.config.cjs || true)"
+    e2e_of+=("$dir")
+    [[ -n "$dir" && " ${e2es[*]} " != *" $dir "* ]] && e2es+=("$dir")
+  done
+  local tests php specs line
+  for dir in "${units[@]}"; do
+    if [[ "$mode" == since ]]; then
+      printf 'phpunit\t%s\n' "$(wp_plan_dir "$dir")"
+      continue
+    fi
+    tests=(); php=0
+    for i in "${!files[@]}"; do
+      [[ "${unit_of[$i]}" == "$dir" ]] || continue
+      abs="${files[$i]}"
+      [[ "$abs" == *.php ]] || continue
+      php=1
+      case "${abs##*/}" in
+        test-*.php|*Test.php|*-test.php|*_test.php) tests+=("${abs#"$dir"/}") ;;
+      esac
+    done
+    if (( ${#tests[@]} == 1 )); then
+      printf 'phpunit\t%s\t%s\n' "$(wp_plan_dir "$dir")" "${tests[0]}"
+    elif (( ${#tests[@]} > 1 || php )); then
+      printf 'phpunit\t%s\n' "$(wp_plan_dir "$dir")"
+    fi
+  done
+  for dir in "${e2es[@]}"; do
+    if [[ "$mode" == since ]]; then
+      printf 'e2e\t%s\n' "$(wp_plan_dir "$dir")"
+      continue
+    fi
+    specs=()
+    for i in "${!files[@]}"; do
+      [[ "${e2e_of[$i]}" == "$dir" ]] || continue
+      case "${files[$i]##*/}" in
+        *.spec.ts|*.spec.js|*.spec.mjs|*.spec.cjs|*.spec.tsx|*.spec.jsx) specs+=("${files[$i]#"$dir"/}") ;;
+      esac
+    done
+    (( ${#specs[@]} )) || continue
+    line="e2e"$'\t'"$(wp_plan_dir "$dir")"
+    for file in "${specs[@]}"; do line+=$'\t'"$file"; done
+    printf '%s\n' "$line"
+  done
+  return 0
+}
+
 WP_E2E_USER="devtest-e2e"
 
 wp_e2e_cleanup() { recipe_test_user_remove "$PROJECT_DIR" "$WP_E2E_USER" >/dev/null 2>&1 || true; }

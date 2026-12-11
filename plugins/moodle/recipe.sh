@@ -462,6 +462,93 @@ recipe_test_run() {
   esac
 }
 
+# ------------------------------------------------- testes do que mudou
+# O plugin de um arquivo: o diretório mais próximo, acima dele, com version.php,
+# que não seja a raiz do Moodle nem a public/.
+moodle_plugin_of() {
+  local root="$1" dir="$2"
+  while [[ "$dir" == "$root"/* ]]; do
+    [[ "$dir" != "$root/public" && -f "$dir/version.php" ]] && { printf '%s\n' "$dir"; return 0; }
+    dir="${dir%/*}"
+  done
+  return 1
+}
+
+# O componente do plugin (local_foo), do version.php; a suíte do PHPUnit dele é
+# <componente>_testsuite.
+moodle_component() {
+  grep -oP "^\s*\\\$plugin->component\s*=\s*['\"]\K[a-z0-9_]+" "$1/version.php" 2>/dev/null | head -1 || true
+}
+
+moodle_has_files() { [[ -d "$1" && -n "$(find "$1" -name "$2" -print -quit 2>/dev/null)" ]]; }
+
+# Os testes do que mudou, plugin a plugin. Na tarefa (changed): o arquivo de
+# teste alterado, ou a suíte do plugin quando mudou mais de um ou só código; no
+# Behat, só o .feature alterado. No fechamento (since): a suíte do PHPUnit e o
+# Behat inteiros de cada plugin tocado. Passos novos do Behat (behat_*.php)
+# pedem o init antes. Os caminhos são relativos à raiz do Moodle, onde a suíte
+# roda; o PHPUnit vem antes e o Behat, mais lento, por último.
+recipe_test_plan() {
+  local mode="$1" root file abs plugin plugins=()
+  shift
+  root="$(moodle_root "$PROJECT_DIR")"
+  for file in "$@"; do
+    abs="$PROJECT_DIR/$file"
+    plugin="$(moodle_plugin_of "$root" "${abs%/*}")" || continue
+    [[ " ${plugins[*]} " == *" $plugin "* ]] || plugins+=("$plugin")
+  done
+  local unit=() browser=() init=0 rel component tests features php steps
+  for plugin in "${plugins[@]}"; do
+    rel="${plugin#"$root"/}"
+    component="$(moodle_component "$plugin")"
+    tests=(); features=(); php=0; steps=0
+    for file in "$@"; do
+      abs="$PROJECT_DIR/$file"
+      [[ "$(moodle_plugin_of "$root" "${abs%/*}")" == "$plugin" ]] || continue
+      case "$abs" in
+        */tests/behat/behat_*.php) steps=1 ;;
+        */tests/behat/*.feature)   features+=("${abs#"$root"/}") ;;
+        */tests/*_test.php)        tests+=("${abs#"$root"/}") ;;
+      esac
+      [[ "$abs" == *.php ]] && php=1
+    done
+    if [[ "$mode" == since ]]; then
+      if moodle_has_files "$plugin/tests" '*_test.php'; then
+        if [[ -n "$component" ]]; then
+          unit+=("phpunit"$'\t'"--testsuite"$'\t'"${component}_testsuite")
+        else
+          while IFS= read -r file; do unit+=("phpunit"$'\t'"${file#"$root"/}"); done \
+            < <(find "$plugin/tests" -name '*_test.php' | sort)
+        fi
+      fi
+      if moodle_has_files "$plugin/tests/behat" '*.feature'; then
+        browser+=("behat"$'\t'"$rel/tests/behat")
+        (( steps )) && init=1
+      fi
+      continue
+    fi
+    if (( ${#tests[@]} == 1 )); then
+      unit+=("phpunit"$'\t'"${tests[0]}")
+    elif (( ${#tests[@]} > 1 )) || { (( php )) && moodle_has_files "$plugin/tests" '*_test.php'; }; then
+      if [[ -n "$component" ]]; then
+        unit+=("phpunit"$'\t'"--testsuite"$'\t'"${component}_testsuite")
+      else
+        for file in "${tests[@]}"; do unit+=("phpunit"$'\t'"$file"); done
+      fi
+    fi
+    if (( ${#features[@]} == 1 )); then
+      browser+=("behat"$'\t'"${features[0]}")
+    elif (( ${#features[@]} > 1 )); then
+      browser+=("behat"$'\t'"$rel/tests/behat")
+    fi
+    (( ${#features[@]} > 0 && steps )) && init=1
+  done
+  (( ${#unit[@]} )) && printf '%s\n' "${unit[@]}"
+  (( init )) && printf 'init\tbehat\n'
+  (( ${#browser[@]} )) && printf '%s\n' "${browser[@]}"
+  return 0
+}
+
 # ------------------------------------------------------------ lint
 # O plugin em trabalho: o alvo dado ou, sem ele, o plugin de onde o comando foi
 # chamado. O núcleo inteiro do Moodle não passa no padrão; o lint checa só o plugin.
