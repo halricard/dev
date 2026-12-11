@@ -35,6 +35,8 @@ load helper
   [[ "$output" == *"port     = $MYSQL_PORT"* ]]
   [[ "$output" == *"mysql.sock"* ]]
   [[ "$output" == *"skip-log-bin"* ]]
+  [[ "$output" == *"innodb_flush_log_at_trx_commit = 2"* ]]
+  [[ "$output" == *"performance_schema = OFF"* ]]
 }
 
 @test "generate_ca cria certificado e chave" {
