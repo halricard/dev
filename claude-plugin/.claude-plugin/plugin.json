@@ -1,6 +1,6 @@
 {
   "name": "dev",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Spec-driven enxuto (/dev:spec) até o pull request, com review por subagente; estado e diagnóstico das ferramentas de IA do dev, e como usar os comandos do dev nos projetos.",
   "author": {
     "name": "dev"
