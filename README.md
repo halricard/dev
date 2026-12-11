@@ -1,13 +1,13 @@
 # dev
 
-Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem compilação demorada e com suporte modular a aplicações via plugins (WordPress, Laravel e Moodle).
+Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem compilação demorada e com suporte modular a aplicações via plugins (WordPress e Moodle).
 
 ---
 
 ## Características
 
 - **Core Enxuto**: Instala PHP 8.5 estático (e o 8.4, sob demanda, para o Moodle), Node.js LTS, nginx 1.30 estático, MySQL 8.4 LTS minimal, Composer, Mailpit, Adminer e mkcert sem compilar nada do código-fonte.
-- **Aplicações via Plugins**: Suporte modular sob demanda para WordPress, Laravel e Moodle (`dev plugin install <nome>`). Instale apenas o que usa.
+- **Aplicações via Plugins**: Suporte modular sob demanda para WordPress e Moodle (`dev plugin install <nome>`). Instale apenas o que usa.
 - **Rápido e Idempotente**: Runtimes estáticos pré-compilados permitem provisionar o ambiente em minutos.
 - **Sem Docker e sem systemd**: Processos leves com supervisão de portas (`port_owner`) e encerramento gracioso (`take_over_ports`).
 - **HTTPS Local Automático**: Certificados SSL locais confiados no navegador via autoridade raiz própria gerada localmente.
@@ -23,7 +23,7 @@ Ambiente de desenvolvimento PHP e Node.js para WSL2 e Linux, sem Docker, sem com
 ./dev install
 
 # 2. Instalar o plugin da aplicação desejada
-dev plugin install wordpress    # ou moodle, ou laravel
+dev plugin install wordpress    # ou moodle
 
 # 3. Criar e iniciar um novo projeto
 dev new wordpress meu-blog
@@ -60,18 +60,7 @@ MOODLE_VERSION="5.3.1+"       # Moodle numa build semanal...
 MOODLE_COMMIT="1156a935…"     # ...e o commit do github.com/moodle/moodle com o mesmo código
 ```
 
-O `dev new` grava a versão ao criar o projeto, e o `dev up` a grava num projeto que ainda não a tem. Depois de atualizar a aplicação, `dev pin` regrava. A build semanal do Moodle não tem pacote permanente em download.moodle.org; o `dev pin` acha no GitHub o commit cujo `version.php` tem o mesmo `$version` e `$release` do instalado. No Laravel quem fixa é o `composer.lock`, que deve estar no git.
-
-### Laravel
-
-1. **Instalar plugin**: `dev plugin install laravel`
-2. **Criar projeto**: `dev new laravel minha-api` (pergunta MySQL/SQLite, roda migrações e prepara ambiente)
-3. **Trabalhar no dia a dia**:
-   - `cd minha-api`
-   - `dev up` (sobe banco, `queue:listen`, Vite e agendador)
-   - `dev exec php artisan migrate` (executa comandos artisan)
-   - `dev worker` (mostra o status da fila e do Vite)
-   - `dev open mail` (abre o Mailpit para testar e-mails)
+O `dev new` grava a versão ao criar o projeto, e o `dev up` a grava num projeto que ainda não a tem. Depois de atualizar a aplicação, `dev pin` regrava. A build semanal do Moodle não tem pacote permanente em download.moodle.org; o `dev pin` acha no GitHub o commit cujo `version.php` tem o mesmo `$version` e `$release` do instalado.
 
 ### WordPress
 
@@ -91,7 +80,6 @@ Cada aplicação traz as suítes de teste oficiais dela, e `dev test` as roda co
 | Aplicação | Suítes | Navegador |
 |---|---|---|
 | Moodle | `phpunit`, `behat` | Chrome for Testing fixado pelo dev, com chromedriver (o Behat exige WebDriver) |
-| Laravel | `pest` (ou `phpunit`), `browser` (Pest 4) | o do Playwright do projeto |
 | WordPress | `phpunit` (plugin ou tema), `e2e` (Playwright) | o do Playwright do projeto |
 
 Desde o Playwright 1.57, o navegador que ele baixa também é um Chrome for Testing; só muda quem fixa a versão. A primeira execução prepara a suíte: tabelas de teste com prefixo próprio, dataroot separado e dependências de desenvolvimento.
@@ -99,7 +87,6 @@ Desde o Playwright 1.57, o navegador que ele baixa também é um Chrome for Test
 ```bash
 dev test                               # lista as suítes deste projeto
 dev test behat --tags=@local_meuplugin # Moodle: Behat no Chrome, em https://test.<projeto>.localhost
-dev test pest --filter=UserTest        # Laravel
 dev test phpunit wp-content/plugins/meu-plugin   # WordPress
 dev test user                          # conta temporária para testar no navegador
 ```
@@ -112,7 +99,6 @@ dev test user                          # conta temporária para testar no navega
 
 | Aplicação | Linters reconhecidos |
 |---|---|
-| Laravel | Pint; PHPStan/Larastan com `phpstan.neon` |
 | WordPress | PHP_CodeSniffer com o WPCS, fornecido pelo dev; um `phpcs.xml` no plugin, no tema ou na raiz manda nas regras |
 | Moodle | moodle-cs (`phpcs --standard=moodle`), fornecido pelo dev, no plugin dado ou no de onde o comando foi chamado |
 
@@ -120,12 +106,12 @@ dev test user                          # conta temporária para testar no navega
 dev lint                                 # o projeto inteiro (no Moodle, o plugin)
 dev lint --changed                       # só o que ainda não entrou num commit
 dev lint --since main                    # só o que mudou desde que o ramo saiu de main
-dev lint --changed --fix                 # corrige o que o phpcbf ou o Pint sabem corrigir
+dev lint --changed --fix                 # corrige o que o phpcbf sabe corrigir
 ```
 
 A saída é curta: uma linha por linter e, quando algo falha, só as últimas 40 linhas (no PHP_CodeSniffer, uma linha por problema e o total). A saída completa fica em `~/.dev/lint/<projeto>/`. Com `--changed` ou `--since`, o lint olha só os arquivos alterados, então código antigo fora do padrão não atrapalha. Avisos aparecem, mas só erros reprovam.
 
-O Moodle e o WordPress não trazem um linter no `composer.json` do núcleo, e o dev não mexe nele: na primeira vez que o `dev lint` precisa, o dev instala o padrão da aplicação (moodle-cs ou WPCS, com o PHP_CodeSniffer) em `~/.dev/runtime/lint`, na versão fixada em `versions.sh` (`MOODLE_CS_VERSION`, `WPCS_VERSION`, `PHPCS_VERSION`). Vale para qualquer projeto, inclusive os já criados, e é feito uma vez por máquina. Um projeto que traz o próprio `phpcs` usa o dele. No Laravel, o Pint vem no `composer.json` do esqueleto e entra com o `composer install`; o PHPStan entra quando o projeto tem `phpstan.neon`.
+O Moodle e o WordPress não trazem um linter no `composer.json` do núcleo, e o dev não mexe nele: na primeira vez que o `dev lint` precisa, o dev instala o padrão da aplicação (moodle-cs ou WPCS, com o PHP_CodeSniffer) em `~/.dev/runtime/lint`, na versão fixada em `versions.sh` (`MOODLE_CS_VERSION`, `WPCS_VERSION`, `PHPCS_VERSION`). Vale para qualquer projeto, inclusive os já criados, e é feito uma vez por máquina. Um projeto que traz o próprio `phpcs` usa o dele.
 
 O lint usa funções novas das receitas. Quem instalou o plugin da aplicação antes delas roda `dev plugin update <app>`; até lá, o comando para com esse aviso.
 
@@ -135,7 +121,7 @@ O dev fornece duas séries do PHP, cada uma na última correção de segurança:
 
 | Série | Versão | Quem usa |
 |---|---|---|
-| 8.5 | 8.5.13 | padrão do dev: WordPress, Laravel e projetos sem aplicação |
+| 8.5 | 8.5.13 | padrão do dev: WordPress e projetos sem aplicação |
 | 8.4 | 8.4.28 | Moodle 5.3, que aceita do 8.3 ao 8.4; instalada no primeiro projeto que pede |
 
 O `PHP=` do `dev.conf` guarda a série, e o `dev install` e o `dev up` trazem a correção nova quando o tarball fixado muda. Um projeto com uma série que o dev não fornece mais (como a 8.3) segue com o PHP que já estava na máquina, sem correções, e o `dev up` avisa para trocar o `PHP=`.
@@ -295,8 +281,8 @@ dev passwd              redefine a senha do admin
 dev open                abre o site, mailpit ou adminer no navegador
 dev autostart           sobe a pilha no início do sistema
 dev test                suítes de teste da aplicação e usuário de teste temporário (test user)
-dev lint                os linters da aplicação (Pint, PHPStan, PHP_CodeSniffer); --changed só o alterado, --fix corrige
-dev browser             navegador de testes do dev, para Behat e Dusk (status, install, remove)
+dev lint                os linters da aplicação (PHP_CodeSniffer); --changed só o alterado, --fix corrige
+dev browser             navegador de testes do dev, para o Behat (status, install, remove)
 dev claude              ferramentas de IA do Claude Code (install, status, doctor, update, repair, backup, restore, reset, uninstall)
 ```
 

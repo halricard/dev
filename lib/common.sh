@@ -276,7 +276,7 @@ load_project() {
 
 looks_like_project() {
   local dir="$1" marker
-  for marker in artisan wp-settings.php public/wp-settings.php \
+  for marker in wp-settings.php public/wp-settings.php \
                 app/admin/cli/cron.php wp-load.php wp-config.php composer.json; do
     [[ -e "$dir/$marker" ]] && { printf '%s\n' "$marker"; return 0; }
   done

@@ -20,7 +20,6 @@ WPCLI_VERSION="2.12.0"       # Plugin WordPress; https://github.com/wp-cli/wp-cl
 # A versão do WordPress e a do Moodle são de cada projeto: o dev new e o dev up
 # as gravam no dev.conf (WORDPRESS_VERSION, MOODLE_VERSION e MOODLE_COMMIT).
 MOODLE_BRANCH="503"          # Branch dos projetos Moodle novos (Moodle 5.3)
-LARAVEL_INSTALLER="5.32.0"   # Plugin Laravel; instalador oficial via Composer
 
 # Padrões de código do dev lint, instalados sob demanda em ~/.dev/runtime/lint
 # quando o projeto não traz o próprio PHP_CodeSniffer. O núcleo do Moodle e do

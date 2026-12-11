@@ -48,10 +48,10 @@ lint_quiet() {
   return "$rc"
 }
 
-# A linha de resumo que os linters imprimem no fim: Pint, PHPStan e PHP_CodeSniffer.
+# A linha de resumo que a ferramenta imprime no fim (o PHP_CodeSniffer, por exemplo).
 lint_summary() {
   sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$1" 2>/dev/null \
-    | grep -E '^[[:space:]]*(OK \(|Tests:|Tests: [0-9]|FAILURES!|ERRORS!|[0-9]+ (passed|failed)|[0-9]+ scenarios?|FOUND [0-9]+ ERROR|A TOTAL OF [0-9]+|\[OK\]|\[ERROR\]|PASS +[0-9]+ files?|FAIL +[0-9]+ files?)' \
+    | grep -E '^[[:space:]]*(OK \(|Tests:|Tests: [0-9]|FAILURES!|ERRORS!|[0-9]+ (passed|failed)|[0-9]+ scenarios?|FOUND [0-9]+ ERROR|A TOTAL OF [0-9]+)' \
     | tail -n 1 | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]{2,}/ /g' || true
 }
 
@@ -206,7 +206,7 @@ lint_usage() {
     lint <alvo>           só um diretório (um plugin, um tema)
     lint --changed        só os arquivos que ainda não entraram num commit
     lint --since <ref>    só o que mudou desde que o ramo saiu de <ref> (main, por exemplo)
-    lint --fix            corrige o que o linter sabe corrigir (phpcbf, Pint); combina com os de cima
+    lint --fix            corrige o que o linter sabe corrigir (phpcbf); combina com os de cima
 
 TXT
 }

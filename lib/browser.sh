@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Navegador gerenciado pelo dev: Chrome for Testing e chromedriver. Atende as
-# suítes de teste de navegador (Behat, Dusk).
+# suítes de teste de navegador (Behat).
 #
 # Tudo é opcional e fica em ~/.dev/runtime; nada vai para o projeto.
 

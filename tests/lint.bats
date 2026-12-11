@@ -88,13 +88,12 @@ feature_repo() {
   [[ "$(calls)" == "lint fakelint $TEST_PROJECT" ]]
 }
 
-@test "o resumo reconhece PHP_CodeSniffer e Pint" {
+@test "o resumo reconhece o PHP_CodeSniffer" {
   local log="$BATS_TEST_TMPDIR/log"
   summary_of() {
     printf 'ruído\n%s\nfim\n' "$1" > "$log"
     libraries 'source "$DEV_ROOT/lib/lint.sh"; lint_summary "'"$log"'"'
   }
-  [ "$(summary_of '  PASS   42 files')" = "PASS 42 files" ]
   [ "$(summary_of 'FOUND 2 ERRORS AFFECTING 1 LINE')" = "FOUND 2 ERRORS AFFECTING 1 LINE" ]
   [ -z "$(summary_of 'nada que pareça um resumo')" ]
 }
@@ -123,18 +122,6 @@ feature_repo() {
   FAKE_LINT_RC=1 run dev_cmd lint
   [ "$status" -ne 0 ]
   [ -f "$DEV_HOME/lint/test-site/lint-fakelint.log" ]
-}
-
-@test "Laravel: Pint e PHPStan entram quando estão no projeto" {
-  mkdir -p "$TEST_PROJECT/vendor/bin"
-  printf '#!/bin/sh\n' > "$TEST_PROJECT/vendor/bin/pint"
-  printf '#!/bin/sh\n' > "$TEST_PROJECT/vendor/bin/phpstan"
-  chmod +x "$TEST_PROJECT/vendor/bin/"*
-  run in_project 'load_project; load_recipe laravel; recipe_lint_tools'
-  [ "$output" = "pint" ]
-  touch "$TEST_PROJECT/phpstan.neon"
-  run in_project 'load_project; load_recipe laravel; recipe_lint_tools'
-  [ "$output" = "$(printf 'pint\nphpstan')" ]
 }
 
 @test "Moodle: refaz o phpunit.xml quando a suíte do plugin falta nele" {

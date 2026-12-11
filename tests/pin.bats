@@ -239,15 +239,6 @@ JSON
   grep -qx 'PROJECT="test-site"' "$TEST_PROJECT/dev.conf"
 }
 
-@test "dev pin no Laravel não grava nada e aponta o composer.lock" {
-  project_conf APP=laravel
-  run in_project 'source "$DEV_ROOT/lib/pin.sh"; cmd_pin'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"não há composer.lock"* ]]
-  [[ "$output" != *"faça commit do dev.conf"* ]]
-  ! grep -q VERSION "$TEST_PROJECT/dev.conf"
-}
-
 @test "pin_if_missing grava só quando o dev.conf ainda não tem a versão" {
   project_conf APP=moodle
   moodle_core 2026100501.00 "5.3.1 (Build: 20261112)"

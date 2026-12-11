@@ -323,7 +323,7 @@ cmd_install() {
       "PHP" "$(runtime_version php "$extra_series")" "série adicional já instalada"
   done < <(installed_extra_php_series)
   blank
-  hint "aplicações específicas (moodle, laravel, wordpress) são instaladas via plugins"
+  hint "aplicações específicas (moodle, wordpress) são instaladas via plugins"
   hint "após o install: dev plugin list"
   blank
 

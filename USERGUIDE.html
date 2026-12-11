@@ -85,10 +85,10 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>O <code>dev</code> foi projetado para alta velocidade, determinismo e simplicidade operacional:</p>
   <ul>
     <li><b>Core Principal</b>: Instala PHP 8.5 estático (e o 8.4, sob demanda, para o Moodle), Nginx 1.30 estático, MySQL 8.4 LTS, Node.js LTS, Composer, Mailpit, Adminer e autoridade local mkcert.</li>
-    <li><b>Arquitetura de Plugins</b>: Aplicações pesadas (WordPress, Laravel, Moodle) não poluem o core. Instale incrementalmente apenas o que você precisa.</li>
+    <li><b>Arquitetura de Plugins</b>: Aplicações pesadas (WordPress e Moodle) não poluem o core. Instale incrementalmente apenas o que você precisa.</li>
     <li><b>Sem Docker nem systemd</b>: Inicialização instantânea em segundos, baixo consumo de memória e supervisão inteligente de portas.</li>
     <li><b>Testes e lint</b>: As suítes oficiais de cada aplicação (<code>dev test</code>) e os linters do projeto (<code>dev lint</code>), com saída curta.</li>
-    <li><b>Claude Code</b>: O <code>dev claude</code> instala um conjunto pequeno de ferramentas de IA na configuração global do Claude Code, com backup antes de qualquer mudança e reset do que veio de outras instalações (veja a <a href="#claude">seção 9</a>).</li>
+    <li><b>Claude Code</b>: O <code>dev claude</code> instala um conjunto pequeno de ferramentas de IA na configuração global do Claude Code, com backup antes de qualquer mudança e reset do que veio de outras instalações (veja a <a href="#claude">seção 8</a>).</li>
   </ul>
 </section>
 
@@ -123,7 +123,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>O dev fornece duas séries do PHP, cada uma na última correção de segurança. O <code>PHP=</code> do <code>dev.conf</code> guarda a série, e o <code>dev install</code> e o <code>dev up</code> trazem a correção nova quando o tarball fixado muda.</p>
   <table>
     <tr><th>Série</th><th>Versão</th><th>Quem usa</th></tr>
-    <tr><td>8.5</td><td>8.5.13</td><td>Padrão do dev: WordPress, Laravel e projetos sem aplicação</td></tr>
+    <tr><td>8.5</td><td>8.5.13</td><td>Padrão do dev: WordPress e projetos sem aplicação</td></tr>
     <tr><td>8.4</td><td>8.4.28</td><td>Moodle 5.3, que aceita do 8.3 ao 8.4; instalada no primeiro projeto que pede</td></tr>
   </table>
   <p>Um projeto com uma série que o dev não fornece mais (como a 8.3) segue com o PHP que já estava na máquina, sem correções de segurança, e o <code>dev up</code> avisa para trocar o <code>PHP=</code>.</p>
@@ -135,15 +135,14 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p class="scope machine">na máquina</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev plugin list</span>
 <span class="out">  ✔  wordpress      WordPress                instalado
-  ○  laravel        Laravel                  disponível
   ○  moodle         Moodle                   disponível</span>
 <span class="pr">$</span> <span class="in">dev plugin install moodle</span>
 <span class="out">  ✔  plugin "moodle" instalado com sucesso</span>
 <span class="pr">$</span> <span class="in">dev plugin update</span>
 <span class="out">  ✔  moodle  atualizado
   ✔  wordpress  já está em dia</span>
-<span class="pr">$</span> <span class="in">dev plugin remove laravel</span>
-<span class="out">  ✔  plugin "laravel" removido com sucesso</span></div>
+<span class="pr">$</span> <span class="in">dev plugin remove wordpress</span>
+<span class="out">  ✔  plugin "wordpress" removido com sucesso</span></div>
   <p>O <code>dev plugin update</code> traz a versão atual da receita para um plugin já instalado, sem tocar nos projetos. O <code>dev lint</code> usa funções novas das receitas: com um plugin instalado antes delas, ele para e pede o <code>dev plugin update</code>.</p>
 </section>
 
@@ -168,27 +167,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>Para outro desenvolvedor receber o mesmo Moodle ao clonar o repositório, veja <a href="#equipe">Projeto em equipe</a>.</p>
 </section>
 
-<section id="fluxo-laravel">
-  <h2>5. Guia Rápido: Laravel</h2>
-  <p>Criação com suporte automático para migrações, fila em background, Vite e cron:</p>
-  <p class="scope machine">na máquina</p>
-  <div class="term"><span class="pr">$</span> <span class="in">dev plugin install laravel</span>
-<span class="pr">$</span> <span class="in">dev new laravel minha-api</span>
-<span class="out">  ✔  Laravel pronto em https://minha-api.localhost</span></div>
-
-  <p class="scope project">no diretório do projeto</p>
-  <div class="term"><span class="pr">$</span> <span class="in">cd minha-api</span>
-<span class="pr">$</span> <span class="in">dev up</span>
-<span class="out">  ✔  minha-api servindo https://minha-api.localhost
-  ✔  2 worker(s) de pé (queue:listen e npm run dev)</span>
-<span class="pr">$</span> <span class="in">dev exec php artisan migrate</span>
-<span class="pr">$</span> <span class="in">dev worker</span>
-<span class="pr">$</span> <span class="in">dev open mail</span></div>
-  <p>A versão do Laravel e dos pacotes é fixada pelo <code>composer.lock</code>, que vai para o git. Veja <a href="#equipe">Projeto em equipe</a>.</p>
-</section>
-
 <section id="fluxo-wordpress">
-  <h2>6. Guia Rápido: WordPress</h2>
+  <h2>5. Guia Rápido: WordPress</h2>
   <p>Scaffolding automático com WP-CLI, banco MySQL, chaves criptográficas e wp-cron:</p>
   <p class="scope machine">na máquina</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev plugin install wordpress</span>
@@ -206,14 +186,12 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 </section>
 
 <section id="testes">
-  <h2>7. Testes da Aplicação</h2>
+  <h2>6. Testes da Aplicação</h2>
   <p>Cada aplicação traz as suítes de teste oficiais dela. O <code>dev test</code> as roda com o PHP, o Node, o Composer e o banco do projeto. A primeira execução prepara a suíte; os testes usam tabelas e diretórios próprios e não tocam nos dados do site.</p>
   <table>
     <tr><th>Aplicação</th><th>Suíte</th><th>O que roda</th></tr>
     <tr><td>Moodle</td><td><code>phpunit</code></td><td>PHPUnit do Moodle, tabelas <code>phpu_</code> e dados em <code>data-phpunit/</code>. Caminhos relativos a <code>app/</code></td></tr>
     <tr><td>Moodle</td><td><code>behat</code></td><td>Behat no Chrome do dev, tabelas <code>bht_</code>, dados em <code>data-behat/</code> e site em <code>https://test.&lt;projeto&gt;.localhost</code></td></tr>
-    <tr><td>Laravel</td><td><code>pest</code> ou <code>phpunit</code></td><td><code>php artisan test</code>; o nome segue o que o projeto usa</td></tr>
-    <tr><td>Laravel</td><td><code>browser</code></td><td>Testes de navegador do Pest 4 (<code>pestphp/pest-plugin-browser</code>); o Pest serve a aplicação sozinho</td></tr>
     <tr><td>WordPress</td><td><code>phpunit</code></td><td>Testes de integração de um plugin ou tema com a biblioteca oficial do WordPress, no banco <code>&lt;banco&gt;_tests</code></td></tr>
     <tr><td>WordPress</td><td><code>e2e</code></td><td>Playwright do projeto (<code>@playwright/test</code>), logado com um usuário temporário criado só para a execução</td></tr>
   </table>
@@ -229,7 +207,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
   <p>Depois de atualizar a aplicação, instalar um plugin ou criar passos novos do Behat, rode <code>dev test init &lt;suíte&gt;</code>.</p>
 
   <h3>Qual navegador cada suíte usa</h3>
-  <p>O Behat do Moodle fala WebDriver, que exige um chromedriver da mesma versão do Chrome. Por isso o dev fixa os dois juntos: <b>Chrome for Testing</b> com sha256 conferido no download (<code>dev browser install</code>, ou automaticamente na primeira execução). O e2e do WordPress e o navegador do Pest usam o Playwright do próprio projeto, que baixa o build que aquela versão dele fixa. Desde o Playwright 1.57 esse build também é um Chrome for Testing; só muda quem fixa a versão. Os dois ficam em <code>~/.dev/runtime</code>, compartilhados entre projetos.</p>
+  <p>O Behat do Moodle fala WebDriver, que exige um chromedriver da mesma versão do Chrome. Por isso o dev fixa os dois juntos: <b>Chrome for Testing</b> com sha256 conferido no download (<code>dev browser install</code>, ou automaticamente na primeira execução). O e2e do WordPress usa o Playwright do próprio projeto, que baixa o build que aquela versão dele fixa. Desde o Playwright 1.57 esse build também é um Chrome for Testing; só muda quem fixa a versão. Os dois ficam em <code>~/.dev/runtime</code>, compartilhados entre projetos.</p>
   <p>As bibliotecas do sistema que o Chrome pede são oferecidas para instalação via <code>sudo apt</code>. Se o sistema bloquear o sandbox do Chrome, <code>BROWSER_NO_SANDBOX=1</code> em <code>~/.dev/config</code> o desliga.</p>
 
   <h3>Usuário de teste temporário</h3>
@@ -246,8 +224,8 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 <span class="pr">$</span> <span class="in">dev test user --remove</span></div>
 
   <h3>Lint</h3>
-  <p>O <code>dev lint</code> roda o linter de cada aplicação: o Pint e o PHPStan (com <code>phpstan.neon</code>) no Laravel, o PHP_CodeSniffer com o WPCS no WordPress e o moodle-cs no Moodle. Avisos aparecem, mas só erros reprovam. O <code>--fix</code> corrige o que o phpcbf ou o Pint sabem corrigir.</p>
-  <p>O Moodle e o WordPress não trazem um linter no <code>composer.json</code> do núcleo, e o dev não mexe nele. Na primeira vez que o <code>dev lint</code> precisa, o dev instala o padrão da aplicação com o PHP_CodeSniffer em <code>~/.dev/runtime/lint</code>, na versão fixada em <code>versions.sh</code>. Isso vale para qualquer projeto, inclusive os já criados, e acontece uma vez por máquina. Um projeto que traz o próprio <code>phpcs</code> usa o dele, e um <code>phpcs.xml</code> no plugin, no tema ou na raiz do WordPress manda nas regras. No Laravel, o Pint vem no esqueleto e entra com o <code>composer install</code>.</p>
+  <p>O <code>dev lint</code> roda o linter de cada aplicação: o PHP_CodeSniffer com o WPCS no WordPress e o moodle-cs no Moodle. Avisos aparecem, mas só erros reprovam. O <code>--fix</code> corrige o que o phpcbf sabe corrigir.</p>
+  <p>O Moodle e o WordPress não trazem um linter no <code>composer.json</code> do núcleo, e o dev não mexe nele. Na primeira vez que o <code>dev lint</code> precisa, o dev instala o padrão da aplicação com o PHP_CodeSniffer em <code>~/.dev/runtime/lint</code>, na versão fixada em <code>versions.sh</code>. Isso vale para qualquer projeto, inclusive os já criados, e acontece uma vez por máquina. Um projeto que traz o próprio <code>phpcs</code> usa o dele, e um <code>phpcs.xml</code> no plugin, no tema ou na raiz do WordPress manda nas regras.</p>
   <p class="scope project">no diretório do projeto</p>
   <div class="term"><span class="pr">$</span> <span class="in">dev lint --changed</span>
 <span class="pr">$</span> <span class="in">dev lint public/theme/meutema --fix</span>
@@ -257,7 +235,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 </section>
 
 <section id="equipe">
-  <h2>8. Projeto em equipe</h2>
+  <h2>7. Projeto em equipe</h2>
   <p>O repositório de um projeto leva tudo o que outro desenvolvedor precisa para ter o mesmo ambiente, como um <code>compose.yaml</code>: a versão da aplicação e do PHP no <code>dev.conf</code>, e o código de vocês. Quem clona roda <code>dev up</code> e recebe exatamente as mesmas versões. O banco não vai junto: cada um tem o seu, com o próprio admin.</p>
 
   <h3>O que vai para o git</h3>
@@ -276,7 +254,6 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td>WordPress</td><td><code>WORDPRESS_VERSION</code> no <code>dev.conf</code></td><td><code>WORDPRESS_VERSION="6.8.3"</code></td></tr>
     <tr><td>Moodle numa release</td><td><code>MOODLE_VERSION</code></td><td><code>MOODLE_VERSION="5.3.1"</code></td></tr>
     <tr><td>Moodle numa build semanal</td><td><code>MOODLE_VERSION</code> e <code>MOODLE_COMMIT</code></td><td><code>MOODLE_VERSION="5.3.1+"</code><br><code>MOODLE_COMMIT="1156a935…"</code></td></tr>
-    <tr><td>Laravel</td><td>o <code>composer.lock</code>, que o <code>composer install</code> do <code>dev up</code> respeita</td><td>—</td></tr>
   </table>
   <p>O Moodle publica dois tipos de pacote. A <b>release</b> (<code>5.3.1</code>) tem pacote próprio em download.moodle.org, que nunca muda. A <b>build semanal</b> (<code>5.3.1+</code>) é a release mais as correções da semana, e o pacote dela, <code>moodle-latest-503.tgz</code>, é substituído toda semana. Mas cada build semanal é um commit no github.com/moodle/moodle, e o dev fixa esse commit: ele procura o commit cujo <code>version.php</code> tem o mesmo <code>$version</code> e <code>$release</code> do instalado, e quem clona baixa o código desse commit.</p>
   <p>O <code>dev new</code> grava a versão ao criar o projeto e o <code>dev up</code> a grava num projeto que ainda não a tem. Depois de atualizar a aplicação, rode <code>dev pin</code> e faça commit do <code>dev.conf</code>.</p>
@@ -308,7 +285,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 </section>
 
 <section id="claude">
-  <h2>9. Claude Code</h2>
+  <h2>8. Claude Code</h2>
   <p>O <code>dev claude</code> prepara o Claude Code da máquina com um conjunto pequeno de ferramentas de IA, na configuração global do usuário (<code>~/.claude</code>). Cada ferramenta entra pelo mecanismo oficial dela, e nada de IA é gerado dentro dos projetos.</p>
   <p><code>dev</code>, <code>playwright</code> e <code>gh</code> são obrigatórios. Os outros você marca num menu do <code>dev claude install</code>; a escolha fica em <code>~/.dev/claude/selection</code>, o install seguinte já a mostra marcada, e o que você desmarca sai. Sem terminal, <code>--component a,b</code> acrescenta componentes e <code>--all</code> seleciona todos. Depois dos componentes, o install pergunta o padrão do pull request da máquina (provedor, remoto, base e modo).</p>
   <table>
@@ -398,7 +375,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
 </section>
 
 <section id="tabela-comandos">
-  <h2>10. Tabela Completa de Comandos do Projeto</h2>
+  <h2>9. Tabela Completa de Comandos do Projeto</h2>
   <table>
     <tr><th>Comando</th><th>Onde Rodar</th><th>Descrição</th></tr>
     <tr><td><code>dev up</code></td><td>Projeto</td><td>Coloca o projeto no ar com banco, vhost, agenda e workers</td></tr>
@@ -428,7 +405,7 @@ th { background: var(--code); color: var(--fg); font-weight: 600; }
     <tr><td><code>dev test init &lt;suíte&gt;</code></td><td>Projeto</td><td>Prepara a suíte de novo, depois de atualizar a aplicação</td></tr>
     <tr><td><code>dev test user</code></td><td>Projeto</td><td>Cria o usuário de teste temporário (<code>--no-admin</code>, <code>--remove</code>)</td></tr>
     <tr><td><code>dev lint [alvo]</code></td><td>Projeto</td><td>Roda os linters da aplicação (o moodle-cs e o WPCS o dev instala sozinho); <code>--changed</code> só no que ainda não entrou num commit, <code>--since &lt;ref&gt;</code> no que mudou desde um ramo, <code>--fix</code> corrige o que der</td></tr>
-    <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing, o navegador do Behat e do Dusk</td></tr>
+    <tr><td><code>dev browser [install|remove]</code></td><td>Máquina</td><td>Estado, instalação e remoção do Chrome for Testing, o navegador do Behat</td></tr>
     <tr><td><code>dev plugin update [nome]</code></td><td>Máquina</td><td>Traz a versão atual da receita para plugins instalados</td></tr>
     <tr><td><code>dev pr setup</code></td><td>Projeto</td><td>Grava no <code>dev.conf</code> provedor, remoto, base e modo do pull request (<code>--provider</code>, <code>--remote</code>, <code>--base</code>, <code>--mode</code>)</td></tr>
     <tr><td><code>dev pr doctor</code></td><td>Projeto</td><td>Confere o que o pull request precisa: chaves, remoto, ferramenta, login, acesso (SSH ou HTTPS) e base; <code>--fix</code>, num terminal, conserta</td></tr>

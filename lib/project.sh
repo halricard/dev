@@ -21,7 +21,7 @@ write_project_conf() {
 # Após editar: dev up
 
 PROJECT="$name"
-APP="$app"           # wordpress, moodle, laravel — ou vazio para PHP puro
+APP="$app"           # wordpress, moodle — ou vazio para PHP puro
 PHP="${php:-$(config_get DEFAULT_PHP)}"
 NODE=""              # vazio = padrão da máquina
 DOCROOT="$docroot"   # relativo à raiz do projeto
@@ -47,7 +47,6 @@ write_gitignore() {
 
 detect_app() {
   local dir="$1" candidate
-  [[ -f "$dir/artisan" ]] && { printf 'laravel\n'; return; }
   for candidate in . public wordpress public/wordpress; do
     [[ -f "$dir/$candidate/wp-settings.php" ]] && { printf 'wordpress\n'; return; }
   done
@@ -67,9 +66,6 @@ detect_database() {
         [[ -n "$value" ]] && { printf '%s\n' "$value"; return 0; }
       done
       env_value "$dir/.env" DB_NAME ;;
-    laravel)
-      value="$(env_value "$dir/.env" DB_DATABASE || true)"
-      printf '%s\n' "$value" ;;
     moodle)
       for candidate in . app; do
         [[ -f "$dir/$candidate/config.php" ]] || continue
@@ -109,9 +105,6 @@ detect_database_host() {
         host="$(env_value "$dir/.env" DB_HOST)"
         port="$(env_value "$dir/.env" DB_PORT)"
       fi ;;
-    laravel)
-      host="$(env_value "$dir/.env" DB_HOST)"
-      port="$(env_value "$dir/.env" DB_PORT)" ;;
     moodle)
       for candidate in . app; do
         [[ -f "$dir/$candidate/config.php" ]] || continue
