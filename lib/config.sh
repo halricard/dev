@@ -299,8 +299,21 @@ port     = $MYSQL_PORT
 bind-address = 127.0.0.1
 log-error = $DEV_LOG/mysql.log
 
-innodb_buffer_pool_size = 256M
+# O Moodle tem mais de 500 tabelas por prefixo, e os testes somam mais dois
+# prefixos (phpu_ e bht_): com 256M o buffer não segura nem um deles.
+innodb_buffer_pool_size = 1G
 max_allowed_packet = 128M
+
+# Grava o log a cada commit, mas só sincroniza com o disco uma vez por segundo.
+# No disco do WSL cada fsync custa uns 10 ms, e as suítes do Moodle limpam o
+# banco tabela a tabela, um commit cada, a cada teste e a cada cenário: com 1,
+# o PHPUnit e o Behat passam a maior parte do tempo esperando o disco. Uma
+# queda do mysqld não perde nada; só uma queda do Windows ou do WSL perde até
+# 1 s de transações. O doublewrite segue ligado: o banco não corrompe.
+innodb_flush_log_at_trx_commit = 2
+
+# Instrumentação que ninguém consulta em máquina de dev; libera uns 400 MB.
+performance_schema = OFF
 
 # Sem binlog: em máquina de dev ele não serve a ninguém (sem réplica nem
 # recuperação a um ponto no tempo) e, com retenção padrão de 30 dias,
